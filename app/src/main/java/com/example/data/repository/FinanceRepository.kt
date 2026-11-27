@@ -1,0 +1,871 @@
+package com.example.data.repository
+
+import android.content.Context
+import android.net.Uri
+import androidx.room.withTransaction
+import com.example.data.local.FinFlowDatabase
+import com.example.data.local.entity.BalanceAdjustmentEntity
+import com.example.data.local.entity.Budget
+import com.example.data.local.entity.BudgetAlertStateEntity
+import com.example.data.local.entity.CategoryEntity
+import com.example.data.local.entity.Debt
+import com.example.data.local.entity.DebtPaymentEntity
+import com.example.data.local.entity.IncomeSourceEntity
+import com.example.data.local.entity.IncomeSourcePaymentEntity
+import com.example.data.local.entity.RecurringBillEntity
+import com.example.data.local.entity.TransactionEntity
+import com.example.data.local.entity.toDomain
+import com.example.data.local.entity.toEntity
+import com.example.data.preferences.PreferencesDataStore
+import com.example.domain.model.BackupBalanceAdjustmentDto
+import com.example.domain.model.BackupBudgetDto
+import com.example.domain.model.BackupCategoryDto
+import com.example.domain.model.BackupDebtOwedDto
+import com.example.domain.model.BackupDebtPaymentDto
+import com.example.domain.model.BackupIncomeSourceDto
+import com.example.domain.model.BackupIncomeSourcePaymentDto
+import com.example.domain.model.BackupPayload
+import com.example.domain.model.BackupPreferencesDto
+import com.example.domain.model.BackupRecurringBillDto
+import com.example.domain.model.BackupTransactionDto
+import com.example.domain.model.BalanceAdjustment
+import com.example.domain.model.BudgetAlertLevel
+import com.example.domain.model.Category
+import com.example.domain.model.CategoryBudget
+import com.example.domain.model.CategoryBudgetStatus
+import com.example.domain.model.DebtOwed
+import com.example.domain.model.DebtPayment
+import com.example.domain.model.IncomeSource
+import com.example.domain.model.IncomeSourcePayment
+import com.example.domain.model.RecurringBill
+import com.example.domain.model.RecurringBillWithCategory
+import com.example.domain.model.Transaction
+import com.example.domain.model.TransactionType
+import com.example.domain.model.TransactionWithCategory
+import com.example.domain.util.Formatters
+import com.example.domain.util.RecurringAndAlertEvaluator
+import com.example.widget.FinFlowGlanceWidget
+import com.example.worker.ReminderNotificationHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.util.Calendar
+import java.util.Locale
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class FinanceRepository(
+    private val appContext: Context,
+    private val preferencesDataStore: PreferencesDataStore
+) {
+    @Volatile
+    private var database: FinFlowDatabase = FinFlowDatabase.getInstance(appContext)
+    private val dbRevision = MutableStateFlow(0)
+
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    private fun categoryDao() = database.categoryDao()
+    private fun transactionDao() = database.transactionDao()
+    private fun budgetDao() = database.budgetDao()
+    private fun debtDao() = database.debtDao()
+    private fun balanceAdjustmentDao() = database.balanceAdjustmentDao()
+    private fun debtPaymentDao() = database.debtPaymentDao()
+    private fun incomeSourceDao() = database.incomeSourceDao()
+    private fun recurringBillDao() = database.recurringBillDao()
+    private fun budgetAlertStateDao() = database.budgetAlertStateDao()
+
+    val allCategories: Flow<List<Category>> = dbRevision.flatMapLatest {
+        categoryDao().observeAllCategories().map { list ->
+            deduplicateCategoryList(list.map { it.toDomain() })
+        }
+    }
+
+    val allTransactions: Flow<List<TransactionWithCategory>> = dbRevision.flatMapLatest {
+        transactionDao().observeAllTransactions().map { list -> list.map { it.toDomain() } }
+    }
+
+    val allCategoryBudgets: Flow<List<CategoryBudget>> = dbRevision.flatMapLatest {
+        budgetDao().observeAllBudgets().map { list -> list.map { it.toDomain() } }
+    }
+
+    val allDebtsOwed: Flow<List<DebtOwed>> = dbRevision.flatMapLatest {
+        debtDao().observeAllDebts().map { list -> list.map { it.toDomain() } }
+    }
+
+    val allDebtPayments: Flow<List<DebtPayment>> = dbRevision.flatMapLatest {
+        debtPaymentDao().observeAllPayments().map { list -> list.map { it.toDomain() } }
+    }
+
+    val allBalanceAdjustments: Flow<List<BalanceAdjustment>> = dbRevision.flatMapLatest {
+        balanceAdjustmentDao().observeAllAdjustments().map { list -> list.map { it.toDomain() } }
+    }
+
+    val allIncomeSources: Flow<List<IncomeSource>> = dbRevision.flatMapLatest {
+        incomeSourceDao().observeAllSources().map { list -> list.map { it.toDomain() } }
+    }
+
+    val allIncomeSourcePayments: Flow<List<IncomeSourcePayment>> = dbRevision.flatMapLatest {
+        incomeSourceDao().observeAllPayments().map { list -> list.map { it.toDomain() } }
+    }
+
+    val allRecurringBills: Flow<List<RecurringBillWithCategory>> = dbRevision.flatMapLatest {
+        recurringBillDao().observeAllBillsWithCategory().map { list -> list.map { it.toDomain() } }
+    }
+
+    fun observeCategoriesByType(type: TransactionType): Flow<List<Category>> =
+        dbRevision.flatMapLatest {
+            categoryDao().observeCategoriesByType(type).map { list ->
+                deduplicateCategoryList(list.map { it.toDomain() })
+            }
+        }
+
+    fun observeTransactionsInRange(
+        startMillis: Long,
+        endMillis: Long
+    ): Flow<List<TransactionWithCategory>> =
+        dbRevision.flatMapLatest {
+            transactionDao().observeTransactionsInRange(startMillis, endMillis)
+                .map { list -> list.map { it.toDomain() } }
+        }
+
+    suspend fun ensureDefaultCategories() {
+        withContext(Dispatchers.IO) {
+            val existing = categoryDao().getAllCategoriesOnce()
+            if (existing.isEmpty()) {
+                categoryDao().insertCategories(FinFlowDatabase.DefaultCategories)
+                return@withContext
+            }
+
+            val existingKeys = existing.map { it.type to normalizeCatName(it.name) }.toSet()
+            val missingDefaults = FinFlowDatabase.DefaultCategories.filter {
+                (it.type to normalizeCatName(it.name)) !in existingKeys
+            }
+            if (missingDefaults.isNotEmpty()) {
+                categoryDao().insertCategories(missingDefaults)
+            }
+
+            deduplicateCategoriesInDb()
+        }
+    }
+
+    private suspend fun deduplicateCategoriesInDb() {
+        val all = categoryDao().getAllCategoriesOnce()
+        val grouped = all.groupBy { it.type to normalizeCatName(it.name) }
+        val duplicateGroups = grouped.values.filter { it.size > 1 }
+        if (duplicateGroups.isEmpty()) return
+
+        database.withTransaction {
+            val existingBudgets = budgetDao().getAllBudgetsOnce().associateBy { it.categoryId }
+            duplicateGroups.forEach { group ->
+                val sorted = group.sortedWith(
+                    compareByDescending<CategoryEntity> { it.isDefault }.thenBy { it.id }
+                )
+                val keep = sorted.first()
+                sorted.drop(1).forEach { dup ->
+                    categoryDao().reassignTransactionsCategory(duplicateId = dup.id, targetId = keep.id)
+                    val dupBudget = existingBudgets[dup.id]
+                    if (dupBudget != null) {
+                        if (existingBudgets[keep.id] == null) {
+                            budgetDao().upsertBudget(dupBudget.copy(categoryId = keep.id))
+                        }
+                        budgetDao().deleteBudgetByCategoryId(dup.id)
+                    }
+                    categoryDao().deleteCategoryById(dup.id)
+                }
+            }
+        }
+    }
+
+    suspend fun saveTransaction(transaction: Transaction): Long = withContext(Dispatchers.IO) {
+        val savedId = if (transaction.id == 0L) {
+            transactionDao().insertTransaction(transaction.toEntity())
+        } else {
+            transactionDao().updateTransaction(transaction.toEntity())
+            transaction.id
+        }
+        if (transaction.type == TransactionType.EXPENSE) {
+            evaluateBudgetThresholdsForCurrentMonth()
+        }
+        FinFlowGlanceWidget.requestUpdate(appContext)
+        savedId
+    }
+
+    suspend fun deleteTransaction(id: Long) = withContext(Dispatchers.IO) {
+        transactionDao().deleteTransactionById(id)
+        FinFlowGlanceWidget.requestUpdate(appContext)
+    }
+
+    suspend fun addCategory(category: Category): Long = withContext(Dispatchers.IO) {
+        val norm = normalizeCatName(category.name)
+        val existing = categoryDao().getAllCategoriesOnce()
+            .firstOrNull { it.type == category.type && normalizeCatName(it.name) == norm }
+        existing?.id ?: categoryDao().insertCategory(category.copy(name = category.name.trim()).toEntity())
+    }
+
+    suspend fun addBalanceAdjustment(deltaAmount: Double, note: String = ""): Long =
+        withContext(Dispatchers.IO) {
+            val id = balanceAdjustmentDao().insertAdjustment(
+                BalanceAdjustmentEntity(
+                    deltaAmount = deltaAmount,
+                    note = note.trim(),
+                    timestamp = System.currentTimeMillis()
+                )
+            )
+            FinFlowGlanceWidget.requestUpdate(appContext)
+            id
+        }
+
+    suspend fun deleteBalanceAdjustment(id: Long) = withContext(Dispatchers.IO) {
+        balanceAdjustmentDao().deleteAdjustmentById(id)
+        FinFlowGlanceWidget.requestUpdate(appContext)
+    }
+
+    suspend fun upsertCategoryBudget(budget: CategoryBudget) = withContext(Dispatchers.IO) {
+        budgetDao().upsertBudget(budget.toEntity())
+        evaluateBudgetThresholdsForCurrentMonth()
+    }
+
+    suspend fun deleteCategoryBudget(categoryId: Long) = withContext(Dispatchers.IO) {
+        budgetDao().deleteBudgetByCategoryId(categoryId)
+    }
+
+    suspend fun saveDebtOwed(debt: DebtOwed): Long = withContext(Dispatchers.IO) {
+        if (debt.id == 0L) {
+            debtDao().insertDebt(debt.toEntity())
+        } else {
+            debtDao().updateDebt(debt.toEntity())
+            debt.id
+        }
+    }
+
+    suspend fun recordPartialDebtPayment(
+        debt: DebtOwed,
+        paymentAmount: Double,
+        note: String = ""
+    ): DebtOwed = withContext(Dispatchers.IO) {
+        val clamped = paymentAmount.coerceAtLeast(0.0).coerceAtMost(debt.remainingAmount.coerceAtLeast(paymentAmount))
+        val newPaid = (debt.paidAmount + clamped).coerceAtMost(debt.totalAmount)
+        val settled = newPaid >= debt.totalAmount - 0.005
+        val updatedDebt = debt.copy(
+            paidAmount = if (settled) debt.totalAmount else newPaid,
+            isSettled = settled
+        )
+        database.withTransaction {
+            debtDao().updateDebt(updatedDebt.toEntity())
+            debtPaymentDao().insertPayment(
+                DebtPaymentEntity(
+                    debtId = debt.id,
+                    amount = clamped,
+                    note = note.trim(),
+                    paidAt = System.currentTimeMillis()
+                )
+            )
+        }
+        updatedDebt
+    }
+
+    suspend fun deleteDebtOwed(id: Long) = withContext(Dispatchers.IO) {
+        debtDao().deleteDebtById(id)
+    }
+
+    suspend fun saveIncomeSource(source: IncomeSource): Long = withContext(Dispatchers.IO) {
+        val start = source.expectedStartDay.coerceIn(1, 31)
+        val end = source.expectedEndDay.coerceIn(start, 31)
+        val normalized = source.copy(
+            name = source.name.trim(),
+            expectedStartDay = start,
+            expectedEndDay = end,
+            note = source.note.trim()
+        )
+        if (normalized.id == 0L) {
+            incomeSourceDao().insertSource(normalized.toEntity())
+        } else {
+            incomeSourceDao().updateSource(normalized.toEntity())
+            normalized.id
+        }
+    }
+
+    suspend fun deleteIncomeSource(id: Long) = withContext(Dispatchers.IO) {
+        incomeSourceDao().deleteSourceById(id)
+    }
+
+    suspend fun logIncomeSourcePayment(
+        sourceId: Long,
+        amount: Double,
+        receivedAt: Long,
+        note: String = ""
+    ): Long = withContext(Dispatchers.IO) {
+        incomeSourceDao().insertPayment(
+            IncomeSourcePaymentEntity(
+                sourceId = sourceId,
+                amount = amount,
+                receivedAt = receivedAt,
+                note = note.trim()
+            )
+        )
+    }
+
+    suspend fun deleteIncomeSourcePayment(paymentId: Long) = withContext(Dispatchers.IO) {
+        incomeSourceDao().deletePaymentById(paymentId)
+    }
+
+    // ---- Recurring Bills & Auto-Logging ----
+
+    suspend fun saveRecurringBill(bill: RecurringBill): Long = withContext(Dispatchers.IO) {
+        val normalized = bill.copy(
+            title = bill.title.trim(),
+            dueDayOfMonth = bill.dueDayOfMonth.coerceIn(1, 31),
+            note = bill.note.trim()
+        )
+        if (normalized.id == 0L) {
+            recurringBillDao().insertBill(normalized.toEntity())
+        } else {
+            recurringBillDao().updateBill(normalized.toEntity())
+            normalized.id
+        }
+    }
+
+    suspend fun deleteRecurringBill(id: Long) = withContext(Dispatchers.IO) {
+        recurringBillDao().deleteBillById(id)
+    }
+
+    suspend fun logRecurringBillNow(bill: RecurringBill): Long = withContext(Dispatchers.IO) {
+        val yearMonth = currentYearMonthKey()
+        val now = System.currentTimeMillis()
+        val noteText = if (bill.note.isNotBlank()) "${bill.title} · ${bill.note}" else bill.title
+
+        val txId = database.withTransaction {
+            val insertedId = transactionDao().insertTransaction(
+                TransactionEntity(
+                    amount = bill.amount,
+                    type = TransactionType.EXPENSE,
+                    categoryId = bill.categoryId,
+                    note = noteText,
+                    timestamp = now,
+                    createdAt = now
+                )
+            )
+            recurringBillDao().markLoggedForYearMonth(bill.id, yearMonth)
+            insertedId
+        }
+        evaluateBudgetThresholdsForCurrentMonth()
+        FinFlowGlanceWidget.requestUpdate(appContext)
+        txId
+    }
+
+    suspend fun processDueRecurringBills(): Int = withContext(Dispatchers.IO) {
+        val cal = Calendar.getInstance()
+        val currentDay = cal.get(Calendar.DAY_OF_MONTH)
+        val currentYearMonth = currentYearMonthKey(cal)
+        val bills = recurringBillDao().getAllBillsOnce().map { it.toDomain() }
+        val dueBills = bills.filter {
+            RecurringAndAlertEvaluator.isBillDueForAutoLog(
+                bill = it,
+                currentDayOfMonth = currentDay,
+                currentYearMonth = currentYearMonth
+            )
+        }
+        if (dueBills.isEmpty()) return@withContext 0
+
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            dueBills.forEach { bill ->
+                val noteText = if (bill.note.isNotBlank()) {
+                    "Auto: ${bill.title} · ${bill.note}"
+                } else {
+                    "Auto: ${bill.title}"
+                }
+                transactionDao().insertTransaction(
+                    TransactionEntity(
+                        amount = bill.amount,
+                        type = TransactionType.EXPENSE,
+                        categoryId = bill.categoryId,
+                        note = noteText,
+                        timestamp = now,
+                        createdAt = now
+                    )
+                )
+                recurringBillDao().markLoggedForYearMonth(bill.id, currentYearMonth)
+            }
+        }
+
+        val summary = dueBills.joinToString(", ") { it.title }
+        ReminderNotificationHelper.showAutoBillLoggedNotification(
+            context = appContext,
+            count = dueBills.size,
+            titlesSummary = summary
+        )
+        evaluateBudgetThresholdsForCurrentMonth()
+        FinFlowGlanceWidget.requestUpdate(appContext)
+        dueBills.size
+    }
+
+    // ---- Budget 80% / 100% Push Alerts ----
+
+    suspend fun evaluateBudgetThresholdsForCurrentMonth() = withContext(Dispatchers.IO) {
+        val prefs = preferencesDataStore.getPreferencesOnce()
+        if (!prefs.monthlyBudgetsEnabled) return@withContext
+
+        val budgets = budgetDao().getAllBudgetsOnce()
+        if (budgets.isEmpty()) return@withContext
+
+        val cal = Calendar.getInstance()
+        val year = cal.get(Calendar.YEAR)
+        val month = cal.get(Calendar.MONTH)
+        val yearMonth = currentYearMonthKey(cal)
+        val (startMillis, endMillis) = Formatters.monthRangeMillis(year, month)
+
+        val categories = categoryDao().getAllCategoriesOnce().associateBy { it.id }
+        val monthExpenses = transactionDao().getAllTransactionsOnce()
+            .filter { it.type == TransactionType.EXPENSE && it.timestamp in startMillis until endMillis }
+            .groupBy { it.categoryId }
+            .mapValues { (_, list) -> list.sumOf { it.amount } }
+
+        val alertedKeys = prefs.alertedBudgetMilestones
+
+        for (budget in budgets) {
+            if (budget.monthlyLimit <= 0.0) continue
+            val cat = categories[budget.categoryId]?.toDomain() ?: continue
+            val spent = monthExpenses[budget.categoryId] ?: 0.0
+            val status = CategoryBudgetStatus(
+                category = cat,
+                monthlyLimit = budget.monthlyLimit,
+                spentAmount = spent,
+                warningThresholdPercent = budget.warningThresholdPercent
+            )
+            val prevEntity = budgetAlertStateDao().getState(budget.categoryId, yearMonth)
+            val dsKey100 = com.example.domain.model.UserPreferences.budgetMilestoneKey(yearMonth, budget.categoryId, 100)
+            val dsKey80 = com.example.domain.model.UserPreferences.budgetMilestoneKey(yearMonth, budget.categoryId, 80)
+            val dsPrevLevel = when {
+                dsKey100 in alertedKeys -> BudgetAlertLevel.EXCEEDED_100
+                dsKey80 in alertedKeys -> BudgetAlertLevel.WARNING_80
+                else -> BudgetAlertLevel.NONE
+            }
+            val roomPrevLevel = BudgetAlertLevel.fromRank(prevEntity?.lastNotifiedRank ?: 0)
+            val prevLevel = if (dsPrevLevel.rank >= roomPrevLevel.rank) dsPrevLevel else roomPrevLevel
+
+            val triggeredLevel = RecurringAndAlertEvaluator.evaluateBudgetAlertTransition(
+                status = status,
+                previousLevel = prevLevel
+            )
+
+            if (triggeredLevel != null) {
+                val milestonePercent = if (triggeredLevel == BudgetAlertLevel.EXCEEDED_100) 100 else 80
+                val milestoneKey = com.example.domain.model.UserPreferences.budgetMilestoneKey(
+                    yearMonth = yearMonth,
+                    categoryId = budget.categoryId,
+                    thresholdPercent = milestonePercent
+                )
+                preferencesDataStore.markBudgetMilestoneAlerted(milestoneKey)
+                budgetAlertStateDao().upsertState(
+                    BudgetAlertStateEntity(
+                        categoryId = budget.categoryId,
+                        yearMonth = yearMonth,
+                        lastNotifiedRank = triggeredLevel.rank,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+                ReminderNotificationHelper.showBudgetAlertNotification(
+                    context = appContext,
+                    categoryId = cat.id,
+                    categoryName = cat.name,
+                    percentUsed = status.percentUsed,
+                    isExceeded = triggeredLevel == BudgetAlertLevel.EXCEEDED_100,
+                    spentFormatted = Formatters.formatMoney(spent, prefs.currencySymbol),
+                    limitFormatted = Formatters.formatMoney(budget.monthlyLimit, prefs.currencySymbol)
+                )
+            }
+        }
+    }
+
+    // ---- Dual Backup: Portable JSON + Raw SQLite Snapshot ----
+
+    suspend fun exportBackupToUri(context: Context, uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val categories = categoryDao().getAllCategoriesOnce()
+            val transactions = transactionDao().getAllTransactionsOnce()
+            val budgets = budgetDao().getAllBudgetsOnce()
+            val debts = debtDao().getAllDebtsOnce()
+            val debtPayments = debtPaymentDao().getAllPaymentsOnce()
+            val adjustments = balanceAdjustmentDao().getAllAdjustmentsOnce()
+            val incomeSources = incomeSourceDao().getAllSourcesOnce()
+            val incomePayments = incomeSourceDao().getAllPaymentsOnce()
+            val recurringBills = recurringBillDao().getAllBillsOnce()
+            val prefs = preferencesDataStore.getPreferencesOnce()
+
+            val payload = BackupPayload(
+                schemaVersion = 5,
+                exportedAt = System.currentTimeMillis(),
+                categories = categories.map {
+                    BackupCategoryDto(
+                        id = it.id,
+                        name = it.name,
+                        iconKey = it.iconKey,
+                        colorHex = it.colorHex,
+                        type = it.type,
+                        isDefault = it.isDefault
+                    )
+                },
+                transactions = transactions.map {
+                    BackupTransactionDto(
+                        id = it.id,
+                        amount = it.amount,
+                        type = it.type,
+                        categoryId = it.categoryId,
+                        note = it.note,
+                        timestamp = it.timestamp,
+                        createdAt = it.createdAt
+                    )
+                },
+                preferences = BackupPreferencesDto(
+                    themeMode = prefs.themeMode,
+                    amoledBlack = prefs.amoledBlack,
+                    useDynamicColor = prefs.useDynamicColor,
+                    accentPalette = prefs.accentPalette,
+                    fontStyle = prefs.fontStyle,
+                    currencySymbol = prefs.currencySymbol,
+                    currencyCode = prefs.currencyCode,
+                    remindersEnabled = prefs.remindersEnabled,
+                    reminderFrequencyPerDay = prefs.reminderFrequencyPerDay,
+                    quietHoursStartHour = prefs.quietHoursStartHour,
+                    quietHoursStartMinute = prefs.quietHoursStartMinute,
+                    quietHoursEndHour = prefs.quietHoursEndHour,
+                    quietHoursEndMinute = prefs.quietHoursEndMinute,
+                    monthlyBudgetsEnabled = prefs.monthlyBudgetsEnabled,
+                    useCustomPalette = prefs.useCustomPalette,
+                    customPrimaryHex = prefs.customPrimaryHex,
+                    customSecondaryHex = prefs.customSecondaryHex,
+                    customTertiaryHex = prefs.customTertiaryHex,
+                    harmonizeCategoryColors = prefs.harmonizeCategoryColors,
+                    geminiModelTier = prefs.geminiModelTier,
+                    selectedGeminiModelId = prefs.effectiveGeminiModelId,
+                    customNotificationConfig = prefs.customNotificationConfig,
+                    balanceCardAnimation = prefs.balanceCardAnimation,
+                    balanceCardGradientPreset = prefs.balanceCardGradientPreset,
+                    balanceCardColor1Hex = prefs.balanceCardColor1Hex,
+                    balanceCardColor2Hex = prefs.balanceCardColor2Hex,
+                    balanceCardColor3Hex = prefs.balanceCardColor3Hex,
+                    balanceCardUseThreeStops = prefs.balanceCardUseThreeStops,
+                    balanceCardAngleDeg = prefs.balanceCardAngleDeg,
+                    homeShowBalanceCard = prefs.homeShowBalanceCard,
+                    homeShowQuickMetrics = prefs.homeShowQuickMetrics,
+                    homeShowSmartAdvisory = prefs.homeShowSmartAdvisory,
+                    homeShowRecurringBills = prefs.homeShowRecurringBills,
+                    homeShowDebtsSummary = prefs.homeShowDebtsSummary,
+                    homeShowSpendingChart = prefs.homeShowSpendingChart,
+                    homeShowCashFlowTrend = prefs.homeShowCashFlowTrend,
+                    homeShowRecentActivity = prefs.homeShowRecentActivity
+                ),
+                budgets = budgets.map {
+                    BackupBudgetDto(
+                        categoryId = it.categoryId,
+                        monthlyLimit = it.monthlyLimit,
+                        warningThresholdPercent = it.warningThresholdPercent,
+                        updatedAt = it.updatedAt
+                    )
+                },
+                debtsOwed = debts.map {
+                    BackupDebtOwedDto(
+                        id = it.id,
+                        personName = it.personName,
+                        totalAmount = it.totalAmount,
+                        paidAmount = it.paidAmount,
+                        direction = it.direction,
+                        note = it.note,
+                        dueDate = it.dueDate,
+                        createdAt = it.createdAt,
+                        isSettled = it.isSettled
+                    )
+                },
+                balanceAdjustments = adjustments.map {
+                    BackupBalanceAdjustmentDto(
+                        id = it.id,
+                        deltaAmount = it.deltaAmount,
+                        note = it.note,
+                        timestamp = it.timestamp
+                    )
+                },
+                debtPayments = debtPayments.map {
+                    BackupDebtPaymentDto(
+                        id = it.id,
+                        debtId = it.debtId,
+                        amount = it.amount,
+                        note = it.note,
+                        paidAt = it.paidAt
+                    )
+                },
+                incomeSources = incomeSources.map {
+                    BackupIncomeSourceDto(
+                        id = it.id,
+                        name = it.name,
+                        expectedAmount = it.expectedAmount,
+                        expectedStartDay = it.expectedStartDay,
+                        expectedEndDay = it.expectedEndDay,
+                        frequency = it.frequency,
+                        note = it.note,
+                        isActive = it.isActive,
+                        createdAt = it.createdAt
+                    )
+                },
+                incomeSourcePayments = incomePayments.map {
+                    BackupIncomeSourcePaymentDto(
+                        id = it.id,
+                        sourceId = it.sourceId,
+                        amount = it.amount,
+                        receivedAt = it.receivedAt,
+                        note = it.note
+                    )
+                },
+                recurringBills = recurringBills.map {
+                    BackupRecurringBillDto(
+                        id = it.id,
+                        title = it.title,
+                        amount = it.amount,
+                        categoryId = it.categoryId,
+                        dueDayOfMonth = it.dueDayOfMonth,
+                        note = it.note,
+                        autoLogEnabled = it.autoLogEnabled,
+                        isActive = it.isActive,
+                        lastLoggedYearMonth = it.lastLoggedYearMonth,
+                        createdAt = it.createdAt
+                    )
+                }
+            )
+
+            val serialized = json.encodeToString(BackupPayload.serializer(), payload)
+            context.contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.bufferedWriter(Charsets.UTF_8).use { writer ->
+                    writer.write(serialized)
+                }
+            } ?: error("Unable to open destination file for writing.")
+
+            transactions.size
+        }
+    }
+
+    suspend fun importBackupFromUri(context: Context, uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val rawJson = context.contentResolver.openInputStream(uri)?.use { stream ->
+                stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } ?: error("Unable to open backup file for reading.")
+
+            val payload = json.decodeFromString(BackupPayload.serializer(), rawJson)
+            require(payload.categories.isNotEmpty()) {
+                "Backup file does not contain valid category records."
+            }
+
+            val validCategoryIds = payload.categories.map { it.id }.toSet()
+            val safeTransactions = payload.transactions.filter { it.categoryId in validCategoryIds }
+            val safeBudgets = payload.budgets.filter { it.categoryId in validCategoryIds }
+            val safeBills = payload.recurringBills.filter { it.categoryId in validCategoryIds }
+            val validDebtIds = payload.debtsOwed.map { it.id }.toSet()
+            val safeDebtPayments = payload.debtPayments.filter { it.debtId in validDebtIds }
+            val validSourceIds = payload.incomeSources.map { it.id }.toSet()
+            val safeSourcePayments = payload.incomeSourcePayments.filter { it.sourceId in validSourceIds }
+
+            database.withTransaction {
+                budgetAlertStateDao().deleteAllStates()
+                recurringBillDao().deleteAllBills()
+                incomeSourceDao().deleteAllPayments()
+                incomeSourceDao().deleteAllSources()
+                debtPaymentDao().deleteAllPayments()
+                balanceAdjustmentDao().deleteAllAdjustments()
+                transactionDao().deleteAllTransactions()
+                budgetDao().deleteAllBudgets()
+                debtDao().deleteAllDebts()
+                categoryDao().deleteAllCategories()
+
+                categoryDao().insertCategories(
+                    payload.categories.map {
+                        CategoryEntity(
+                            id = it.id,
+                            name = it.name,
+                            iconKey = it.iconKey,
+                            colorHex = it.colorHex,
+                            type = it.type,
+                            isDefault = it.isDefault
+                        )
+                    }
+                )
+                transactionDao().insertTransactions(
+                    safeTransactions.map {
+                        TransactionEntity(
+                            id = it.id,
+                            amount = it.amount,
+                            type = it.type,
+                            categoryId = it.categoryId,
+                            note = it.note,
+                            timestamp = it.timestamp,
+                            createdAt = it.createdAt
+                        )
+                    }
+                )
+                budgetDao().insertBudgets(
+                    safeBudgets.map {
+                        Budget(
+                            categoryId = it.categoryId,
+                            monthlyLimit = it.monthlyLimit,
+                            warningThresholdPercent = it.warningThresholdPercent,
+                            updatedAt = it.updatedAt
+                        )
+                    }
+                )
+                debtDao().insertDebts(
+                    payload.debtsOwed.map {
+                        Debt(
+                            id = it.id,
+                            personName = it.personName,
+                            totalAmount = it.totalAmount,
+                            paidAmount = it.paidAmount,
+                            direction = it.direction,
+                            note = it.note,
+                            dueDate = it.dueDate,
+                            createdAt = it.createdAt,
+                            isSettled = it.isSettled
+                        )
+                    }
+                )
+                balanceAdjustmentDao().insertAdjustments(
+                    payload.balanceAdjustments.map {
+                        BalanceAdjustmentEntity(
+                            id = it.id,
+                            deltaAmount = it.deltaAmount,
+                            note = it.note,
+                            timestamp = it.timestamp
+                        )
+                    }
+                )
+                debtPaymentDao().insertPayments(
+                    safeDebtPayments.map {
+                        DebtPaymentEntity(
+                            id = it.id,
+                            debtId = it.debtId,
+                            amount = it.amount,
+                            note = it.note,
+                            paidAt = it.paidAt
+                        )
+                    }
+                )
+                incomeSourceDao().insertSources(
+                    payload.incomeSources.map {
+                        IncomeSourceEntity(
+                            id = it.id,
+                            name = it.name,
+                            expectedAmount = it.expectedAmount,
+                            expectedStartDay = it.expectedStartDay,
+                            expectedEndDay = it.expectedEndDay,
+                            frequency = it.frequency,
+                            note = it.note,
+                            isActive = it.isActive,
+                            createdAt = it.createdAt
+                        )
+                    }
+                )
+                incomeSourceDao().insertPayments(
+                    safeSourcePayments.map {
+                        IncomeSourcePaymentEntity(
+                            id = it.id,
+                            sourceId = it.sourceId,
+                            amount = it.amount,
+                            receivedAt = it.receivedAt,
+                            note = it.note
+                        )
+                    }
+                )
+                recurringBillDao().insertBills(
+                    safeBills.map {
+                        RecurringBillEntity(
+                            id = it.id,
+                            title = it.title,
+                            amount = it.amount,
+                            categoryId = it.categoryId,
+                            dueDayOfMonth = it.dueDayOfMonth,
+                            note = it.note,
+                            autoLogEnabled = it.autoLogEnabled,
+                            isActive = it.isActive,
+                            lastLoggedYearMonth = it.lastLoggedYearMonth,
+                            createdAt = it.createdAt
+                        )
+                    }
+                )
+            }
+
+            deduplicateCategoriesInDb()
+
+            payload.preferences?.let { prefsDto ->
+                preferencesDataStore.restoreFromBackup(prefsDto)
+            }
+
+            FinFlowGlanceWidget.requestUpdate(appContext)
+            safeTransactions.size
+        }
+    }
+
+    suspend fun exportSqliteBackupToUri(context: Context, uri: Uri): Result<Long> = withContext(Dispatchers.IO) {
+        runCatching {
+            database.checkpointWal()
+            val dbFile = FinFlowDatabase.getDatabaseFile(context)
+            require(dbFile.exists()) { "FinFlow database file is not initialized yet." }
+
+            context.contentResolver.openOutputStream(uri)?.use { output ->
+                dbFile.inputStream().use { input ->
+                    input.copyTo(output)
+                }
+            } ?: error("Unable to open destination file for SQLite snapshot.")
+
+            dbFile.length()
+        }
+    }
+
+    suspend fun importSqliteBackupFromUri(context: Context, uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
+        val tempFile = File(context.cacheDir, "finflow_restore_candidate_${System.currentTimeMillis()}.db")
+        try {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    tempFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                } ?: error("Unable to open selected SQLite snapshot.")
+
+                FinFlowDatabase.validateCandidateSqliteFile(tempFile)
+                val freshDb = FinFlowDatabase.replaceWithVerifiedDatabaseFile(context, tempFile)
+                database = freshDb
+                dbRevision.value += 1
+
+                ensureDefaultCategories()
+                val txCount = transactionDao().getAllTransactionsOnce().size
+                FinFlowGlanceWidget.requestUpdate(appContext)
+                txCount
+            }
+        } finally {
+            tempFile.delete()
+        }
+    }
+
+    companion object {
+        private fun normalizeCatName(name: String): String =
+            name.trim().lowercase().replace(Regex("\\s+"), " ")
+
+        fun deduplicateCategoryList(categories: List<Category>): List<Category> {
+            return categories.distinctBy { it.type to normalizeCatName(it.name) }
+        }
+
+        fun currentYearMonthKey(cal: Calendar = Calendar.getInstance()): String {
+            return String.format(
+                Locale.US,
+                "%04d-%02d",
+                cal.get(Calendar.YEAR),
+                cal.get(Calendar.MONTH) + 1
+            )
+        }
+    }
+}

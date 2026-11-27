@@ -1,0 +1,6 @@
+{
+  "name": "FinFlow",
+  "description": "Native Android personal finance and expense tracker with Material 3 Expressive design, interactive analytics, built-in calculator entry, smart reminders, and local encrypted backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

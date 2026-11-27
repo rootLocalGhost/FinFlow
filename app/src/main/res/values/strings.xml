@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FinFlow</string>
+    <string name="reminder_channel_name">Smart Daily Reminders</string>
+    <string name="reminder_channel_desc">Friendly nudges to log your expenses, income, and savings</string>
+    <string name="reminder_title">Check in with FinFlow</string>
+    <string name="reminder_body">Did you spend or save anything recently? Tap to log your transaction.</string>
+    <string name="reminder_action_quick_log">Quick Log</string>
+
+    <!-- Navigation -->
+    <string name="nav_dashboard">Overview</string>
+    <string name="nav_income_sources">Income</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="nav_transactions">Ledger</string>
+    <string name="nav_owed">Debts</string>
+    <string name="nav_assistant">Coach</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_bills">Bills</string>
+    <string name="fab_quick_log">Quick Log</string>
+
+    <!-- Budget & Bill Notifications -->
+    <string name="budget_channel_name">Budget &amp; Recurring Bill Alerts</string>
+    <string name="budget_channel_desc" formatted="false">Alerts when spending hits 80% or 100% of a budget, or when recurring bills auto-log</string>
+    <string name="budget_alert_title_exceeded">%1$s budget exceeded (%2$d%%)</string>
+    <string name="budget_alert_title_warning">%1$s reached %2$d%% of monthly budget</string>
+    <string name="budget_alert_body">Spent %1$s out of your %2$s monthly cap.</string>
+    <string name="budget_alert_dismiss">Dismiss</string>
+    <string name="widget_finflow_desc">View your FinFlow monthly balance and launch quick logging</string>
+
+    <!-- Dashboard & Wallet Card -->
+    <string name="dashboard_title">FinFlow Overview</string>
+    <string name="dashboard_subtitle">Cash flow, income windows, budgets &amp; receivables</string>
+    <string name="current_balance">Current Balance</string>
+    <string name="add_balance">Add Balance</string>
+    <string name="income_label">Income</string>
+    <string name="expense_label">Expense</string>
+    <string name="savings_label">Savings</string>
+    <string name="view_analytics">Analytics</string>
+    <string name="view_all">View all</string>
+
+    <!-- Analytics -->
+    <string name="analytics_title">Analytics &amp; Insights</string>
+    <string name="analytics_savings_rate">Savings Rate</string>
+    <string name="analytics_daily_avg">Daily Spend Avg</string>
+    <string name="analytics_distribution_suffix">Distribution</string>
+    <string name="analytics_six_month_flow">6-Month Cash Flow</string>
+    <string name="analytics_view_all_entries">View all (%1$d)</string>
+
+    <!-- Multimodal AI Coach -->
+    <string name="coach_title">FinFlow Coach</string>
+    <string name="coach_subtitle_active">Live ledger tools &amp; multimodal analysis active</string>
+    <string name="coach_subtitle_missing_key">Personal Gemini API key required</string>
+    <string name="coach_missing_key_title">Add your personal Gemini API key</string>
+    <string name="coach_missing_key_desc">FinFlow encrypts your key locally with Android Keystore + Tink. Add it in Settings to unlock multimodal chat coaching, receipt scanning, and statement import.</string>
+    <string name="coach_configure_key_cta">Configure Gemini Key in Settings</string>
+    <string name="coach_input_placeholder">Ask, attach receipt/PDF/CSV, or command…</string>
+    <string name="coach_input_listening">Listening…</string>
+    <string name="coach_input_recording">Recording voice clip…</string>
+    <string name="coach_attach_camera">Take Photo</string>
+    <string name="coach_attach_gallery">Gallery Image</string>
+    <string name="coach_attach_audio_record">Record Voice</string>
+    <string name="coach_attach_audio_file">Audio File</string>
+    <string name="coach_attach_document">PDF / CSV Statement</string>
+    <string name="coach_confirm_action_title">Confirm Ledger Change</string>
+    <string name="coach_confirm_action_cta">Confirm</string>
+    <string name="coach_cancel_action_cta">Cancel</string>
+    <string name="coach_action_confirmed">Confirmed</string>
+    <string name="coach_action_cancelled">Cancelled</string>
+    <string name="statement_import_title">Review Bank / Statement Import</string>
+    <string name="statement_import_subtitle">Select the extracted entries you want to add to your FinFlow ledger.</string>
+    <string name="statement_import_cta">Import Selected (%1$d)</string>
+
+    <!-- Settings, Gemini Model & Balance Card Studio -->
+    <string name="settings_title">Control Center</string>
+    <string name="settings_subtitle">Fine-tune budgets, theme, wallet studio, reminders &amp; backup</string>
+    <string name="settings_gemini_title">Gemini AI (Your Key)</string>
+    <string name="settings_gemini_model_label">Gemini Model Selector</string>
+    <string name="settings_gemini_refresh_models">Refresh available models</string>
+    <string name="settings_balance_studio_title">Balance Card Studio</string>
+    <string name="settings_balance_studio_subtitle">Customize your hero wallet card animation, preset palette, and multi-stop gradient</string>
+    <string name="balance_anim_label">Card Motion</string>
+    <string name="balance_gradient_label">Gradient Style</string>
+    <string name="balance_angle_label">Gradient Angle</string>
+    <string name="settings_about_title">About &amp; Release Notes</string>
+    <string name="settings_whats_new_cta">What\'s New</string>
+    <string name="settings_home_layout_title">Customize Home Screen</string>
+    <string name="settings_home_layout_subtitle">Show or hide cards on your Overview tab for a focused layout</string>
+    <string name="home_preset_all">All Cards</string>
+    <string name="home_preset_minimal">Minimal Focus</string>
+    <string name="home_customize_cta">Customize Home</string>
+
+    <!-- What's New Sheet -->
+    <string name="whats_new_title">What\'s New in v%1$s</string>
+    <string name="whats_new_subtitle">Fresh Material 3 Expressive upgrades for smarter money tracking</string>
+    <string name="whats_new_done">Got It</string>
+</resources>
