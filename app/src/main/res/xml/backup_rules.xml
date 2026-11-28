@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <include domain="database" path="." />
-    <include domain="file" path="datastore/finflow_user_preferences.preferences_pb" />
+    <include domain="sharedpref" path="." />
+    <include domain="file" path="datastore" />
     <exclude domain="sharedpref" path="finflow_tink_keyset_prefs.xml" />
     <exclude domain="file" path="datastore/finflow_secure_vault.preferences_pb" />
 </full-backup-content>

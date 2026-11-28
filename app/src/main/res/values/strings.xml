@@ -28,7 +28,7 @@
     <string name="widget_finflow_desc">View your FinFlow monthly balance and launch quick logging</string>
 
     <!-- Dashboard & Wallet Card -->
-    <string name="dashboard_title">FinFlow Overview</string>
+    <string name="dashboard_title">FinFlow</string>
     <string name="dashboard_subtitle">Cash flow, income windows, budgets &amp; receivables</string>
     <string name="current_balance">Current Balance</string>
     <string name="add_balance">Add Balance</string>
