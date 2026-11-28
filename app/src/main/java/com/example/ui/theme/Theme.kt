@@ -11,11 +11,14 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.UserPreferences
+
+val LocalUserPreferences = staticCompositionLocalOf { UserPreferences() }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -46,10 +49,12 @@ fun FinFlowTheme(
         else -> paletteColorScheme(preferences.accentPalette, darkTheme)
     }
 
+    val styledColorScheme = baseColorScheme.applyPaletteStyle(preferences.paletteStyle, darkTheme)
+
     val finalColorScheme = if (darkTheme && preferences.amoledBlack) {
-        baseColorScheme.withAmoledBlack()
+        styledColorScheme.withAmoledBlack()
     } else {
-        baseColorScheme
+        styledColorScheme
     }
 
     val financeColors = when {
@@ -57,8 +62,8 @@ fun FinFlowTheme(
         darkTheme -> DarkFinanceColors
         else -> LightFinanceColors
     }
-    val typography = buildFinFlowTypography(preferences.fontStyle)
-    val (_, _, numericFont) = fontFamilyForStyle(preferences.fontStyle)
+    val typography = buildFinFlowTypography(preferences.fontStyle, preferences.fontWeightOffset)
+    val (_, _, numericFont) = fontFamilyForStyle(preferences.fontStyle, preferences.fontWeightOffset)
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -76,7 +81,8 @@ fun FinFlowTheme(
         LocalFinanceColors provides financeColors,
         LocalHarmonizeCategoryColors provides preferences.harmonizeCategoryColors,
         LocalIsDarkTheme provides darkTheme,
-        LocalNumericFontFamily provides numericFont
+        LocalNumericFontFamily provides numericFont,
+        LocalUserPreferences provides preferences
     ) {
         MaterialExpressiveTheme(
             colorScheme = finalColorScheme,
