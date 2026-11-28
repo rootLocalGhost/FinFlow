@@ -78,6 +78,7 @@ import com.example.domain.model.DebtOwed
 import com.example.domain.model.DebtPayment
 import com.example.domain.util.CalculatorEngine
 import com.example.domain.util.Formatters
+import com.example.ui.components.ExpressiveAnimatedCardSurface
 import com.example.ui.components.ExpressiveConnectedButtonGroup
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
@@ -158,24 +159,19 @@ fun OwedMoneyScreen(
                 }
             }
 
-            // Single Expressive Hero Card
+            // Single Expressive Animated Hero Card
             item {
-                val heroGradient = Brush.linearGradient(
-                    colors = listOf(
+                ExpressiveAnimatedCardSurface(
+                    shape = RoundedCornerShape(28.dp),
+                    gradientColors = listOf(
                         MaterialTheme.colorScheme.tertiary,
                         MaterialTheme.colorScheme.primary
-                    )
-                )
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("owed_hero_card")
+                    ),
+                    modifier = Modifier.testTag("owed_hero_card")
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(heroGradient)
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
@@ -501,6 +497,20 @@ private fun DebtOwedItemCard(
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
+                        }
+                        if (debt.isOverdue()) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.errorContainer
+                            ) {
+                                Text(
+                                    text = "Overdue",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                     }
                     val meta = buildString {
