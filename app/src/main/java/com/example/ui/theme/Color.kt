@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.example.domain.model.AccentPalette
 import com.example.domain.model.Category
+import com.example.domain.model.PaletteStyle
 import com.example.domain.model.TransactionType
 import kotlin.math.abs
 
@@ -468,6 +469,12 @@ fun paletteColorScheme(palette: AccentPalette, darkTheme: Boolean): ColorScheme 
         AccentPalette.OCEAN_SLATE -> if (darkTheme) OceanDarkScheme else OceanLightScheme
         AccentPalette.WARM_TERRACOTTA -> if (darkTheme) TerracottaDarkScheme else TerracottaLightScheme
         AccentPalette.ROYAL_PLUM -> if (darkTheme) PlumDarkScheme else PlumLightScheme
+        else -> customSeedColorScheme(
+            primarySeedHex = palette.seedHex,
+            secondarySeedHex = palette.secondaryHex,
+            tertiarySeedHex = palette.tertiaryHex,
+            darkTheme = darkTheme
+        )
     }
 }
 
@@ -569,3 +576,70 @@ fun ColorScheme.withAmoledBlack(): ColorScheme = copy(
     surfaceContainerHigh = Color(0xFF1A1E1C),
     surfaceContainerHighest = Color(0xFF232826)
 )
+
+private fun Color.transformHsl(
+    hueOffsetDeg: Float = 0f,
+    satMultiplier: Float = 1f,
+    lightnessOffset: Float = 0f
+): Color {
+    val hsl = FloatArray(3)
+    rgbToHsl(toArgbCompat(), hsl)
+    hsl[0] = ((hsl[0] + hueOffsetDeg) % 360f + 360f) % 360f
+    hsl[1] = (hsl[1] * satMultiplier).coerceIn(0f, 1f)
+    hsl[2] = (hsl[2] + lightnessOffset).coerceIn(0.03f, 0.98f)
+    return Color(hslToRgb(hsl))
+}
+
+/**
+ * Generates Material You tonal palette variations from any base ColorScheme
+ * (dynamic wallpaper scheme or seed palette) while keeping wallpaper sync intact.
+ */
+fun ColorScheme.applyPaletteStyle(style: PaletteStyle, darkTheme: Boolean): ColorScheme = when (style) {
+    PaletteStyle.TONAL_SPOT -> this
+    PaletteStyle.EXPRESSIVE -> copy(
+        primary = primary.transformHsl(satMultiplier = 1.18f),
+        primaryContainer = primaryContainer.transformHsl(satMultiplier = 1.25f),
+        secondary = secondary.transformHsl(hueOffsetDeg = 20f, satMultiplier = 1.25f),
+        secondaryContainer = secondaryContainer.transformHsl(hueOffsetDeg = 20f, satMultiplier = 1.3f),
+        tertiary = tertiary.transformHsl(hueOffsetDeg = 55f, satMultiplier = 1.35f),
+        tertiaryContainer = tertiaryContainer.transformHsl(hueOffsetDeg = 55f, satMultiplier = 1.35f),
+        surfaceContainerLow = surfaceContainerLow.transformHsl(hueOffsetDeg = 12f, satMultiplier = 1.15f),
+        surfaceContainer = surfaceContainer.transformHsl(hueOffsetDeg = 12f, satMultiplier = 1.15f),
+        surfaceContainerHigh = surfaceContainerHigh.transformHsl(hueOffsetDeg = 12f, satMultiplier = 1.2f)
+    )
+    PaletteStyle.VIBRANT -> copy(
+        primary = primary.transformHsl(satMultiplier = 1.45f),
+        primaryContainer = primaryContainer.transformHsl(satMultiplier = 1.45f),
+        secondary = secondary.transformHsl(satMultiplier = 1.45f),
+        secondaryContainer = secondaryContainer.transformHsl(satMultiplier = 1.45f),
+        tertiary = tertiary.transformHsl(satMultiplier = 1.45f),
+        tertiaryContainer = tertiaryContainer.transformHsl(satMultiplier = 1.45f),
+        surfaceContainerLow = surfaceContainerLow.transformHsl(satMultiplier = 1.3f),
+        surfaceContainer = surfaceContainer.transformHsl(satMultiplier = 1.35f),
+        surfaceContainerHigh = surfaceContainerHigh.transformHsl(satMultiplier = 1.35f)
+    )
+    PaletteStyle.FIDELITY -> copy(
+        primary = primary.transformHsl(satMultiplier = 1.28f, lightnessOffset = if (darkTheme) 0.04f else -0.06f),
+        primaryContainer = primaryContainer.transformHsl(satMultiplier = 1.3f, lightnessOffset = if (darkTheme) -0.03f else -0.04f),
+        secondary = secondary.transformHsl(satMultiplier = 1.15f),
+        tertiary = tertiary.transformHsl(satMultiplier = 1.2f),
+        background = background.transformHsl(satMultiplier = 0.5f),
+        surface = surface.transformHsl(satMultiplier = 0.5f)
+    )
+    PaletteStyle.MONOCHROME -> copy(
+        primary = primary.transformHsl(satMultiplier = 0f),
+        primaryContainer = primaryContainer.transformHsl(satMultiplier = 0f),
+        secondary = secondary.transformHsl(satMultiplier = 0f),
+        secondaryContainer = secondaryContainer.transformHsl(satMultiplier = 0f),
+        tertiary = tertiary.transformHsl(satMultiplier = 0f),
+        tertiaryContainer = tertiaryContainer.transformHsl(satMultiplier = 0f),
+        background = background.transformHsl(satMultiplier = 0f),
+        surface = surface.transformHsl(satMultiplier = 0f),
+        surfaceVariant = surfaceVariant.transformHsl(satMultiplier = 0f),
+        surfaceContainerLowest = surfaceContainerLowest.transformHsl(satMultiplier = 0f),
+        surfaceContainerLow = surfaceContainerLow.transformHsl(satMultiplier = 0f),
+        surfaceContainer = surfaceContainer.transformHsl(satMultiplier = 0f),
+        surfaceContainerHigh = surfaceContainerHigh.transformHsl(satMultiplier = 0f),
+        surfaceContainerHighest = surfaceContainerHighest.transformHsl(satMultiplier = 0f)
+    )
+}
