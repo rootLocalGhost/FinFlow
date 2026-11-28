@@ -34,7 +34,9 @@ import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -83,6 +85,11 @@ import com.example.ui.components.ExpressiveConnectedButtonGroup
 import com.example.ui.components.InteractiveCategoryDonutChart
 import com.example.ui.components.MonthSelectorBar
 import com.example.ui.components.TransactionRowCard
+import com.example.ui.components.expressiveBounceClick
+import com.example.ui.components.rememberVoiceSpeechController
+import com.example.ui.theme.ExpressiveBadgeBurst
+import com.example.ui.theme.ExpressiveBadgeClover
+import com.example.ui.theme.ExpressiveBadgeScallop
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.theme.resolvedAccentColor
@@ -98,6 +105,7 @@ fun DashboardScreen(
     onQuickAddType: (TransactionType) -> Unit,
     onAddBalanceAdjustment: (deltaAmount: Double, note: String) -> Unit,
     onRefreshAiAdvisory: () -> Unit,
+    onRefineAiAdvisory: (String) -> Unit = {},
     onEditTransaction: (Transaction) -> Unit,
     onManageBudgets: () -> Unit,
     onHideBudgets: () -> Unit,
@@ -189,11 +197,11 @@ fun DashboardScreen(
                             }
                             IconButton(
                                 onClick = onOpenSettings,
-                                modifier = Modifier.testTag("dashboard_customize_button")
+                                modifier = Modifier.testTag("top_bar_settings_gear")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = stringResource(R.string.home_customize_cta),
+                                    imageVector = Icons.Rounded.Settings,
+                                    contentDescription = "Settings",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -436,17 +444,36 @@ fun DashboardScreen(
                                                     modifier = Modifier.weight(1f)
                                                 )
                                                 Spacer(modifier = Modifier.width(6.dp))
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = pillBg
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Text(
-                                                        text = rec.timing.badgeLabel,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = pillFg,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                                    )
+                                                    if (rec.debt.isOverdue()) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = MaterialTheme.colorScheme.errorContainer
+                                                        ) {
+                                                            Text(
+                                                                text = "Overdue",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                                                fontWeight = FontWeight.Bold,
+                                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    Surface(
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        color = pillBg
+                                                    ) {
+                                                        Text(
+                                                            text = rec.timing.badgeLabel,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = pillFg,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                             Text(
@@ -480,6 +507,69 @@ fun DashboardScreen(
                                         text = advisory.aiEnhancedInsight,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                        }
+
+                        if (uiState.hasGeminiKey) {
+                            var replyDraft by remember { mutableStateOf("") }
+                            val advisorySpeech = rememberVoiceSpeechController(
+                                promptHint = "Reply to refine your plan"
+                            ) { spoken ->
+                                replyDraft = if (replyDraft.isBlank()) spoken else "$replyDraft $spoken"
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = replyDraft,
+                                    onValueChange = { if (it.length <= 240) replyDraft = it },
+                                    placeholder = {
+                                        Text(
+                                            text = "Reply to refine plan...",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    singleLine = true,
+                                    shape = CircleShape,
+                                    enabled = !advisory.isAiLoading,
+                                    trailingIcon = {
+                                        IconButton(
+                                            onClick = { advisorySpeech.startListening() },
+                                            enabled = !advisory.isAiLoading
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Mic,
+                                                contentDescription = "Voice reply",
+                                                tint = if (advisorySpeech.isListening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("advisory_reply_input")
+                                )
+                                IconButton(
+                                    onClick = {
+                                        val clean = replyDraft.trim()
+                                        if (clean.isNotEmpty()) {
+                                            replyDraft = ""
+                                            onRefineAiAdvisory(clean)
+                                        }
+                                    },
+                                    enabled = replyDraft.isNotBlank() && !advisory.isAiLoading,
+                                    modifier = Modifier.testTag("advisory_reply_send")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ArrowUpward,
+                                        contentDescription = "Refine plan",
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -531,12 +621,12 @@ fun DashboardScreen(
                     val activeBills = uiState.recurringBills.filter { it.bill.isActive }
                 val totalCommitted = activeBills.sumOf { it.bill.amount }
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .clickable(onClick = onOpenRecurringBills)
+                        .clip(RoundedCornerShape(24.dp))
+                        .expressiveBounceClick(onClick = onOpenRecurringBills)
                         .testTag("dashboard_recurring_bills_card")
                 ) {
                     Row(
@@ -553,8 +643,8 @@ fun DashboardScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .size(38.dp)
+                                    .clip(ExpressiveBadgeClover)
                                     .background(MaterialTheme.colorScheme.tertiaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -602,12 +692,12 @@ fun DashboardScreen(
                     .take(2)
 
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .clickable(onClick = onOpenOwedMoney)
+                        .clip(RoundedCornerShape(24.dp))
+                        .expressiveBounceClick(onClick = onOpenOwedMoney)
                         .testTag("dashboard_owed_summary_card")
                 ) {
                     Column(
@@ -627,8 +717,8 @@ fun DashboardScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .size(38.dp)
+                                        .clip(ExpressiveBadgeScallop)
                                         .background(MaterialTheme.colorScheme.secondaryContainer),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -641,11 +731,31 @@ fun DashboardScreen(
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
-                                    Text(
-                                        text = "Debts & Balances",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    val overdueCount = activeOwedToMe.count { it.isOverdue() }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Debts & Balances",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        if (overdueCount > 0) {
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = MaterialTheme.colorScheme.errorContainer
+                                            ) {
+                                                Text(
+                                                    text = "$overdueCount Overdue",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                     val netLabel = when {
                                         activeOwedToMe.isEmpty() && activeIOwe.isEmpty() ->
                                             "No active debts"
@@ -676,7 +786,7 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = financeColors.incomeContainer.copy(alpha = 0.65f),
                                 modifier = Modifier
                                     .weight(1f)
@@ -710,7 +820,7 @@ fun DashboardScreen(
                             }
 
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = financeColors.expenseContainer.copy(alpha = 0.65f),
                                 modifier = Modifier
                                     .weight(1f)
