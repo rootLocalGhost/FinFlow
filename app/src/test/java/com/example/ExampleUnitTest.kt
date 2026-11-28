@@ -465,4 +465,45 @@ class ExampleUnitTest {
         }
         assertEquals(5, slotColors.distinct().size)
     }
+
+    @Test
+    fun debtOwed_detectsOneMonthUncollectedOverdueAndPrioritizesAdvisory() {
+        val now = System.currentTimeMillis()
+        val thirtyFiveDaysAgo = now - (35L * 24L * 60L * 60L * 1000L)
+        val fiveDaysAgo = now - (5L * 24L * 60L * 60L * 1000L)
+
+        val overdueReceivable = DebtOwed(
+            id = 1L,
+            personName = "Rahim",
+            totalAmount = 2000.0,
+            paidAmount = 0.0,
+            direction = DebtDirection.OWED_BY_OTHERS,
+            createdAt = thirtyFiveDaysAgo
+        )
+        val freshReceivable = DebtOwed(
+            id = 2L,
+            personName = "Karim",
+            totalAmount = 1500.0,
+            paidAmount = 0.0,
+            direction = DebtDirection.OWED_BY_OTHERS,
+            createdAt = fiveDaysAgo
+        )
+        val settledReceivable = overdueReceivable.copy(id = 3L, isSettled = true, paidAmount = 2000.0)
+
+        assertTrue(overdueReceivable.isOverdue(now))
+        assertTrue(overdueReceivable.daysUncollected(now) >= 35)
+        assertFalse(freshReceivable.isOverdue(now))
+        assertFalse(settledReceivable.isOverdue(now))
+
+        val advisory = FinancialAdvisoryEngine.buildAdvisory(
+            monthSummary = MonthSummary(year = 2026, month = 10, totalIncome = 20000.0, totalExpense = 5000.0),
+            currencySymbol = "৳",
+            budgetStatuses = emptyList(),
+            debts = listOf(freshReceivable, overdueReceivable),
+            incomeSummaries = emptyList()
+        )
+        assertTrue(advisory.debtRecommendations.isNotEmpty())
+        assertTrue(advisory.debtRecommendations.first().headline.startsWith("Overdue:"))
+        assertEquals(overdueReceivable.id, advisory.debtRecommendations.first().debt.id)
+    }
 }
