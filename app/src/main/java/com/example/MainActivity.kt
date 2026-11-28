@@ -12,6 +12,11 @@ import androidx.compose.runtime.setValue
 import com.example.ui.FinFlowApp
 import com.example.ui.viewmodel.FinFlowViewModel
 
+import android.os.Build
+import android.view.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 class MainActivity : AppCompatActivity() {
 
     private val viewModel: FinFlowViewModel by viewModels {
@@ -29,12 +34,41 @@ class MainActivity : AppCompatActivity() {
         handleNavigationIntent(intent)
 
         setContent {
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(uiState.preferences.unlockHighRefreshRate) {
+                applyHighRefreshRate(uiState.preferences.unlockHighRefreshRate)
+            }
+
             FinFlowApp(
                 viewModel = viewModel,
                 launchQuickLogSignal = quickLogLaunchCounter,
                 launchChatSignal = openChatLaunchCounter,
                 launchDebtsSignal = openDebtsLaunchCounter
             )
+        }
+    }
+
+    private fun applyHighRefreshRate(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val display = display
+            if (display != null) {
+                val modes = display.supportedModes
+                val maxMode = if (enabled) {
+                    modes.maxByOrNull { it.refreshRate }
+                } else null
+                val targetRate = maxMode?.refreshRate ?: 0f
+                window.attributes = window.attributes.apply {
+                    preferredDisplayModeId = maxMode?.modeId ?: 0
+                    preferredRefreshRate = if (enabled) targetRate else 0f
+                }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            val modes = window.windowManager.defaultDisplay.supportedModes
+            val maxRate = if (enabled) modes.maxOfOrNull { it.refreshRate } ?: 120f else 0f
+            window.attributes = window.attributes.apply {
+                preferredRefreshRate = maxRate
+            }
         }
     }
 
