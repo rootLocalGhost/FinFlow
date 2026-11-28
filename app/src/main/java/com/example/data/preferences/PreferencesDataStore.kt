@@ -21,6 +21,8 @@ import com.example.domain.model.DefaultGeminiModels
 import com.example.domain.model.GeminiModelOption
 import com.example.domain.model.GeminiModelTier
 import com.example.domain.model.HomeSection
+import com.example.domain.model.NavTabId
+import com.example.domain.model.PaletteStyle
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +46,7 @@ class PreferencesDataStore(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val AMOLED_BLACK = booleanPreferencesKey("amoled_black")
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
+        val PALETTE_STYLE = stringPreferencesKey("palette_style")
         val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
         val USE_CUSTOM_PALETTE = booleanPreferencesKey("use_custom_palette")
         val CUSTOM_PRIMARY_HEX = longPreferencesKey("custom_primary_hex")
@@ -54,6 +57,13 @@ class PreferencesDataStore(private val context: Context) {
         val SELECTED_GEMINI_MODEL_ID = stringPreferencesKey("selected_gemini_model_id")
         val CACHED_GEMINI_MODELS = stringPreferencesKey("cached_gemini_models")
         val FONT_STYLE = stringPreferencesKey("font_style")
+        val FONT_WEIGHT_OFFSET = intPreferencesKey("font_weight_offset")
+        val UNLOCK_HIGH_REFRESH_RATE = booleanPreferencesKey("unlock_high_refresh_rate")
+        val AI_AUTO_EXECUTE_TOOLS = booleanPreferencesKey("ai_auto_execute_tools")
+        val VOICE_AUTO_SEND = booleanPreferencesKey("voice_auto_send")
+        val SHOW_FLOATING_GEMINI_PILL = booleanPreferencesKey("show_floating_gemini_pill")
+        val NAV_TAB_ORDER = stringPreferencesKey("nav_tab_order")
+        val HIDDEN_NAV_TABS = stringSetPreferencesKey("hidden_nav_tabs")
         val CURRENCY_SYMBOL = stringPreferencesKey("currency_symbol")
         val CURRENCY_CODE = stringPreferencesKey("currency_code")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
@@ -86,8 +96,17 @@ class PreferencesDataStore(private val context: Context) {
     }
 
     private fun parseFontStyle(raw: String?): AppFontStyle = when (raw) {
-        "DEFAULT_SANS", "EDITORIAL_SERIF", null -> AppFontStyle.SPACE_GROTESK
-        else -> runCatching { AppFontStyle.valueOf(raw) }.getOrDefault(AppFontStyle.SPACE_GROTESK)
+        "DEFAULT_SANS", "EDITORIAL_SERIF", null -> AppFontStyle.GOOGLE_SANS_FLEX
+        else -> runCatching { AppFontStyle.valueOf(raw) }.getOrDefault(AppFontStyle.GOOGLE_SANS_FLEX)
+    }
+
+    private fun parseNavTabOrder(raw: String?): List<NavTabId> {
+        val parsed = raw?.split(",")
+            ?.mapNotNull { token -> runCatching { NavTabId.valueOf(token.trim()) }.getOrNull() }
+            ?.distinct()
+            .orEmpty()
+        val missing = NavTabId.entries.filterNot { it in parsed }
+        return parsed + missing
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.finFlowDataStore.data.map { prefs ->
@@ -120,6 +139,9 @@ class PreferencesDataStore(private val context: Context) {
                 ?: ThemeMode.SYSTEM,
             amoledBlack = prefs[Keys.AMOLED_BLACK] ?: false,
             useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: true,
+            paletteStyle = prefs[Keys.PALETTE_STYLE]
+                ?.let { runCatching { PaletteStyle.valueOf(it) }.getOrNull() }
+                ?: PaletteStyle.TONAL_SPOT,
             accentPalette = prefs[Keys.ACCENT_PALETTE]
                 ?.let { runCatching { AccentPalette.valueOf(it) }.getOrNull() }
                 ?: AccentPalette.EMERALD_MINT,
@@ -132,6 +154,16 @@ class PreferencesDataStore(private val context: Context) {
             selectedGeminiModelId = selectedModelId,
             cachedGeminiModels = cachedModels,
             fontStyle = parseFontStyle(prefs[Keys.FONT_STYLE]),
+            fontWeightOffset = (prefs[Keys.FONT_WEIGHT_OFFSET] ?: 0).coerceIn(-200, 200),
+            unlockHighRefreshRate = prefs[Keys.UNLOCK_HIGH_REFRESH_RATE] ?: true,
+            aiAutoExecuteTools = prefs[Keys.AI_AUTO_EXECUTE_TOOLS] ?: false,
+            voiceAutoSend = prefs[Keys.VOICE_AUTO_SEND] ?: false,
+            showFloatingGeminiPill = prefs[Keys.SHOW_FLOATING_GEMINI_PILL] ?: true,
+            navTabOrder = parseNavTabOrder(prefs[Keys.NAV_TAB_ORDER]),
+            hiddenNavTabs = prefs[Keys.HIDDEN_NAV_TABS]
+                ?.mapNotNull { runCatching { NavTabId.valueOf(it) }.getOrNull() }
+                ?.toSet()
+                ?: emptySet(),
             currencySymbol = prefs[Keys.CURRENCY_SYMBOL] ?: "৳",
             currencyCode = prefs[Keys.CURRENCY_CODE] ?: "BDT",
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
@@ -180,6 +212,10 @@ class PreferencesDataStore(private val context: Context) {
 
     suspend fun setUseDynamicColor(enabled: Boolean) {
         context.finFlowDataStore.edit { it[Keys.USE_DYNAMIC_COLOR] = enabled }
+    }
+
+    suspend fun setPaletteStyle(style: PaletteStyle) {
+        context.finFlowDataStore.edit { it[Keys.PALETTE_STYLE] = style.name }
     }
 
     suspend fun setAccentPalette(palette: AccentPalette) {
@@ -330,6 +366,45 @@ class PreferencesDataStore(private val context: Context) {
 
     suspend fun setFontStyle(style: AppFontStyle) {
         context.finFlowDataStore.edit { it[Keys.FONT_STYLE] = style.name }
+    }
+
+    suspend fun setFontWeightOffset(offset: Int) {
+        context.finFlowDataStore.edit { it[Keys.FONT_WEIGHT_OFFSET] = offset.coerceIn(-200, 200) }
+    }
+
+    suspend fun setUnlockHighRefreshRate(enabled: Boolean) {
+        context.finFlowDataStore.edit { it[Keys.UNLOCK_HIGH_REFRESH_RATE] = enabled }
+    }
+
+    suspend fun setAiAutoExecuteTools(enabled: Boolean) {
+        context.finFlowDataStore.edit { it[Keys.AI_AUTO_EXECUTE_TOOLS] = enabled }
+    }
+
+    suspend fun setVoiceAutoSend(enabled: Boolean) {
+        context.finFlowDataStore.edit { it[Keys.VOICE_AUTO_SEND] = enabled }
+    }
+
+    suspend fun setShowFloatingGeminiPill(enabled: Boolean) {
+        context.finFlowDataStore.edit { it[Keys.SHOW_FLOATING_GEMINI_PILL] = enabled }
+    }
+
+    suspend fun setNavTabOrder(order: List<NavTabId>) {
+        val clean = (order + NavTabId.entries).distinct()
+        context.finFlowDataStore.edit {
+            it[Keys.NAV_TAB_ORDER] = clean.joinToString(",") { tab -> tab.name }
+        }
+    }
+
+    suspend fun setNavTabVisible(tab: NavTabId, visible: Boolean) {
+        if (tab == NavTabId.DASHBOARD && !visible) return // Keep Home always reachable
+        context.finFlowDataStore.edit { prefs ->
+            val current = prefs[Keys.HIDDEN_NAV_TABS]
+                ?.mapNotNull { runCatching { NavTabId.valueOf(it) }.getOrNull() }
+                ?.toMutableSet()
+                ?: mutableSetOf()
+            if (visible) current.remove(tab) else current.add(tab)
+            prefs[Keys.HIDDEN_NAV_TABS] = current.map { it.name }.toSet()
+        }
     }
 
     suspend fun setCurrency(symbol: String, code: String) {
