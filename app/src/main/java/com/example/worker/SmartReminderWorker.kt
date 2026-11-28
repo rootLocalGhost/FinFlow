@@ -5,6 +5,9 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.FinFlowApplication
 import com.example.data.preferences.PreferencesDataStore
+import com.example.domain.model.DebtDirection
+import com.example.domain.util.Formatters
+import kotlinx.coroutines.flow.first
 import java.util.Calendar
 
 class SmartReminderWorker(
@@ -21,6 +24,18 @@ class SmartReminderWorker(
             runCatching {
                 repo.processDueRecurringBills()
                 repo.evaluateBudgetThresholdsForCurrentMonth()
+                val overdue = repo.allDebtsOwed.first().filter {
+                    it.direction == DebtDirection.OWED_BY_OTHERS && it.isOverdue()
+                }
+                if (overdue.isNotEmpty()) {
+                    val total = overdue.sumOf { it.remainingAmount }
+                    ReminderNotificationHelper.showOverdueDebtNotification(
+                        context = applicationContext,
+                        overdueCount = overdue.size,
+                        topPersonName = overdue.first().personName,
+                        totalOverdueFormatted = Formatters.formatMoney(total, prefs.currencySymbol)
+                    )
+                }
             }
         }
 
