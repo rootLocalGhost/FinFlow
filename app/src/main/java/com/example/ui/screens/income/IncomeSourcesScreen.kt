@@ -79,6 +79,7 @@ import com.example.domain.model.IncomeSource
 import com.example.domain.model.IncomeSourceStatusSummary
 import com.example.domain.util.Formatters
 import com.example.domain.util.IncomeScheduleCalculator
+import com.example.ui.components.ExpressiveAnimatedCardSurface
 import com.example.ui.components.ExpressiveConnectedButtonGroup
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
@@ -158,24 +159,19 @@ fun IncomeSourcesScreen(
                 }
             }
 
-            // Single Expressive Hero Card
+            // Single Expressive Animated Hero Card
             item {
-                val heroGradient = Brush.linearGradient(
-                    colors = listOf(
+                ExpressiveAnimatedCardSurface(
+                    shape = RoundedCornerShape(28.dp),
+                    gradientColors = listOf(
                         MaterialTheme.colorScheme.primary,
                         MaterialTheme.colorScheme.secondary
-                    )
-                )
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("income_sources_hero_card")
+                    ),
+                    modifier = Modifier.testTag("income_sources_hero_card")
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(heroGradient)
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
