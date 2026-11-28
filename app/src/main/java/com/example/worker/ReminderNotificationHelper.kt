@@ -23,6 +23,7 @@ object ReminderNotificationHelper {
     const val NOTIFICATION_ID = 4021
     private const val BUDGET_ALERT_BASE_ID = 4200
     private const val AUTO_BILL_NOTIFICATION_ID = 4199
+    private const val OVERDUE_DEBT_NOTIFICATION_ID = 4299
     const val ACTION_SNOOZE_30M = "com.aistudio.finflow.ACTION_SNOOZE_30M"
     const val ACTION_DISMISS_BUDGET_ALERT = "com.aistudio.finflow.ACTION_DISMISS_BUDGET_ALERT"
     const val EXTRA_NOTIFICATION_ID = "com.aistudio.finflow.EXTRA_NOTIFICATION_ID"
@@ -48,6 +49,46 @@ object ReminderNotificationHelper {
             }
             manager.createNotificationChannel(reminderChannel)
             manager.createNotificationChannel(budgetChannel)
+        }
+    }
+
+    fun showOverdueDebtNotification(
+        context: Context,
+        overdueCount: Int,
+        topPersonName: String,
+        totalOverdueFormatted: String
+    ): Boolean {
+        if (overdueCount <= 0 || !hasNotificationPermission(context)) return false
+        createNotificationChannel(context)
+        val openDebtsIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(MainActivity.EXTRA_OPEN_DEBTS, true)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            OVERDUE_DEBT_NOTIFICATION_ID,
+            openDebtsIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val title = if (overdueCount == 1) {
+            "Overdue Receivable: $topPersonName"
+        } else {
+            "$overdueCount Overdue Receivables"
+        }
+        val body = "$totalOverdueFormatted uncollected past 30 days. Tap to follow up."
+        val notification = NotificationCompat.Builder(context, BUDGET_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_finflow)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+        return try {
+            NotificationManagerCompat.from(context).notify(OVERDUE_DEBT_NOTIFICATION_ID, notification)
+            true
+        } catch (_: SecurityException) {
+            false
         }
     }
 
