@@ -33,7 +33,8 @@ object FinancialAdvisoryEngine {
         val activeReceivables = debts
             .filter { !it.isSettled && it.direction == DebtDirection.OWED_BY_OTHERS && it.remainingAmount > 0.0 }
             .sortedWith(
-                compareBy<DebtOwed> { it.dueDate ?: Long.MAX_VALUE }
+                compareByDescending<DebtOwed> { it.isOverdue() }
+                    .thenBy { it.dueDate ?: Long.MAX_VALUE }
                     .thenByDescending { it.remainingAmount }
             )
 
@@ -126,18 +127,33 @@ object FinancialAdvisoryEngine {
             }
         }
 
-        activeReceivables.take(2).forEach { receivable ->
+        val overdueReceivables = activeReceivables.filter { it.isOverdue() }
+        overdueReceivables.take(2).forEach { receivable ->
+            val days = receivable.daysUncollected()
+            recommendations.add(
+                0,
+                DebtPayoffRecommendation(
+                    debt = receivable,
+                    timing = PayoffTimingRecommendation.FOLLOW_UP_COLLECT,
+                    fundingSourceName = null,
+                    headline = "Overdue: Collect ${Formatters.formatMoney(receivable.remainingAmount, currencySymbol)} from ${receivable.personName}",
+                    rationale = if (receivable.dueDate != null && receivable.dueDate < System.currentTimeMillis()) {
+                        "Past due (${Formatters.formatDateChip(receivable.dueDate)}) — follow up now to recover liquid cash."
+                    } else {
+                        "Uncollected for $days days (1 month+) — send a reminder to recover this balance."
+                    }
+                )
+            )
+        }
+
+        activeReceivables.filterNot { it.isOverdue() }.take(2).forEach { receivable ->
             recommendations.add(
                 DebtPayoffRecommendation(
                     debt = receivable,
                     timing = PayoffTimingRecommendation.FOLLOW_UP_COLLECT,
                     fundingSourceName = null,
                     headline = "Collect ${Formatters.formatMoney(receivable.remainingAmount, currencySymbol)} from ${receivable.personName}",
-                    rationale = if (receivable.dueDate != null && receivable.dueDate < System.currentTimeMillis()) {
-                        "Past due date (${Formatters.formatDateChip(receivable.dueDate)}) — collecting this boosts your liquid cash immediately."
-                    } else {
-                        "Active receivable that adds ${Formatters.formatMoney(receivable.remainingAmount, currencySymbol)} back to your wallet."
-                    }
+                    rationale = "Active receivable that adds ${Formatters.formatMoney(receivable.remainingAmount, currencySymbol)} back to your wallet."
                 )
             )
         }
@@ -165,6 +181,37 @@ object FinancialAdvisoryEngine {
                 Keep it under 95 words, plain text bullets starting with "• ", no markdown headers.
 
                 $snapshotPrompt
+            """.trimIndent()
+            geminiClient.generateText(
+                userPrompt = prompt,
+                modelId = modelId
+            ).getOrThrow()
+        }
+    }.onFailure {
+        if (it is CancellationException) throw it
+    }
+
+    suspend fun refineGeminiAdvisoryInsight(
+        snapshotPrompt: String,
+        previousInsight: String,
+        userFeedback: String,
+        geminiClient: ByokGeminiClient,
+        modelId: String = GeminiModelTier.FLASH.modelId
+    ): Result<String> = runCatching {
+        withTimeout(60_000L) {
+            val prompt = """
+                You are FinFlow's concise financial advisor.
+                The user reviewed your previous action plan and replied with a correction/preference:
+                User reply: "$userFeedback"
+
+                Previous plan:
+                $previousInsight
+
+                Live financial snapshot:
+                $snapshotPrompt
+
+                Regenerate an updated 3-bullet action plan incorporating the user's feedback.
+                Keep it under 95 words, plain text bullets starting with "• ", no markdown headers.
             """.trimIndent()
             geminiClient.generateText(
                 userPrompt = prompt,
