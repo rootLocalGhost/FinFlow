@@ -75,34 +75,54 @@ import androidx.navigation.compose.rememberNavController
 import com.example.BuildConfig
 import com.example.FinFlowApplication
 import com.example.R
+import com.example.domain.model.DebtDirection
+import com.example.domain.model.NavTabId
 import com.example.domain.model.TransactionType
 import com.example.domain.util.Formatters
+import androidx.compose.material.icons.outlined.Chat
+import androidx.compose.material.icons.rounded.Chat
 import com.example.ui.components.BiometricLockScreen
 import com.example.ui.components.ExpressiveFloatingNavigationBar
+import com.example.ui.components.ExpressiveInAppNotificationHost
 import com.example.ui.components.FinFlowAnimatedLaunchScreen
 import com.example.ui.components.FloatingNavDestination
+import com.example.ui.components.GeminiFloatingWidget
+import com.example.ui.components.InAppAlertTone
 import com.example.ui.components.QuickEntryBottomSheet
 import com.example.ui.components.WhatsNewBottomSheet
+import com.example.ui.components.rememberExpressiveNotificationController
+import com.example.ui.navigation.AiSettingsRoute
 import com.example.ui.navigation.AnalyticsRoute
+import com.example.ui.navigation.AppearanceSettingsRoute
 import com.example.ui.navigation.AssistantRoute
 import com.example.ui.navigation.BudgetSettingsRoute
+import com.example.ui.navigation.ConversationsRoute
 import com.example.ui.navigation.CustomNotificationsRoute
 import com.example.ui.navigation.DashboardRoute
+import com.example.ui.navigation.DataSecurityRoute
+import com.example.ui.navigation.DisplaySettingsRoute
 import com.example.ui.navigation.IncomeSourcesRoute
+import com.example.ui.navigation.NavigationSettingsRoute
 import com.example.ui.navigation.OwedMoneyRoute
 import com.example.ui.navigation.RecurringBillsRoute
 import com.example.ui.navigation.SettingsRoute
 import com.example.ui.navigation.TransactionsRoute
 import com.example.ui.screens.analytics.AnalyticsScreen
 import com.example.ui.screens.assistant.AssistantScreen
+import com.example.ui.screens.assistant.ConversationsScreen
 import com.example.ui.screens.assistant.FinFlowChatViewModel
 import com.example.ui.screens.bills.RecurringBillsScreen
 import com.example.ui.screens.dashboard.DashboardScreen
 import com.example.ui.screens.income.IncomeSourcesScreen
 import com.example.ui.screens.onboarding.OnboardingScreen
 import com.example.ui.screens.owed.OwedMoneyScreen
+import com.example.ui.screens.settings.AiSettingsScreen
+import com.example.ui.screens.settings.AppearanceSettingsScreen
 import com.example.ui.screens.settings.BudgetSettingsScreen
 import com.example.ui.screens.settings.CustomNotificationsScreen
+import com.example.ui.screens.settings.DataSecuritySettingsScreen
+import com.example.ui.screens.settings.DisplaySettingsScreen
+import com.example.ui.screens.settings.NavigationSettingsScreen
 import com.example.ui.screens.settings.SettingsScreen
 import com.example.ui.screens.transactions.TransactionsScreen
 import com.example.ui.theme.FinFlowTheme
@@ -126,6 +146,11 @@ private fun routeTabIndex(destination: NavDestination?): Int = when {
     destination.hasRoute(OwedMoneyRoute::class) -> 3
     destination.hasRoute(AssistantRoute::class) -> 4
     destination.hasRoute(SettingsRoute::class) -> 5
+    destination.hasRoute(DisplaySettingsRoute::class) -> 5
+    destination.hasRoute(AppearanceSettingsRoute::class) -> 5
+    destination.hasRoute(AiSettingsRoute::class) -> 5
+    destination.hasRoute(NavigationSettingsRoute::class) -> 5
+    destination.hasRoute(DataSecurityRoute::class) -> 5
     destination.hasRoute(BudgetSettingsRoute::class) -> 5
     destination.hasRoute(CustomNotificationsRoute::class) -> 5
     destination.hasRoute(RecurringBillsRoute::class) -> 5
@@ -144,9 +169,11 @@ fun FinFlowApp(
     val quickEntryState by viewModel.quickEntrySheet.collectAsStateWithLifecycle()
     val isUnlocked by viewModel.isUnlocked.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val notificationController = rememberExpressiveNotificationController()
     var pendingOpenSettingsSignal by remember { mutableIntStateOf(0) }
     var showWhatsNewSheet by rememberSaveable { mutableStateOf(false) }
     var hasAutoCheckedWhatsNew by rememberSaveable { mutableStateOf(false) }
+    var hasShownOverdueAlert by rememberSaveable { mutableStateOf(false) }
     var showAnimatedLaunch by rememberSaveable {
         mutableStateOf(launchQuickLogSignal == 0 && launchChatSignal == 0 && launchDebtsSignal == 0)
     }
@@ -173,24 +200,46 @@ fun FinFlowApp(
         }
     }
 
+    LaunchedEffect(
+        uiState.isPreferencesLoaded,
+        uiState.debtsOwed,
+        showAnimatedLaunch
+    ) {
+        if (uiState.isPreferencesLoaded && !showAnimatedLaunch && !hasShownOverdueAlert) {
+            val overdue = uiState.debtsOwed.filter {
+                it.direction == DebtDirection.OWED_BY_OTHERS && it.isOverdue()
+            }
+            if (overdue.isNotEmpty()) {
+                hasShownOverdueAlert = true
+                val total = Formatters.formatMoney(overdue.sumOf { it.remainingAmount }, uiState.preferences.currencySymbol)
+                notificationController.show(
+                    title = "${overdue.size} Overdue Receivable${if (overdue.size > 1) "s" else ""}",
+                    message = "$total uncollected past 30 days",
+                    tone = InAppAlertTone.WARNING,
+                    durationMillis = 5000L
+                )
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
                 is UiEvent.ShowMessage -> {
-                    snackbarHostState.showSnackbar(
-                        message = event.message,
-                        duration = SnackbarDuration.Short
+                    notificationController.show(
+                        title = event.message,
+                        tone = InAppAlertTone.SUCCESS
                     )
                 }
                 is UiEvent.TransactionDeleted -> {
-                    val result = snackbarHostState.showSnackbar(
-                        message = "Transaction deleted",
+                    notificationController.show(
+                        title = "Transaction deleted",
+                        message = "Tap Undo to restore",
+                        tone = InAppAlertTone.WARNING,
                         actionLabel = "Undo",
-                        duration = SnackbarDuration.Long
+                        onAction = { viewModel.restoreDeletedTransaction(event.deleted) },
+                        durationMillis = 4500L
                     )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        viewModel.restoreDeletedTransaction(event.deleted)
-                    }
                 }
             }
         }
@@ -269,6 +318,11 @@ fun FinFlowApp(
                     onLaunchAnimationFinished = { showAnimatedLaunch = false }
                 )
             }
+
+            ExpressiveInAppNotificationHost(
+                controller = notificationController,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
         }
     }
 }
@@ -292,51 +346,42 @@ private fun MainAdaptiveShell(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
-    val tabs = remember {
-        listOf(
-            NavTabItem(
+    var isGeminiChatOpen by remember { mutableStateOf(false) }
+
+    val tabs = remember(uiState.preferences.navTabOrder, uiState.preferences.hiddenNavTabs) {
+        val byId = mapOf(
+            NavTabId.DASHBOARD to NavTabItem(
                 labelRes = R.string.nav_dashboard,
                 route = DashboardRoute,
                 selectedIcon = Icons.Rounded.Dashboard,
                 unselectedIcon = Icons.Outlined.Dashboard,
                 testTag = "nav_dashboard"
             ),
-            NavTabItem(
+            NavTabId.TRANSACTIONS to NavTabItem(
                 labelRes = R.string.nav_transactions,
                 route = TransactionsRoute,
                 selectedIcon = Icons.Rounded.ReceiptLong,
                 unselectedIcon = Icons.Outlined.ReceiptLong,
                 testTag = "nav_transactions"
             ),
-            NavTabItem(
+            NavTabId.INCOME to NavTabItem(
                 labelRes = R.string.nav_income_sources,
                 route = IncomeSourcesRoute,
                 selectedIcon = Icons.Rounded.AccountBalanceWallet,
                 unselectedIcon = Icons.Outlined.AccountBalanceWallet,
                 testTag = "nav_income_sources"
             ),
-            NavTabItem(
+            NavTabId.OWED to NavTabItem(
                 labelRes = R.string.nav_owed,
                 route = OwedMoneyRoute,
                 selectedIcon = Icons.Rounded.Group,
                 unselectedIcon = Icons.Outlined.Group,
                 testTag = "nav_owed"
-            ),
-            NavTabItem(
-                labelRes = R.string.nav_assistant,
-                route = AssistantRoute,
-                selectedIcon = Icons.Rounded.AutoAwesome,
-                unselectedIcon = Icons.Outlined.AutoAwesome,
-                testTag = "nav_assistant"
-            ),
-            NavTabItem(
-                labelRes = R.string.nav_settings,
-                route = SettingsRoute,
-                selectedIcon = Icons.Rounded.Settings,
-                unselectedIcon = Icons.Outlined.Settings,
-                testTag = "nav_settings"
             )
         )
+        uiState.preferences.navTabOrder
+            .filter { it == NavTabId.DASHBOARD || it !in uiState.preferences.hiddenNavTabs }
+            .mapNotNull { byId[it] }
     }
 
     fun navigateToTab(route: Any) {
@@ -351,7 +396,7 @@ private fun MainAdaptiveShell(
 
     LaunchedEffect(launchChatSignal) {
         if (launchChatSignal > 0) {
-            navigateToTab(AssistantRoute)
+            isGeminiChatOpen = true
         }
     }
 
@@ -369,6 +414,11 @@ private fun MainAdaptiveShell(
 
     val isAssistantRoute = currentDestination?.hasRoute(AssistantRoute::class) == true
     val isSettingsRoute = currentDestination?.hasRoute(SettingsRoute::class) == true ||
+        currentDestination?.hasRoute(DisplaySettingsRoute::class) == true ||
+        currentDestination?.hasRoute(AppearanceSettingsRoute::class) == true ||
+        currentDestination?.hasRoute(AiSettingsRoute::class) == true ||
+        currentDestination?.hasRoute(NavigationSettingsRoute::class) == true ||
+        currentDestination?.hasRoute(DataSecurityRoute::class) == true ||
         currentDestination?.hasRoute(BudgetSettingsRoute::class) == true ||
         currentDestination?.hasRoute(CustomNotificationsRoute::class) == true
     val isBillsRoute = currentDestination?.hasRoute(RecurringBillsRoute::class) == true
@@ -507,6 +557,7 @@ private fun MainAdaptiveShell(
                                 onQuickAddType = { type -> viewModel.openQuickEntry(initialType = type) },
                                 onAddBalanceAdjustment = viewModel::addBalanceAdjustment,
                                 onRefreshAiAdvisory = viewModel::refreshAiAdvisoryInsight,
+                                onRefineAiAdvisory = viewModel::refineAiAdvisory,
                                 onEditTransaction = { tx -> viewModel.openQuickEntry(editing = tx) },
                                 onManageBudgets = { navController.navigate(BudgetSettingsRoute) },
                                 onHideBudgets = { viewModel.setMonthlyBudgetsEnabled(false) },
@@ -571,6 +622,15 @@ private fun MainAdaptiveShell(
                                 onDeleteDebt = viewModel::deleteDebtOwed
                             )
                         }
+                        composable<ConversationsRoute> {
+                            ConversationsScreen(
+                                chatViewModel = chatViewModel,
+                                liveFinancialSnapshot = uiState.buildFinancialContextSnapshot(),
+                                currencySymbol = uiState.preferences.currencySymbol,
+                                onOpenGeminiChat = { isGeminiChatOpen = true },
+                                onOpenSettings = { navigateToTab(SettingsRoute) }
+                            )
+                        }
                         composable<AssistantRoute> {
                             AssistantScreen(
                                 chatViewModel = chatViewModel,
@@ -586,43 +646,85 @@ private fun MainAdaptiveShell(
                                 activeBudgetCount = uiState.rawBudgetsByCategoryId.size,
                                 activeRecurringBillsCount = uiState.recurringBills.count { it.bill.isActive },
                                 hasGeminiKey = uiState.hasGeminiKey,
+                                onSetUnlockHighRefreshRate = viewModel::setUnlockHighRefreshRate,
+                                onSetUseDynamicColor = viewModel::setUseDynamicColor,
+                                onSetAmoledBlack = viewModel::setAmoledBlack,
+                                onSetRemindersEnabled = viewModel::setRemindersEnabled,
+                                onSetMonthlyBudgetsEnabled = viewModel::setMonthlyBudgetsEnabled,
+                                onSetShowFloatingGeminiPill = viewModel::setShowFloatingGeminiPill,
+                                onSetVoiceAutoSend = viewModel::setVoiceAutoSend,
+                                onSetAiAutoExecuteTools = viewModel::setAiAutoExecuteTools,
+                                onOpenDisplaySettings = { navController.navigate(DisplaySettingsRoute) },
+                                onOpenAppearanceSettings = { navController.navigate(AppearanceSettingsRoute) },
+                                onOpenAiSettings = { navController.navigate(AiSettingsRoute) },
+                                onOpenNavigationSettings = { navController.navigate(NavigationSettingsRoute) },
+                                onOpenBudgetSettings = { navController.navigate(BudgetSettingsRoute) },
+                                onOpenCustomNotifications = { navController.navigate(CustomNotificationsRoute) },
+                                onOpenRecurringBills = { navController.navigate(RecurringBillsRoute) },
+                                onOpenDataSecurity = { navController.navigate(DataSecurityRoute) },
+                                onOpenWhatsNew = onOpenWhatsNew
+                            )
+                        }
+                        composable<DisplaySettingsRoute> {
+                            DisplaySettingsScreen(
+                                preferences = uiState.preferences,
+                                onSetUnlockHighRefreshRate = viewModel::setUnlockHighRefreshRate,
+                                onSetFontStyle = viewModel::setFontStyle,
+                                onSetFontWeightOffset = viewModel::setFontWeightOffset,
+                                onNavigateBack = { navController.popBackStack() }
+                            )
+                        }
+                        composable<AppearanceSettingsRoute> {
+                            AppearanceSettingsScreen(
+                                preferences = uiState.preferences,
+                                onSetThemeMode = viewModel::setThemeMode,
+                                onSetAmoledBlack = viewModel::setAmoledBlack,
+                                onSetUseDynamicColor = viewModel::setUseDynamicColor,
+                                onSetPaletteStyle = viewModel::setPaletteStyle,
+                                onSetAccentPalette = viewModel::setAccentPalette,
+                                onSetHarmonizeCategoryColors = viewModel::setHarmonizeCategoryColors,
+                                onNavigateBack = { navController.popBackStack() }
+                            )
+                        }
+                        composable<AiSettingsRoute> {
+                            AiSettingsScreen(
+                                preferences = uiState.preferences,
+                                hasGeminiKey = uiState.hasGeminiKey,
                                 maskedGeminiKeyPreview = uiState.maskedGeminiKeyPreview,
                                 geminiTestState = uiState.geminiKeyTestStatus,
                                 isRefreshingGeminiModels = uiState.isRefreshingGeminiModels,
                                 onSaveGeminiApiKey = viewModel::saveGeminiApiKey,
                                 onClearGeminiApiKey = viewModel::clearGeminiApiKey,
                                 onTestGeminiConnection = viewModel::testGeminiConnection,
-                                onDismissGeminiTestStatus = viewModel::dismissGeminiTestStatus,
                                 onRefreshGeminiModels = { viewModel.refreshGeminiModels(silent = false) },
                                 onSetSelectedGeminiModelId = viewModel::setSelectedGeminiModelId,
-                                onSetMonthlyBudgetsEnabled = viewModel::setMonthlyBudgetsEnabled,
-                                onSetHomeSectionVisible = viewModel::setHomeSectionVisible,
-                                onApplyHomeLayoutPreset = viewModel::applyHomeLayoutPreset,
-                                onOpenBudgetSettings = { navController.navigate(BudgetSettingsRoute) },
-                                onOpenRecurringBills = { navController.navigate(RecurringBillsRoute) },
-                                onSetThemeMode = viewModel::setThemeMode,
-                                onSetAmoledBlack = viewModel::setAmoledBlack,
-                                onSetUseDynamicColor = viewModel::setUseDynamicColor,
-                                onSetHarmonizeCategoryColors = viewModel::setHarmonizeCategoryColors,
-                                onSetAccentPalette = viewModel::setAccentPalette,
-                                onSetCustomPaletteColors = viewModel::setCustomPaletteColors,
+                                onSetVoiceAutoSend = viewModel::setVoiceAutoSend,
+                                onSetAiAutoExecuteTools = viewModel::setAiAutoExecuteTools,
+                                onNavigateBack = { navController.popBackStack() }
+                            )
+                        }
+                        composable<NavigationSettingsRoute> {
+                            NavigationSettingsScreen(
+                                preferences = uiState.preferences,
+                                onSetShowFloatingGeminiPill = viewModel::setShowFloatingGeminiPill,
+                                onSetNavTabOrder = viewModel::setNavTabOrder,
+                                onSetNavTabVisible = viewModel::setNavTabVisible,
                                 onSetBalanceCardAnimation = viewModel::setBalanceCardAnimation,
                                 onSetBalanceCardGradientPreset = viewModel::setBalanceCardGradientPreset,
-                                onSetBalanceCardCustomGradient = viewModel::setBalanceCardCustomGradient,
-                                onSetFontStyle = viewModel::setFontStyle,
+                                onSetHomeSectionVisible = viewModel::setHomeSectionVisible,
+                                onNavigateBack = { navController.popBackStack() }
+                            )
+                        }
+                        composable<DataSecurityRoute> {
+                            DataSecuritySettingsScreen(
+                                preferences = uiState.preferences,
                                 onSetCurrency = viewModel::setCurrency,
-                                onSetRemindersEnabled = viewModel::setRemindersEnabled,
-                                onSetReminderFrequency = viewModel::setReminderFrequency,
-                                onSetQuietHoursStart = viewModel::setQuietHoursStart,
-                                onSetQuietHoursEnd = viewModel::setQuietHoursEnd,
-                                onOpenCustomNotifications = { navController.navigate(CustomNotificationsRoute) },
-                                onSendTestReminder = viewModel::sendTestReminderNow,
                                 onSetBiometricLock = viewModel::setBiometricLockEnabled,
                                 onExportBackup = viewModel::exportBackup,
                                 onImportBackup = viewModel::importBackup,
                                 onExportSqliteBackup = viewModel::exportSqliteBackup,
                                 onImportSqliteBackup = viewModel::importSqliteBackup,
-                                onOpenWhatsNew = onOpenWhatsNew
+                                onNavigateBack = { navController.popBackStack() }
                             )
                         }
                         composable<BudgetSettingsRoute> {
@@ -706,6 +808,18 @@ private fun MainAdaptiveShell(
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
                             .padding(bottom = 12.dp, start = 12.dp, end = 12.dp)
+                    )
+                }
+
+                // Draggable Edge-Snapping Floating Gemini Assistant Pill + Overlay
+                if (uiState.preferences.showFloatingGeminiPill && !isAssistantRoute) {
+                    GeminiFloatingWidget(
+                        chatViewModel = chatViewModel,
+                        liveFinancialSnapshot = uiState.buildFinancialContextSnapshot(),
+                        currencySymbol = uiState.preferences.currencySymbol,
+                        isOpen = isGeminiChatOpen,
+                        onToggleOpen = { isGeminiChatOpen = it },
+                        onOpenSettings = { navigateToTab(SettingsRoute) }
                     )
                 }
             }
