@@ -1,18 +1,35 @@
+# Gradle & Kotlin
+.gradle/
+.kotlin/
+build/
+*/build/
+gradle/gradle-daemon-jvm.properties
+
+# Android Studio / IntelliJ IDEA
 *.iml
-.gradle
-.kotlin
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+.idea/
+captures/
+
+# Local configuration & secrets
 local.properties
 .env
+*.jks
+*.keystore
 debug.keystore
+google-services.json
+
+# Build outputs & native
+*.apk
+*.aab
+*.ap_
+*.dex
+app/release/
+.externalNativeBuild/
+.cxx/
+
+# OS & miscellaneous
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
