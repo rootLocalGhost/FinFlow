@@ -1,0 +1,894 @@
+package com.example.ui.screens.settings
+
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
+import com.example.domain.model.AccentPalette
+import com.example.domain.model.AppFontStyle
+import com.example.domain.model.BalanceCardAnimation
+import com.example.domain.model.BalanceCardGradientPreset
+import com.example.domain.model.DefaultCurrencyOptions
+import com.example.domain.model.HomeSection
+import com.example.domain.model.NavTabId
+import com.example.domain.model.PaletteStyle
+import com.example.domain.model.ThemeMode
+import com.example.domain.model.UserPreferences
+import com.example.security.BiometricHelper
+import com.example.ui.components.ExpressiveBalanceCard
+import com.example.ui.theme.applyPaletteStyle
+import com.example.ui.theme.fontFamilyForStyle
+import com.example.ui.viewmodel.GeminiTestState
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsSubPageScaffold(
+    title: String,
+    onNavigateBack: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title, fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 720.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 100.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsGroupCard(
+    title: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (title != null) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    subtitle: String? = null,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .clickable { onCheckedChange(!checked) }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        }
+    }
+}
+
+@Composable
+fun DisplaySettingsScreen(
+    preferences: UserPreferences,
+    onSetUnlockHighRefreshRate: (Boolean) -> Unit,
+    onSetFontStyle: (AppFontStyle) -> Unit,
+    onSetFontWeightOffset: (Int) -> Unit,
+    onNavigateBack: () -> Unit
+) {
+    SettingsSubPageScaffold(title = "Display & Font", onNavigateBack = onNavigateBack) {
+        SettingsSwitchRow(
+            title = "120Hz Smooth Motion",
+            subtitle = "Unlock max display refresh rate",
+            checked = preferences.unlockHighRefreshRate,
+            onCheckedChange = onSetUnlockHighRefreshRate
+        )
+
+        SettingsGroupCard(title = "Font") {
+            val primaryFonts = listOf(AppFontStyle.GOOGLE_SANS_FLEX, AppFontStyle.SYSTEM_DEFAULT)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                primaryFonts.forEach { style ->
+                    val selected = preferences.fontStyle == style
+                    val label = if (style == AppFontStyle.GOOGLE_SANS_FLEX) "Default" else "System"
+                    val (previewFamily, _, _) = fontFamilyForStyle(style, preferences.fontWeightOffset)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onSetFontStyle(style) }
+                            .padding(4.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(if (selected) CircleShape else RoundedCornerShape(18.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .then(
+                                    if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    else Modifier
+                                )
+                        ) {
+                            Text(
+                                text = "Aa",
+                                style = MaterialTheme.typography.titleLarge.copy(fontFamily = previewFamily),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val extraFonts = AppFontStyle.entries.filter {
+                    it != AppFontStyle.GOOGLE_SANS_FLEX && it != AppFontStyle.SYSTEM_DEFAULT
+                }
+                items(extraFonts) { style ->
+                    val selected = preferences.fontStyle == style
+                    Surface(
+                        shape = CircleShape,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { onSetFontStyle(style) }
+                    ) {
+                        Text(
+                            text = style.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        SettingsGroupCard(title = "Font Weight") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = preferences.fontStyle.label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = if (preferences.fontWeightOffset >= 0) "+${preferences.fontWeightOffset}" else "${preferences.fontWeightOffset}",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Slider(
+                value = preferences.fontWeightOffset.toFloat(),
+                onValueChange = { onSetFontWeightOffset((it / 50f).roundToInt() * 50) },
+                valueRange = -200f..200f,
+                steps = 7
+            )
+            Text(
+                text = "${preferences.currencySymbol} 48,250.00 · FinFlow Preview",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+fun AppearanceSettingsScreen(
+    preferences: UserPreferences,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onSetAmoledBlack: (Boolean) -> Unit,
+    onSetUseDynamicColor: (Boolean) -> Unit,
+    onSetPaletteStyle: (PaletteStyle) -> Unit,
+    onSetAccentPalette: (AccentPalette) -> Unit,
+    onSetHarmonizeCategoryColors: (Boolean) -> Unit,
+    onNavigateBack: () -> Unit
+) {
+    val supportsDynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val baseScheme = MaterialTheme.colorScheme
+
+    SettingsSubPageScaffold(title = "Appearance", onNavigateBack = onNavigateBack) {
+        // Theme selector card matching Screenshot 2
+        SettingsGroupCard(title = "Theme") {
+            val themeOptions = listOf(
+                Triple("System", Icons.Rounded.BrightnessAuto) {
+                    onSetThemeMode(ThemeMode.SYSTEM); onSetAmoledBlack(false)
+                },
+                Triple("Dark", Icons.Rounded.DarkMode) {
+                    onSetThemeMode(ThemeMode.DARK); onSetAmoledBlack(false)
+                },
+                Triple("Light", Icons.Rounded.LightMode) {
+                    onSetThemeMode(ThemeMode.LIGHT); onSetAmoledBlack(false)
+                },
+                Triple("Amoled", Icons.Rounded.Contrast) {
+                    onSetThemeMode(ThemeMode.DARK); onSetAmoledBlack(true)
+                }
+            )
+            val selectedIndex = when {
+                preferences.themeMode == ThemeMode.SYSTEM -> 0
+                preferences.themeMode == ThemeMode.DARK && preferences.amoledBlack -> 3
+                preferences.themeMode == ThemeMode.DARK -> 1
+                else -> 2
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                themeOptions.forEachIndexed { index, (label, icon, action) ->
+                    val selected = index == selectedIndex
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(onClick = action)
+                            .padding(vertical = 4.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(58.dp)
+                                .clip(if (selected) CircleShape else RoundedCornerShape(18.dp))
+                                .background(
+                                    if (index == 3) Color.Black
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                                )
+                                .then(
+                                    if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    else Modifier
+                                )
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = label,
+                                tint = if (index == 3) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+
+        // Palette selector card matching Screenshot 2
+        SettingsGroupCard(title = "Palette") {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(PaletteStyle.entries) { style ->
+                    val selected = preferences.paletteStyle == style
+                    val preview = remember(baseScheme, style) {
+                        baseScheme.applyPaletteStyle(style, darkTheme = false)
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onSetPaletteStyle(style) }
+                            .padding(4.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(62.dp)
+                                .clip(if (selected) CircleShape else RoundedCornerShape(18.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .then(
+                                    if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    else Modifier
+                                )
+                        ) {
+                            Canvas(modifier = Modifier.size(38.dp).clip(CircleShape)) {
+                                drawArc(preview.primary, 180f, 90f, useCenter = true)
+                                drawArc(preview.tertiary, 270f, 90f, useCenter = true)
+                                drawArc(preview.secondary, 0f, 90f, useCenter = true)
+                                drawArc(preview.primaryContainer, 90f, 90f, useCenter = true)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = style.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+
+        if (supportsDynamicColor) {
+            SettingsSwitchRow(
+                title = "Material You",
+                subtitle = "Sync with wallpaper colors",
+                checked = preferences.useDynamicColor,
+                onCheckedChange = onSetUseDynamicColor
+            )
+        }
+
+        if (!preferences.useDynamicColor || !supportsDynamicColor) {
+            SettingsGroupCard(title = "Seed Palette") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(AccentPalette.entries) { palette ->
+                        val selected = !preferences.useCustomPalette && preferences.accentPalette == palette
+                        Surface(
+                            shape = CircleShape,
+                            color = if (selected) Color(palette.seedHex) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { onSetAccentPalette(palette) }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(if (selected) Color.White else Color(palette.seedHex))
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = palette.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsSwitchRow(
+            title = "Harmonize Charts",
+            subtitle = "Blend category colors with theme",
+            checked = preferences.harmonizeCategoryColors,
+            onCheckedChange = onSetHarmonizeCategoryColors
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun AiSettingsScreen(
+    preferences: UserPreferences,
+    hasGeminiKey: Boolean,
+    maskedGeminiKeyPreview: String,
+    geminiTestState: GeminiTestState?,
+    isRefreshingGeminiModels: Boolean,
+    onSaveGeminiApiKey: (String) -> Unit,
+    onClearGeminiApiKey: () -> Unit,
+    onTestGeminiConnection: (String?) -> Unit,
+    onRefreshGeminiModels: () -> Unit,
+    onSetSelectedGeminiModelId: (String) -> Unit,
+    onSetVoiceAutoSend: (Boolean) -> Unit,
+    onSetAiAutoExecuteTools: (Boolean) -> Unit,
+    onNavigateBack: () -> Unit
+) {
+    var keyDraft by remember { mutableStateOf("") }
+    var showKey by remember { mutableStateOf(false) }
+
+    SettingsSubPageScaffold(title = "Gemini AI", onNavigateBack = onNavigateBack) {
+        SettingsGroupCard(title = "API Key (BYOK)") {
+            Text(
+                text = if (hasGeminiKey) "Active: $maskedGeminiKeyPreview" else "No key configured",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = keyDraft,
+                onValueChange = { keyDraft = it },
+                placeholder = { Text("Paste Gemini API key") },
+                singleLine = true,
+                visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { showKey = !showKey }) {
+                        Icon(if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = null)
+                    }
+                },
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        if (keyDraft.isNotBlank()) {
+                            onSaveGeminiApiKey(keyDraft.trim())
+                            keyDraft = ""
+                        }
+                    },
+                    enabled = keyDraft.isNotBlank(),
+                    shape = CircleShape
+                ) {
+                    Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Save")
+                }
+                FilledTonalButton(
+                    onClick = { onTestGeminiConnection(keyDraft.takeIf { it.isNotBlank() }) },
+                    enabled = hasGeminiKey || keyDraft.isNotBlank(),
+                    shape = CircleShape
+                ) {
+                    Text("Test")
+                }
+                if (hasGeminiKey) {
+                    OutlinedButton(onClick = onClearGeminiApiKey, shape = CircleShape) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+            when (geminiTestState) {
+                is GeminiTestState.Testing -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    LoadingIndicator(modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Testing connection...", style = MaterialTheme.typography.bodySmall)
+                }
+                is GeminiTestState.Success -> Text(
+                    text = geminiTestState.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                is GeminiTestState.Error -> Text(
+                    text = geminiTestState.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                null -> {}
+            }
+        }
+
+        SettingsGroupCard(title = "Model") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = preferences.effectiveGeminiModelId,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                IconButton(onClick = onRefreshGeminiModels, enabled = hasGeminiKey && !isRefreshingGeminiModels) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Refresh models")
+                }
+            }
+            preferences.cachedGeminiModels.forEach { model ->
+                val selected = preferences.effectiveGeminiModelId == model.modelId
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onSetSelectedGeminiModelId(model.modelId) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(model.displayName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text(model.modelId, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (selected) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsSwitchRow(
+            title = "Voice Auto-Send",
+            subtitle = "Send spoken commands immediately",
+            checked = preferences.voiceAutoSend,
+            onCheckedChange = onSetVoiceAutoSend
+        )
+        SettingsSwitchRow(
+            title = "Auto-Execute Tools",
+            subtitle = "Skip tap-to-confirm on AI actions",
+            checked = preferences.aiAutoExecuteTools,
+            onCheckedChange = onSetAiAutoExecuteTools
+        )
+    }
+}
+
+@Composable
+fun NavigationSettingsScreen(
+    preferences: UserPreferences,
+    onSetShowFloatingGeminiPill: (Boolean) -> Unit,
+    onSetNavTabOrder: (List<NavTabId>) -> Unit,
+    onSetNavTabVisible: (NavTabId, Boolean) -> Unit,
+    onSetBalanceCardAnimation: (BalanceCardAnimation) -> Unit,
+    onSetBalanceCardGradientPreset: (BalanceCardGradientPreset) -> Unit,
+    onSetHomeSectionVisible: (HomeSection, Boolean) -> Unit,
+    onNavigateBack: () -> Unit
+) {
+    SettingsSubPageScaffold(title = "Home & Nav", onNavigateBack = onNavigateBack) {
+        SettingsSwitchRow(
+            title = "Floating Gemini Pill",
+            subtitle = "Draggable quick assistant overlay",
+            checked = preferences.showFloatingGeminiPill,
+            onCheckedChange = onSetShowFloatingGeminiPill
+        )
+
+        SettingsGroupCard(title = "Bottom Bar Tabs") {
+            val order = preferences.navTabOrder
+            order.forEachIndexed { idx, tab ->
+                val visible = tab == NavTabId.DASHBOARD || tab !in preferences.hiddenNavTabs
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(tab.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = {
+                                if (idx > 0) {
+                                    val mutable = order.toMutableList()
+                                    mutable[idx] = mutable[idx - 1].also { mutable[idx - 1] = mutable[idx] }
+                                    onSetNavTabOrder(mutable)
+                                }
+                            },
+                            enabled = idx > 0
+                        ) {
+                            Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up", modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(
+                            onClick = {
+                                if (idx < order.lastIndex) {
+                                    val mutable = order.toMutableList()
+                                    mutable[idx] = mutable[idx + 1].also { mutable[idx + 1] = mutable[idx] }
+                                    onSetNavTabOrder(mutable)
+                                }
+                            },
+                            enabled = idx < order.lastIndex
+                        ) {
+                            Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down", modifier = Modifier.size(18.dp))
+                        }
+                        Switch(
+                            checked = visible,
+                            enabled = tab != NavTabId.DASHBOARD,
+                            onCheckedChange = { onSetNavTabVisible(tab, it) }
+                        )
+                    }
+                }
+            }
+        }
+
+        SettingsGroupCard(title = "Card Animation & Gradient") {
+            ExpressiveBalanceCard(
+                netBalance = 48250.0,
+                balanceAdjustments = 0.0,
+                totalIncome = 65000.0,
+                savingsRate = 28f,
+                currencySymbol = preferences.currencySymbol,
+                preferences = preferences,
+                onAddBalanceClick = {},
+                isCompactPreview = true
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(BalanceCardAnimation.entries) { anim ->
+                    val selected = preferences.balanceCardAnimation == anim
+                    Surface(
+                        shape = CircleShape,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.clip(CircleShape).clickable { onSetBalanceCardAnimation(anim) }
+                    ) {
+                        Text(
+                            text = anim.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(BalanceCardGradientPreset.entries) { preset ->
+                    val selected = preferences.balanceCardGradientPreset == preset
+                    Surface(
+                        shape = CircleShape,
+                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.clip(CircleShape).clickable { onSetBalanceCardGradientPreset(preset) }
+                    ) {
+                        Text(
+                            text = preset.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        SettingsGroupCard(title = "Dashboard Sections") {
+            HomeSection.entries.forEach { section ->
+                val checked = when (section) {
+                    HomeSection.BALANCE_CARD -> preferences.homeShowBalanceCard
+                    HomeSection.QUICK_METRICS -> preferences.homeShowQuickMetrics
+                    HomeSection.SMART_ADVISORY -> preferences.homeShowSmartAdvisory
+                    HomeSection.MONTHLY_BUDGETS -> preferences.monthlyBudgetsEnabled
+                    HomeSection.RECURRING_BILLS -> preferences.homeShowRecurringBills
+                    HomeSection.DEBTS_SUMMARY -> preferences.homeShowDebtsSummary
+                    HomeSection.SPENDING_CHART -> preferences.homeShowSpendingChart
+                    HomeSection.CASH_FLOW_TREND -> preferences.homeShowCashFlowTrend
+                    HomeSection.RECENT_ACTIVITY -> preferences.homeShowRecentActivity
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(section.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Switch(checked = checked, onCheckedChange = { onSetHomeSectionVisible(section, it) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DataSecuritySettingsScreen(
+    preferences: UserPreferences,
+    onSetCurrency: (String, String) -> Unit,
+    onSetBiometricLock: (Boolean) -> Unit,
+    onExportBackup: (Uri) -> Unit,
+    onImportBackup: (Uri) -> Unit,
+    onExportSqliteBackup: (Uri) -> Unit,
+    onImportSqliteBackup: (Uri) -> Unit,
+    onNavigateBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val activity = context as? FragmentActivity
+    val canUseBiometrics = remember(context) { BiometricHelper.canAuthenticate(context) }
+
+    val exportJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) onExportBackup(uri)
+    }
+    val importJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) onImportBackup(uri)
+    }
+    val exportSqliteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) onExportSqliteBackup(uri)
+    }
+    val importSqliteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) onImportSqliteBackup(uri)
+    }
+
+    SettingsSubPageScaffold(title = "Data & Lock", onNavigateBack = onNavigateBack) {
+        SettingsGroupCard(title = "Currency") {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(DefaultCurrencyOptions) { opt ->
+                    val selected = preferences.currencyCode == opt.code
+                    Surface(
+                        shape = CircleShape,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.clip(CircleShape).clickable { onSetCurrency(opt.symbol, opt.code) }
+                    ) {
+                        Text(
+                            text = "${opt.symbol} ${opt.code}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (canUseBiometrics) {
+            SettingsSwitchRow(
+                title = "Biometric Lock",
+                subtitle = "Require fingerprint or face on launch",
+                checked = preferences.biometricLockEnabled,
+                onCheckedChange = { enabled ->
+                    if (!enabled && activity != null) {
+                        BiometricHelper.authenticate(
+                            activity = activity,
+                            title = "Disable Biometric Lock",
+                            subtitle = "Verify identity",
+                            onSuccess = { onSetBiometricLock(false) },
+                            onError = {}
+                        )
+                    } else {
+                        onSetBiometricLock(enabled)
+                    }
+                }
+            )
+        }
+
+        SettingsGroupCard(title = "Backup & Restore") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                FilledTonalButton(
+                    onClick = { exportJsonLauncher.launch("finflow_backup.json") },
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Export JSON")
+                }
+                OutlinedButton(
+                    onClick = { importJsonLauncher.launch(arrayOf("application/json")) },
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Import JSON")
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                FilledTonalButton(
+                    onClick = { exportSqliteLauncher.launch("finflow_db.sqlite") },
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Export SQLite")
+                }
+                OutlinedButton(
+                    onClick = { importSqliteLauncher.launch(arrayOf("*/*")) },
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Import SQLite")
+                }
+            }
+        }
+    }
+}
