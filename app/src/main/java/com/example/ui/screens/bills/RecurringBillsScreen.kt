@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -64,6 +65,7 @@ import com.example.domain.model.RecurringBillWithCategory
 import com.example.domain.model.TransactionType
 import com.example.domain.util.Formatters
 import com.example.ui.components.CategoryIconMapper
+import com.example.ui.components.ExpressiveAnimatedCardSurface
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.theme.resolvedAccentColor
@@ -182,19 +184,20 @@ fun RecurringBillsScreen(
                 }
             }
 
-            // Monthly Committed Summary Card
+            // Monthly Committed Animated Hero Card
             item {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("recurring_bills_summary_card")
+                ExpressiveAnimatedCardSurface(
+                    shape = RoundedCornerShape(28.dp),
+                    gradientColors = listOf(
+                        MaterialTheme.colorScheme.tertiary,
+                        MaterialTheme.colorScheme.primary
+                    ),
+                    modifier = Modifier.testTag("recurring_bills_summary_card")
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(18.dp),
+                            .padding(20.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -202,7 +205,7 @@ fun RecurringBillsScreen(
                             Text(
                                 text = "Monthly Committed",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                color = Color.White.copy(alpha = 0.85f)
                             )
                             Text(
                                 text = Formatters.formatMoney(monthlyCommitted, currencySymbol),
@@ -210,24 +213,24 @@ fun RecurringBillsScreen(
                                     fontFamily = numericFont,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = Color.White
                             )
                             Text(
                                 text = "${activeBills.size} active · $autoEnabledCount auto-logging",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                color = Color.White.copy(alpha = 0.85f)
                             )
                         }
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
+                            color = Color.White.copy(alpha = 0.18f),
                             modifier = Modifier.size(48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.EventRepeat,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    tint = Color.White,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
