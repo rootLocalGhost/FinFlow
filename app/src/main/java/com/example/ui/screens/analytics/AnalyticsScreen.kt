@@ -62,8 +62,10 @@ import com.example.domain.model.Transaction
 import com.example.domain.model.TransactionType
 import com.example.domain.model.TransactionWithCategory
 import com.example.domain.util.Formatters
+import androidx.compose.ui.graphics.Color
 import com.example.ui.components.CashFlowTrendCanvasChart
 import com.example.ui.components.CategoryIconMapper
+import com.example.ui.components.ExpressiveAnimatedCardSurface
 import com.example.ui.components.ExpressiveConnectedButtonGroup
 import com.example.ui.components.InteractiveCategoryDonutChart
 import com.example.ui.components.MonthSelectorBar
@@ -169,6 +171,51 @@ fun AnalyticsScreen(
                         onNextMonth = onNextMonth,
                         onJumpCurrentMonth = onJumpCurrentMonth
                     )
+
+                    ExpressiveAnimatedCardSurface(
+                        shape = RoundedCornerShape(26.dp),
+                        gradientColors = listOf(
+                            MaterialTheme.colorScheme.secondary,
+                            MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Daily Expense Avg",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White.copy(alpha = 0.85f)
+                                )
+                                Text(
+                                    text = Formatters.formatMoney(dailyExpenseAvg, currency),
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontFamily = numericFont,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = Color.White
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "${uiState.monthSummary.savingsRate.toInt()}% Savings",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = "${uiState.monthTransactions.size} transactions",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
