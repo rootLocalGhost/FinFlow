@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +43,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -60,6 +62,7 @@ import com.example.domain.model.UserPreferences
 import com.example.domain.util.Formatters
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LocalNumericFontFamily
+import com.example.ui.theme.LocalUserPreferences
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -480,6 +483,101 @@ fun ExpressiveBalanceCard(
                         )
                     }
 
+                    BalanceCardAnimation.LIQUID_WAVES -> {
+                        val theta = cycleProgress * twoPi
+                        for (layer in 0..2) {
+                            val phase = theta + layer * 1.4f
+                            val baseY = h * (0.48f + layer * 0.16f)
+                            val amp = h * (0.09f - layer * 0.015f)
+                            val wavePath = Path().apply {
+                                moveTo(0f, baseY + sin(phase) * amp)
+                                cubicTo(
+                                    w * 0.33f, baseY - cos(phase) * amp,
+                                    w * 0.66f, baseY + sin(phase + 1.2f) * amp,
+                                    w, baseY - sin(phase) * amp
+                                )
+                                lineTo(w, h)
+                                lineTo(0f, h)
+                                close()
+                            }
+                            drawPath(
+                                path = wavePath,
+                                color = Color.White.copy(alpha = 0.09f + layer * 0.04f)
+                            )
+                        }
+                    }
+
+                    BalanceCardAnimation.PLASMA_ORBS -> {
+                        val theta = cycleProgress * twoPi
+                        val orbs = listOf(
+                            Offset(w * (0.25f + 0.18f * cos(theta)), h * (0.3f + 0.2f * sin(theta))) to 0.45f,
+                            Offset(w * (0.75f + 0.15f * sin(theta * 1.3f)), h * (0.65f + 0.2f * cos(theta))) to 0.52f,
+                            Offset(w * (0.5f + 0.22f * cos(theta + 2.4f)), h * (0.5f + 0.18f * sin(theta + 1.8f))) to 0.38f
+                        )
+                        orbs.forEachIndexed { idx, (center, radiusScale) ->
+                            val r = size.minDimension * radiusScale * (0.9f + 0.15f * wavePulse)
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = if (idx == 1) 0.24f else 0.18f),
+                                        Color.Transparent
+                                    ),
+                                    center = center,
+                                    radius = r
+                                ),
+                                center = center,
+                                radius = r
+                            )
+                        }
+                    }
+
+                    BalanceCardAnimation.STARFIELD_SPARKLE -> {
+                        val theta = cycleProgress * twoPi
+                        val stars = listOf(
+                            0.14f to 0.22f, 0.28f to 0.65f, 0.42f to 0.18f,
+                            0.58f to 0.78f, 0.72f to 0.32f, 0.86f to 0.58f,
+                            0.22f to 0.84f, 0.66f to 0.14f, 0.91f to 0.24f
+                        )
+                        stars.forEachIndexed { idx, (sx, sy) ->
+                            val twinkle = (0.35f + 0.65f * ((1f + sin(theta + idx * 0.9f)) * 0.5f))
+                            val pos = Offset(w * sx, h * sy)
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.42f * twinkle),
+                                radius = (2.2f + (idx % 3) * 1.1f).dp.toPx() * (0.8f + 0.3f * twinkle),
+                                center = pos
+                            )
+                        }
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
+                                center = Offset(w * 0.78f, h * 0.26f),
+                                radius = size.maxDimension * 0.55f
+                            ),
+                            center = Offset(w * 0.78f, h * 0.26f),
+                            radius = size.maxDimension * 0.55f
+                        )
+                    }
+
+                    BalanceCardAnimation.GEOMETRIC_PULSE -> {
+                        val anchor = Offset(w * 0.84f, h * 0.28f)
+                        for (i in 0..3) {
+                            val t = (cycleProgress + i * 0.25f) % 1f
+                            val radius = size.minDimension * (0.18f + t * 0.95f)
+                            drawCircle(
+                                color = Color.White.copy(alpha = (1f - t) * 0.24f),
+                                radius = radius,
+                                center = anchor,
+                                style = Stroke(width = 1.6.dp.toPx())
+                            )
+                        }
+                        val pulseShift = wavePulse * 12.dp.toPx()
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.08f),
+                            radius = size.minDimension * 0.44f + pulseShift,
+                            center = Offset(w * 0.12f, h * 0.88f)
+                        )
+                    }
+
                     BalanceCardAnimation.NONE -> {
                         // Crisp satin finish with subtle corner architectural line
                         val anchor = Offset(w * 0.92f, h * 0.18f)
@@ -640,6 +738,185 @@ fun ExpressiveBalanceCard(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Reusable animated expressive card surface used across all hero and summary cards in the app.
+ */
+@Composable
+fun ExpressiveAnimatedCardSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(28.dp),
+    gradientColors: List<Color>? = null,
+    preferences: UserPreferences = LocalUserPreferences.current,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val isDarkTheme = LocalIsDarkTheme.current
+    val colorScheme = MaterialTheme.colorScheme
+    val resolvedColors = gradientColors ?: when (preferences.balanceCardGradientPreset) {
+        BalanceCardGradientPreset.THEME_PRIMARY -> {
+            val s1 = if (isDarkTheme) lerp(colorScheme.primaryContainer, colorScheme.primary, 0.42f) else colorScheme.primary
+            val s2 = if (isDarkTheme) lerp(colorScheme.tertiaryContainer, colorScheme.tertiary, 0.42f) else colorScheme.tertiary
+            listOf(s1, s2)
+        }
+        BalanceCardGradientPreset.CUSTOM -> listOf(
+            Color(preferences.balanceCardColor1Hex),
+            Color(preferences.balanceCardColor2Hex)
+        )
+        else -> listOf(
+            Color(preferences.balanceCardGradientPreset.color1Hex),
+            Color(preferences.balanceCardGradientPreset.color2Hex)
+        )
+    }
+
+    val animMode = preferences.balanceCardAnimation
+    val infiniteTransition = rememberInfiniteTransition(label = "expressive_card_bg")
+    val cycleProgress by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 6800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "bg_cycle"
+    )
+    val wavePulse by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bg_pulse"
+    )
+    val shimmerSweep by infiniteTransition.animateFloat(
+        initialValue = -0.45f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "bg_shimmer"
+    )
+
+    val twoPi = (2.0 * PI).toFloat()
+    val baseAngleRad = (preferences.balanceCardAngleDeg * PI / 180.0).toFloat()
+    val needsContrastScrim = resolvedColors.map { it.luminance() }.average().toFloat() > 0.45f
+
+    Surface(
+        shape = shape,
+        tonalElevation = 2.dp,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                val cx = w * 0.5f
+                val cy = h * 0.5f
+                val dx = cos(baseAngleRad) * w * 0.52f
+                val dy = sin(baseAngleRad) * h * 0.52f
+
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = resolvedColors,
+                        start = Offset(cx - dx, cy - dy),
+                        end = Offset(cx + dx, cy + dy)
+                    )
+                )
+
+                val theta = cycleProgress * twoPi
+                when (animMode) {
+                    BalanceCardAnimation.MESH_AURORA, BalanceCardAnimation.INTERACTIVE_PARALLAX -> {
+                        val orb = Offset(w * (0.25f + 0.2f * cos(theta)), h * (0.3f + 0.18f * sin(theta)))
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
+                                center = orb,
+                                radius = size.maxDimension * 0.6f
+                            ),
+                            center = orb,
+                            radius = size.maxDimension * 0.6f
+                        )
+                    }
+                    BalanceCardAnimation.BREATHING_GLOW, BalanceCardAnimation.GEOMETRIC_PULSE -> {
+                        val anchor = Offset(w * 0.85f, h * 0.25f)
+                        for (i in 0..2) {
+                            val t = (cycleProgress + i / 3f) % 1f
+                            drawCircle(
+                                color = Color.White.copy(alpha = (1f - t) * 0.24f),
+                                radius = size.minDimension * (0.2f + t * 1.0f),
+                                center = anchor,
+                                style = Stroke(width = 1.6.dp.toPx())
+                            )
+                        }
+                    }
+                    BalanceCardAnimation.LIQUID_WAVES -> {
+                        for (layer in 0..1) {
+                            val phase = theta + layer * 1.5f
+                            val baseY = h * (0.55f + layer * 0.18f)
+                            val amp = h * 0.08f
+                            val p = Path().apply {
+                                moveTo(0f, baseY + sin(phase) * amp)
+                                cubicTo(w * 0.35f, baseY - cos(phase) * amp, w * 0.68f, baseY + sin(phase) * amp, w, baseY)
+                                lineTo(w, h); lineTo(0f, h); close()
+                            }
+                            drawPath(p, color = Color.White.copy(alpha = 0.10f + layer * 0.04f))
+                        }
+                    }
+                    BalanceCardAnimation.PLASMA_ORBS -> {
+                        val orb1 = Offset(w * (0.25f + 0.16f * cos(theta)), h * (0.35f + 0.2f * sin(theta)))
+                        val orb2 = Offset(w * (0.75f + 0.16f * sin(theta)), h * (0.65f + 0.2f * cos(theta)))
+                        listOf(orb1, orb2).forEach { c ->
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
+                                    center = c,
+                                    radius = size.minDimension * (0.42f + 0.08f * wavePulse)
+                                ),
+                                center = c,
+                                radius = size.minDimension * (0.42f + 0.08f * wavePulse)
+                            )
+                        }
+                    }
+                    BalanceCardAnimation.STARFIELD_SPARKLE -> {
+                        val pts = listOf(0.16f to 0.25f, 0.35f to 0.7f, 0.55f to 0.22f, 0.78f to 0.65f, 0.88f to 0.28f)
+                        pts.forEachIndexed { idx, (sx, sy) ->
+                            val tw = 0.35f + 0.65f * ((1f + sin(theta + idx)) * 0.5f)
+                            drawCircle(Color.White.copy(alpha = 0.42f * tw), radius = 2.6.dp.toPx(), center = Offset(w * sx, h * sy))
+                        }
+                    }
+                    BalanceCardAnimation.COUNTER_ROLL -> {
+                        val beamX = shimmerSweep * w * 1.2f
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.16f), Color.Transparent),
+                                start = Offset(beamX - w * 0.25f, 0f),
+                                end = Offset(beamX + w * 0.25f, h)
+                            )
+                        )
+                    }
+                    BalanceCardAnimation.NONE -> {
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.08f),
+                            radius = size.minDimension * 0.58f,
+                            center = Offset(w * 0.9f, h * 0.2f),
+                            style = Stroke(width = 1.2.dp.toPx())
+                        )
+                    }
+                }
+
+                if (needsContrastScrim) {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.Black.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.30f))
+                        )
+                    )
+                }
+            }
+            content()
         }
     }
 }
