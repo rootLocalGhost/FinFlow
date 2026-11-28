@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,11 +35,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import com.example.domain.model.Transaction
 import com.example.domain.model.TransactionType
 import com.example.domain.util.Formatters
+import com.example.ui.components.ExpressiveAnimatedCardSurface
 import com.example.ui.components.MonthSelectorBar
 import com.example.ui.components.TransactionRowCard
+import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.viewmodel.FinFlowUiState
 
 @Composable
@@ -51,6 +55,7 @@ fun TransactionsScreen(
     onFilterTypeChange: (TransactionType?) -> Unit,
     onEditTransaction: (Transaction) -> Unit,
     onDeleteTransaction: (Transaction) -> Unit,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val currency = uiState.preferences.currencySymbol
@@ -79,11 +84,33 @@ fun TransactionsScreen(
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = "Transaction Ledger",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Transaction Ledger",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Full history & search",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier.testTag("transactions_settings_gear")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = "Settings"
+                            )
+                        }
+                    }
 
                     MonthSelectorBar(
                         selectedMonth = uiState.selectedMonth,
@@ -91,6 +118,51 @@ fun TransactionsScreen(
                         onNextMonth = onNextMonth,
                         onJumpCurrentMonth = onJumpCurrentMonth
                     )
+
+                    ExpressiveAnimatedCardSurface(
+                        shape = RoundedCornerShape(26.dp),
+                        gradientColors = listOf(
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.tertiary
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Net Cash Flow",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White.copy(alpha = 0.85f)
+                                )
+                                Text(
+                                    text = Formatters.formatMoney(uiState.monthSummary.cashFlowNet, currency, showSign = true),
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontFamily = LocalNumericFontFamily.current,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = Color.White
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "${filtered.size} entries",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = "Spent ${Formatters.formatCompactMoney(uiState.monthSummary.totalExpense, currency)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                    }
 
                     OutlinedTextField(
                         value = uiState.searchQuery,
