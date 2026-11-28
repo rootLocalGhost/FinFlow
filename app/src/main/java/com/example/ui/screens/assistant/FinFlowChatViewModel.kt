@@ -12,7 +12,16 @@ import com.example.data.ai.GeminiFunctionCall
 import com.example.data.ai.GeminiToolTurnOutcome
 import com.example.data.preferences.PreferencesDataStore
 import com.example.data.repository.FinanceRepository
+import com.example.domain.model.AppFontStyle
 import com.example.domain.model.Category
+import com.example.domain.model.CategoryBudget
+import com.example.domain.model.CustomReminderSchedule
+import com.example.domain.model.DebtDirection
+import com.example.domain.model.DebtOwed
+import com.example.domain.model.IncomeFrequency
+import com.example.domain.model.IncomeSource
+import com.example.domain.model.PaletteStyle
+import com.example.domain.model.ThemeMode
 import com.example.domain.model.Transaction
 import com.example.domain.model.TransactionType
 import com.example.domain.util.AttachmentKind
@@ -35,12 +44,15 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.io.File
 import java.text.SimpleDateFormat
@@ -114,6 +126,7 @@ data class FinFlowChatUiState(
     val hasApiKey: Boolean = false,
     val selectedModelId: String = "gemini-2.5-flash",
     val selectedModelLabel: String = "Gemini 2.5 Flash",
+    val voiceAutoSend: Boolean = false,
     val pendingAttachments: List<PreparedChatAttachment> = emptyList(),
     val statementImportEntries: List<StatementImportEntry> = emptyList(),
     val isStatementSheetOpen: Boolean = false
@@ -128,9 +141,18 @@ class FinFlowChatViewModel(
 
     private val writeToolsRequiringConfirmation = setOf(
         "log_transaction",
+        "update_transaction",
+        "delete_transaction",
         "adjust_balance",
+        "add_debt_person",
         "record_debt_payment",
-        "log_income_payout"
+        "mark_debt_settled",
+        "create_income_source",
+        "update_income_source",
+        "log_income_payout",
+        "set_category_budget",
+        "manage_custom_reminder",
+        "update_app_settings"
     )
 
     private val functionDeclarations: List<JsonObject> = listOf(
@@ -372,14 +394,159 @@ class FinFlowChatViewModel(
                             )
                         }
                     )
-                    put(
-                        "required",
-                        buildJsonArray {
-                            add(JsonPrimitive("entries"))
-                        }
-                    )
+                    put("required", buildJsonArray { add(JsonPrimitive("entries")) })
                 }
             )
+        },
+        buildJsonObject {
+            put("name", "list_transactions")
+            put("description", "List or filter the user's recent transactions by type, category, or search text.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("type", buildJsonObject {
+                        put("type", "STRING")
+                        put("enum", buildJsonArray { add(JsonPrimitive("EXPENSE")); add(JsonPrimitive("INCOME")); add(JsonPrimitive("SAVINGS")) })
+                    })
+                    put("category_name", buildJsonObject { put("type", "STRING") })
+                    put("query", buildJsonObject { put("type", "STRING") })
+                    put("limit", buildJsonObject { put("type", "INTEGER") })
+                })
+            })
+        },
+        buildJsonObject {
+            put("name", "update_transaction")
+            put("description", "Update an existing transaction's amount, category, type, or note by transaction_id.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("transaction_id", buildJsonObject { put("type", "INTEGER") })
+                    put("amount", buildJsonObject { put("type", "NUMBER") })
+                    put("type", buildJsonObject { put("type", "STRING") })
+                    put("category_name", buildJsonObject { put("type", "STRING") })
+                    put("note", buildJsonObject { put("type", "STRING") })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("transaction_id")) })
+            })
+        },
+        buildJsonObject {
+            put("name", "delete_transaction")
+            put("description", "Delete a transaction from the ledger by transaction_id.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("transaction_id", buildJsonObject { put("type", "INTEGER") })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("transaction_id")) })
+            })
+        },
+        buildJsonObject {
+            put("name", "add_debt_person")
+            put("description", "Add a new owed money / debt entry (someone owes the user, or user owes someone).")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("person_name", buildJsonObject { put("type", "STRING") })
+                    put("total_amount", buildJsonObject { put("type", "NUMBER") })
+                    put("direction", buildJsonObject {
+                        put("type", "STRING")
+                        put("enum", buildJsonArray { add(JsonPrimitive("OWED_BY_OTHERS")); add(JsonPrimitive("OWED_TO_OTHERS")) })
+                    })
+                    put("note", buildJsonObject { put("type", "STRING") })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("person_name")); add(JsonPrimitive("total_amount")) })
+            })
+        },
+        buildJsonObject {
+            put("name", "mark_debt_settled")
+            put("description", "Mark an active debt/IOU record for a person as fully settled.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("person_name", buildJsonObject { put("type", "STRING") })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("person_name")) })
+            })
+        },
+        buildJsonObject {
+            put("name", "create_income_source")
+            put("description", "Create a new recurring income source with expected amount and payout window.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("name", buildJsonObject { put("type", "STRING") })
+                    put("expected_amount", buildJsonObject { put("type", "NUMBER") })
+                    put("start_day", buildJsonObject { put("type", "INTEGER") })
+                    put("end_day", buildJsonObject { put("type", "INTEGER") })
+                    put("frequency", buildJsonObject {
+                        put("type", "STRING")
+                        put("enum", buildJsonArray { add(JsonPrimitive("MONTHLY")); add(JsonPrimitive("BIWEEKLY")); add(JsonPrimitive("WEEKLY")); add(JsonPrimitive("CUSTOM")) })
+                    })
+                    put("note", buildJsonObject { put("type", "STRING") })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("name")); add(JsonPrimitive("expected_amount")) })
+            })
+        },
+        buildJsonObject {
+            put("name", "update_income_source")
+            put("description", "Update an existing income source's expected amount, payout window, or active status.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("source_name", buildJsonObject { put("type", "STRING") })
+                    put("expected_amount", buildJsonObject { put("type", "NUMBER") })
+                    put("start_day", buildJsonObject { put("type", "INTEGER") })
+                    put("end_day", buildJsonObject { put("type", "INTEGER") })
+                    put("is_active", buildJsonObject { put("type", "BOOLEAN") })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("source_name")) })
+            })
+        },
+        buildJsonObject {
+            put("name", "set_category_budget")
+            put("description", "Set or update the monthly spending budget limit for a category.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("category_name", buildJsonObject { put("type", "STRING") })
+                    put("monthly_limit", buildJsonObject { put("type", "NUMBER") })
+                    put("warning_percent", buildJsonObject { put("type", "INTEGER") })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("category_name")); add(JsonPrimitive("monthly_limit")) })
+            })
+        },
+        buildJsonObject {
+            put("name", "manage_custom_reminder")
+            put("description", "Create, update, or delete a custom daily reminder notification schedule.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("action", buildJsonObject {
+                        put("type", "STRING")
+                        put("enum", buildJsonArray { add(JsonPrimitive("create")); add(JsonPrimitive("update")); add(JsonPrimitive("delete")) })
+                    })
+                    put("id", buildJsonObject { put("type", "STRING") })
+                    put("hour", buildJsonObject { put("type", "INTEGER") })
+                    put("minute", buildJsonObject { put("type", "INTEGER") })
+                    put("enabled", buildJsonObject { put("type", "BOOLEAN") })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("action")) })
+            })
+        },
+        buildJsonObject {
+            put("name", "update_app_settings")
+            put("description", "Toggle or update app appearance and display settings (theme, AMOLED, dynamic color, palette, font, 120Hz).")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("theme_mode", buildJsonObject { put("type", "STRING") })
+                    put("amoled_black", buildJsonObject { put("type", "BOOLEAN") })
+                    put("use_dynamic_color", buildJsonObject { put("type", "BOOLEAN") })
+                    put("palette_style", buildJsonObject { put("type", "STRING") })
+                    put("font_style", buildJsonObject { put("type", "STRING") })
+                    put("unlock_high_refresh_rate", buildJsonObject { put("type", "BOOLEAN") })
+                })
+            })
         }
     )
 
@@ -401,11 +568,13 @@ class FinFlowChatViewModel(
                     ?: modelId
                 Triple(vaultStatus.hasApiKey, modelId, label)
             }.collect { (hasKey, modelId, label) ->
+                val prefs = preferencesDataStore.getPreferencesOnce()
                 _uiState.update { state ->
                     state.copy(
                         hasApiKey = hasKey,
                         selectedModelId = modelId,
-                        selectedModelLabel = label
+                        selectedModelLabel = label,
+                        voiceAutoSend = prefs.voiceAutoSend
                     )
                 }
             }
@@ -414,13 +583,13 @@ class FinFlowChatViewModel(
 
     private fun buildSystemInstruction(): String {
         return "You are FinFlow Coach, an insightful, practical personal finance advisor inside the FinFlow app. " +
-            "Language Auto-Detection (CRITICAL): Automatically detect the exact language the user writes or speaks in text or attached voice audio " +
-            "(such as Bangla / বাংলা, Banglish, English, or any other language), completely independent of phone or app locale, " +
-            "and always reply naturally in the exact same language (use Bengali script when they speak or write Bangla). " +
-            "You have live access to the user's monthly cash flow, budgets, debts, and recurring income windows, plus tools to " +
-            "log transactions, adjust wallet balance, record debt payments, log income payouts, and propose batch imports from attached PDF/CSV/image statements. " +
-            "Write actions require the user's tap-to-confirm approval before applying. When the user attaches a bank statement or multi-line receipt, call propose_statement_import so they can review and select entries cleanly. " +
-            "Keep formatting readable and respect the user's currency symbol."
+            "Multimodal Audio & Language Auto-Detection (CRITICAL): Listen directly to any attached voice audio or text, " +
+            "automatically understand any spoken or written language (English, Bangla / বাংলা, Banglish, Hindi, Arabic, Spanish, etc.) " +
+            "with native fluency regardless of device locale, and always reply naturally in the exact same language the user spoke or wrote. " +
+            "You have live access to the user's monthly cash flow, budgets, debts, and recurring income windows, plus full tools to " +
+            "manage transactions, adjust balance, manage debts, manage income sources, set budgets, manage reminders, and update app settings. " +
+            "Write actions require the user's tap-to-confirm approval before applying (unless auto-execute is enabled). " +
+            "Keep formatting crisp and respect the user's currency symbol."
     }
 
     fun attachImageFromUri(context: Context, uri: Uri, fallbackName: String = "Photo.webp") {
@@ -973,6 +1142,63 @@ class FinFlowChatViewModel(
                     detail = if (note.isNotBlank()) "$source · \"$note\"" else source
                 )
             }
+            "update_transaction" -> PendingToolCallSummary(
+                toolName = call.name,
+                title = "Update Transaction #${strArg("transaction_id")}",
+                detail = listOfNotNull(
+                    doubleArg("amount").takeIf { it > 0 }?.let { Formatters.formatMoney(it, currencySymbol) },
+                    strArg("category_name").takeIf { it.isNotBlank() },
+                    strArg("note").takeIf { it.isNotBlank() }
+                ).joinToString(" · ").ifEmpty { "Modify fields" }
+            )
+            "delete_transaction" -> PendingToolCallSummary(
+                toolName = call.name,
+                title = "Delete Transaction #${strArg("transaction_id")}",
+                detail = "Permanently remove from ledger"
+            )
+            "add_debt_person" -> {
+                val person = strArg("person_name")
+                val amt = Formatters.formatMoney(doubleArg("total_amount"), currencySymbol)
+                val dir = if (strArg("direction") == "OWED_TO_OTHERS") "You owe" else "Owes you"
+                PendingToolCallSummary(
+                    toolName = call.name,
+                    title = "Add Debt · $amt",
+                    detail = "$person ($dir)"
+                )
+            }
+            "mark_debt_settled" -> PendingToolCallSummary(
+                toolName = call.name,
+                title = "Settle Debt",
+                detail = "${strArg("person_name")} marked paid in full"
+            )
+            "create_income_source", "update_income_source" -> {
+                val title = if (call.name == "create_income_source") "Create Income Source" else "Update Income Source"
+                val name = strArg("name").ifEmpty { strArg("source_name") }
+                PendingToolCallSummary(
+                    toolName = call.name,
+                    title = title,
+                    detail = name
+                )
+            }
+            "set_category_budget" -> PendingToolSummary@{
+                val cat = strArg("category_name")
+                val limit = Formatters.formatMoney(doubleArg("monthly_limit"), currencySymbol)
+                PendingToolCallSummary(
+                    toolName = call.name,
+                    title = "Set Budget · $limit",
+                    detail = cat
+                )
+            }
+            "manage_custom_reminder" -> PendingToolCallSummary(
+                toolName = call.name,
+                title = "Reminder (${strArg("action")})",
+                detail = strArg("id").ifEmpty { "Schedule update" }
+            )
+            "update_app_settings" -> PendingToolCallSummary(
+                toolName = call.name,
+                title = "Update App Settings",
+                detail = call.args.keys.joinToString(", ")
+            )
             else -> PendingToolCallSummary(
                 toolName = call.name,
                 title = call.name,
@@ -986,6 +1212,38 @@ class FinFlowChatViewModel(
         args: JsonObject,
         currencySymbol: String
     ): Pair<JsonObject, String?> {
+        if (name == "list_transactions") {
+            val typeStr = (args["type"] as? JsonPrimitive)?.contentOrNull?.uppercase()?.trim().orEmpty()
+            val catFilter = (args["category_name"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+            val query = (args["query"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+            val limit = ((args["limit"] as? JsonPrimitive)?.intOrNull ?: 15).coerceIn(1, 30)
+            val all = repository.allTransactions.first()
+            val filtered = all.filter { item ->
+                val matchType = typeStr.isEmpty() || item.transaction.type.name == typeStr
+                val matchCat = catFilter.isEmpty() || item.category.name.contains(catFilter, ignoreCase = true)
+                val matchQuery = query.isEmpty() ||
+                    item.transaction.note.contains(query, ignoreCase = true) ||
+                    item.category.name.contains(query, ignoreCase = true)
+                matchType && matchCat && matchQuery
+            }.take(limit)
+            val itemsJson = buildJsonArray {
+                filtered.forEach { item ->
+                    add(buildJsonObject {
+                        put("id", item.transaction.id)
+                        put("type", item.transaction.type.name)
+                        put("amount", item.transaction.amount)
+                        put("category", item.category.name)
+                        put("note", item.transaction.note)
+                        put("date", Formatters.formatDateChip(item.transaction.timestamp))
+                    })
+                }
+            }
+            return buildJsonObject {
+                put("status", "ok")
+                put("count", filtered.size)
+                put("transactions", itemsJson)
+            } to null
+        }
         if (name != "propose_statement_import") {
             return executeWriteToolCall(name, args, currencySymbol)
         }
@@ -1198,6 +1456,184 @@ class FinFlowChatViewModel(
                 }
             }
 
+            "update_transaction" -> {
+                val txId = (args["transaction_id"] as? JsonPrimitive)?.longOrNull
+                val existing = txId?.let { id -> repository.allTransactions.first().firstOrNull { it.transaction.id == id } }
+                if (existing == null) {
+                    buildJsonObject { put("status", "not_found"); put("message", "Transaction #$txId not found.") } to null
+                } else {
+                    val newAmount = doubleArg("amount")?.takeIf { it > 0.0 } ?: existing.transaction.amount
+                    val newType = when (strArg("type").uppercase()) {
+                        "INCOME" -> TransactionType.INCOME
+                        "SAVINGS" -> TransactionType.SAVINGS
+                        "EXPENSE" -> TransactionType.EXPENSE
+                        else -> existing.transaction.type
+                    }
+                    val catName = strArg("category_name")
+                    val newCatId = if (catName.isNotEmpty()) {
+                        repository.allCategories.first()
+                            .firstOrNull { it.type == newType && it.name.contains(catName, ignoreCase = true) }?.id
+                            ?: existing.transaction.categoryId
+                    } else existing.transaction.categoryId
+                    val newNote = strArg("note").ifEmpty { existing.transaction.note }
+                    repository.saveTransaction(
+                        existing.transaction.copy(
+                            amount = newAmount,
+                            type = newType,
+                            categoryId = newCatId,
+                            note = newNote
+                        )
+                    )
+                    buildJsonObject { put("status", "ok"); put("transaction_id", existing.transaction.id) } to
+                        "Updated transaction #${existing.transaction.id}"
+                }
+            }
+
+            "delete_transaction" -> {
+                val txId = (args["transaction_id"] as? JsonPrimitive)?.longOrNull
+                if (txId == null || txId <= 0L) {
+                    buildJsonObject { put("status", "error"); put("message", "Valid transaction_id required.") } to null
+                } else {
+                    repository.deleteTransaction(txId)
+                    buildJsonObject { put("status", "ok"); put("deleted_id", txId) } to "Deleted transaction #$txId"
+                }
+            }
+
+            "add_debt_person" -> {
+                val person = strArg("person_name")
+                val total = doubleArg("total_amount")
+                val dir = if (strArg("direction").uppercase() == "OWED_TO_OTHERS") DebtDirection.OWED_TO_OTHERS else DebtDirection.OWED_BY_OTHERS
+                val note = strArg("note")
+                if (person.isBlank() || total == null || total <= 0.0) {
+                    buildJsonObject { put("status", "error"); put("message", "Valid person_name and positive total_amount required.") } to null
+                } else {
+                    repository.saveDebtOwed(
+                        DebtOwed(
+                            personName = person,
+                            totalAmount = total,
+                            direction = dir,
+                            note = note
+                        )
+                    )
+                    buildJsonObject { put("status", "ok"); put("person", person); put("amount", total) } to
+                        "Added $person (${Formatters.formatMoney(total, currencySymbol)})"
+                }
+            }
+
+            "mark_debt_settled" -> {
+                val person = strArg("person_name")
+                val target = repository.allDebtsOwed.first()
+                    .firstOrNull { !it.isSettled && it.personName.contains(person, ignoreCase = true) }
+                if (target == null) {
+                    buildJsonObject { put("status", "not_found"); put("message", "No active debt matched $person.") } to null
+                } else {
+                    val remaining = target.remainingAmount
+                    if (remaining > 0.0) {
+                        repository.recordPartialDebtPayment(target, remaining, "Settled via Gemini")
+                    } else {
+                        repository.saveDebtOwed(target.copy(isSettled = true))
+                    }
+                    buildJsonObject { put("status", "ok"); put("person", target.personName) } to "Settled ${target.personName}"
+                }
+            }
+
+            "create_income_source" -> {
+                val srcName = strArg("name")
+                val expected = doubleArg("expected_amount")
+                val startDay = ((args["start_day"] as? JsonPrimitive)?.intOrNull ?: 1).coerceIn(1, 31)
+                val endDay = ((args["end_day"] as? JsonPrimitive)?.intOrNull ?: 5).coerceIn(startDay, 31)
+                val freq = runCatching { IncomeFrequency.valueOf(strArg("frequency").uppercase()) }.getOrDefault(IncomeFrequency.MONTHLY)
+                if (srcName.isBlank() || expected == null || expected <= 0.0) {
+                    buildJsonObject { put("status", "error"); put("message", "Valid name and expected_amount required.") } to null
+                } else {
+                    repository.saveIncomeSource(
+                        IncomeSource(
+                            name = srcName,
+                            expectedAmount = expected,
+                            expectedStartDay = startDay,
+                            expectedEndDay = endDay,
+                            frequency = freq,
+                            note = strArg("note")
+                        )
+                    )
+                    buildJsonObject { put("status", "ok"); put("name", srcName) } to "Added income source $srcName"
+                }
+            }
+
+            "update_income_source" -> {
+                val srcName = strArg("source_name")
+                val target = repository.allIncomeSources.first()
+                    .firstOrNull { it.name.contains(srcName, ignoreCase = true) }
+                if (target == null) {
+                    buildJsonObject { put("status", "not_found"); put("message", "No income source matched $srcName.") } to null
+                } else {
+                    val updated = target.copy(
+                        expectedAmount = doubleArg("expected_amount")?.takeIf { it > 0.0 } ?: target.expectedAmount,
+                        expectedStartDay = ((args["start_day"] as? JsonPrimitive)?.intOrNull ?: target.expectedStartDay).coerceIn(1, 31),
+                        expectedEndDay = ((args["end_day"] as? JsonPrimitive)?.intOrNull ?: target.expectedEndDay).coerceIn(1, 31),
+                        isActive = (args["is_active"] as? JsonPrimitive)?.booleanOrNull ?: target.isActive
+                    )
+                    repository.saveIncomeSource(updated)
+                    buildJsonObject { put("status", "ok"); put("name", updated.name) } to "Updated ${updated.name}"
+                }
+            }
+
+            "set_category_budget" -> {
+                val catName = strArg("category_name")
+                val limit = doubleArg("monthly_limit")
+                val warn = ((args["warning_percent"] as? JsonPrimitive)?.intOrNull ?: 80).coerceIn(50, 100)
+                val cat = repository.allCategories.first()
+                    .firstOrNull { it.type == TransactionType.EXPENSE && it.name.contains(catName, ignoreCase = true) }
+                if (cat == null || limit == null || limit <= 0.0) {
+                    buildJsonObject { put("status", "error"); put("message", "Matching expense category and positive limit required.") } to null
+                } else {
+                    repository.upsertCategoryBudget(CategoryBudget(cat.id, limit, warn, System.currentTimeMillis()))
+                    buildJsonObject { put("status", "ok"); put("category", cat.name); put("limit", limit) } to
+                        "Budget ${cat.name}: ${Formatters.formatMoney(limit, currencySymbol)}"
+                }
+            }
+
+            "manage_custom_reminder" -> {
+                val action = strArg("action").lowercase()
+                val prefs = preferencesDataStore.getPreferencesOnce()
+                val cfg = prefs.customNotificationConfig
+                val id = strArg("id").ifEmpty { "custom_${System.currentTimeMillis()}" }
+                val hour = ((args["hour"] as? JsonPrimitive)?.intOrNull ?: 9).coerceIn(0, 23)
+                val minute = ((args["minute"] as? JsonPrimitive)?.intOrNull ?: 0).coerceIn(0, 59)
+                val enabled = (args["enabled"] as? JsonPrimitive)?.booleanOrNull ?: true
+                val newSchedules = when (action) {
+                    "delete" -> cfg.schedules.filterNot { it.id == id }
+                    "update" -> cfg.schedules.map { if (it.id == id) it.copy(hour = hour, minute = minute, enabled = enabled) else it }
+                    else -> cfg.schedules + CustomReminderSchedule(id = id, hour = hour, minute = minute, enabled = enabled)
+                }
+                preferencesDataStore.setCustomNotificationConfig(cfg.copy(customSchedulesEnabled = true, schedules = newSchedules))
+                buildJsonObject { put("status", "ok"); put("action", action) } to "Reminder schedule ${action}d"
+            }
+
+            "update_app_settings" -> {
+                strArg("theme_mode").takeIf { it.isNotEmpty() }?.let { raw ->
+                    runCatching { ThemeMode.valueOf(raw.uppercase()) }.getOrNull()?.let {
+                        preferencesDataStore.setThemeMode(it)
+                    }
+                }
+                (args["amoled_black"] as? JsonPrimitive)?.booleanOrNull?.let { preferencesDataStore.setAmoledBlack(it) }
+                (args["use_dynamic_color"] as? JsonPrimitive)?.booleanOrNull?.let { preferencesDataStore.setUseDynamicColor(it) }
+                strArg("palette_style").takeIf { it.isNotEmpty() }?.let { raw ->
+                    runCatching { PaletteStyle.valueOf(raw.uppercase()) }.getOrNull()?.let {
+                        preferencesDataStore.setPaletteStyle(it)
+                    }
+                }
+                strArg("font_style").takeIf { it.isNotEmpty() }?.let { raw ->
+                    runCatching { AppFontStyle.valueOf(raw.uppercase()) }.getOrNull()?.let {
+                        preferencesDataStore.setFontStyle(it)
+                    }
+                }
+                (args["unlock_high_refresh_rate"] as? JsonPrimitive)?.booleanOrNull?.let {
+                    preferencesDataStore.setUnlockHighRefreshRate(it)
+                }
+                buildJsonObject { put("status", "ok") } to "Updated app settings"
+            }
+
             else -> {
                 buildJsonObject {
                     put("status", "error")
@@ -1285,6 +1721,29 @@ class FinFlowChatViewModel(
         _uiState.update { state ->
             if (state.status is ChatStatus.Error) state.copy(status = ChatStatus.Idle) else state
         }
+    }
+
+    fun editAndRetryUserMessage(
+        messageId: String,
+        newText: String,
+        liveFinancialSnapshot: String,
+        currencySymbol: String = "৳"
+    ) {
+        val messages = _uiState.value.messages
+        val targetIdx = messages.indexOfFirst { it.id == messageId }
+        if (targetIdx == -1) return
+        val truncated = messages.take(targetIdx)
+        _uiState.update { it.copy(messages = truncated) }
+        sendMessage(newText, liveFinancialSnapshot, currencySymbol)
+    }
+
+    fun regenerateLastResponse(
+        liveFinancialSnapshot: String,
+        currencySymbol: String = "৳"
+    ) {
+        val messages = _uiState.value.messages
+        val lastUserMsg = messages.lastOrNull { it.isUser } ?: return
+        editAndRetryUserMessage(lastUserMsg.id, lastUserMsg.text, liveFinancialSnapshot, currencySymbol)
     }
 
     fun resetConversation() {
