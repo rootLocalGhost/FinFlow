@@ -11,6 +11,23 @@ enum class ThemeMode(val label: String) {
 }
 
 @Serializable
+enum class PaletteStyle(val label: String) {
+    TONAL_SPOT("Tonal spot"),
+    EXPRESSIVE("Expressive"),
+    VIBRANT("Vibrant"),
+    FIDELITY("Fidelity"),
+    MONOCHROME("Monochrome")
+}
+
+@Serializable
+enum class NavTabId(val label: String) {
+    DASHBOARD("Home"),
+    TRANSACTIONS("Ledger"),
+    INCOME("Income"),
+    OWED("Debts")
+}
+
+@Serializable
 enum class GeminiModelTier(
     val modelId: String,
     val label: String,
@@ -62,7 +79,11 @@ enum class BalanceCardAnimation(
     MESH_AURORA("Aurora Mesh", "Flowing silk ribbons & color aurora"),
     BREATHING_GLOW("Prism Wave", "Expanding luminous ripples & prism sweep"),
     INTERACTIVE_PARALLAX("3D Holo Tilt", "Depth contours & holographic sheen"),
-    COUNTER_ROLL("Kinetic Flow", "Rolling balance counter & light beams")
+    COUNTER_ROLL("Kinetic Flow", "Rolling balance counter & light beams"),
+    LIQUID_WAVES("Liquid Waves", "Flowing multi-layer ocean waves"),
+    PLASMA_ORBS("Plasma Orbs", "Orbiting luminous gradient spheres"),
+    STARFIELD_SPARKLE("Starfield Glow", "Twinkling constellations & nebula"),
+    GEOMETRIC_PULSE("Geo Pulse", "Expanding expressive rings & facets")
 }
 
 enum class HomeSection(val title: String, val subtitle: String) {
@@ -171,6 +192,34 @@ enum class AccentPalette(
         seedHex = 0xFF6B3FA0,
         secondaryHex = 0xFF645B70,
         tertiaryHex = 0xFF7F525D
+    ),
+    NEON_CYBERPUNK(
+        label = "Neon Cyan",
+        subtitle = "Vibrant electric cyan & violet",
+        seedHex = 0xFF00B4D8,
+        secondaryHex = 0xFF7209B7,
+        tertiaryHex = 0xFF4CC9F0
+    ),
+    SUNSET_GOLD(
+        label = "Sunset Amber",
+        subtitle = "Warm honey amber & terracotta",
+        seedHex = 0xFFD97706,
+        secondaryHex = 0xFFB45309,
+        tertiaryHex = 0xFF78350F
+    ),
+    ROSE_QUARTZ(
+        label = "Rose Quartz",
+        subtitle = "Soft blush rose & mauve",
+        seedHex = 0xFFE11D48,
+        secondaryHex = 0xFF9F1239,
+        tertiaryHex = 0xFFBE123C
+    ),
+    FOREST_SAGE(
+        label = "Forest Sage",
+        subtitle = "Calming pine & sage green",
+        seedHex = 0xFF15803D,
+        secondaryHex = 0xFF166534,
+        tertiaryHex = 0xFF14532D
     )
 }
 
@@ -180,6 +229,11 @@ enum class AppFontStyle(
     val tagline: String,
     val specimen: String
 ) {
+    GOOGLE_SANS_FLEX(
+        label = "Google Sans Flex",
+        tagline = "Funky rounded font · ROND enabled maximum rounding",
+        specimen = "৳ 48,250.00"
+    ),
     SPACE_GROTESK(
         label = "Space Grotesk",
         tagline = "Geometric precision · Default universal typeface",
@@ -193,6 +247,11 @@ enum class AppFontStyle(
     ROUNDED_EXPRESSIVE(
         label = "Nunito Rounded",
         tagline = "Soft friendly M3 Expressive feel",
+        specimen = "৳ 48,250.00"
+    ),
+    SYSTEM_DEFAULT(
+        label = "System Default",
+        tagline = "Native OS system font family",
         specimen = "৳ 48,250.00"
     )
 }
@@ -259,6 +318,7 @@ data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val amoledBlack: Boolean = false,
     val useDynamicColor: Boolean = true,
+    val paletteStyle: PaletteStyle = PaletteStyle.TONAL_SPOT,
     val accentPalette: AccentPalette = AccentPalette.EMERALD_MINT,
     val useCustomPalette: Boolean = false,
     val customPrimaryHex: Long = 0xFF0B6E4F,
@@ -268,7 +328,14 @@ data class UserPreferences(
     val geminiModelTier: GeminiModelTier = GeminiModelTier.FLASH,
     val selectedGeminiModelId: String = GeminiModelTier.FLASH.modelId,
     val cachedGeminiModels: List<GeminiModelOption> = DefaultGeminiModels,
-    val fontStyle: AppFontStyle = AppFontStyle.SPACE_GROTESK,
+    val fontStyle: AppFontStyle = AppFontStyle.GOOGLE_SANS_FLEX,
+    val fontWeightOffset: Int = 0,
+    val unlockHighRefreshRate: Boolean = true,
+    val aiAutoExecuteTools: Boolean = false,
+    val voiceAutoSend: Boolean = false,
+    val showFloatingGeminiPill: Boolean = true,
+    val navTabOrder: List<NavTabId> = NavTabId.entries,
+    val hiddenNavTabs: Set<NavTabId> = emptySet(),
     val currencySymbol: String = "৳",
     val currencyCode: String = "BDT",
     val onboardingCompleted: Boolean = false,
