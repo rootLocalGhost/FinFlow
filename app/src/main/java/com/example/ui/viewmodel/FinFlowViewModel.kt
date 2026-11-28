@@ -33,6 +33,8 @@ import com.example.domain.model.IncomeSourcePayment
 import com.example.domain.model.IncomeSourceStatusSummary
 import com.example.domain.model.MonthSummary
 import com.example.domain.model.MonthlyCashFlowPoint
+import com.example.domain.model.NavTabId
+import com.example.domain.model.PaletteStyle
 import com.example.domain.model.RecurringBill
 import com.example.domain.model.RecurringBillWithCategory
 import com.example.domain.model.ThemeMode
@@ -791,6 +793,44 @@ class FinFlowViewModel(
         }
     }
 
+    fun refineAiAdvisory(userFeedback: String) {
+        val clean = userFeedback.trim()
+        if (clean.isEmpty() || _isAiAdvisoryLoading.value) return
+        if (!uiState.value.hasGeminiKey) {
+            viewModelScope.launch {
+                _events.emit(UiEvent.ShowMessage("Add your Gemini API key in Settings to refine plans"))
+            }
+            return
+        }
+        val snapshot = uiState.value.buildFinancialContextSnapshot()
+        val previous = _aiAdvisoryInsight.value ?: uiState.value.financialAdvisory.spendingGuidance
+        val modelId = uiState.value.preferences.effectiveGeminiModelId
+        viewModelScope.launch {
+            _isAiAdvisoryLoading.value = true
+            try {
+                FinancialAdvisoryEngine.refineGeminiAdvisoryInsight(
+                    snapshotPrompt = snapshot,
+                    previousInsight = previous,
+                    userFeedback = clean,
+                    geminiClient = geminiClient,
+                    modelId = modelId
+                )
+                    .onSuccess { text -> _aiAdvisoryInsight.value = text }
+                    .onFailure { err ->
+                        _events.emit(
+                            UiEvent.ShowMessage(
+                                err.localizedMessage ?: "Unable to refine advisory right now"
+                            )
+                        )
+                    }
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                _isAiAdvisoryLoading.value = false
+            }
+        }
+    }
+
     suspend fun parseVoiceSmart(transcript: String): ParsedVoiceTransaction {
         return VoiceTransactionParser.parseSmart(
             transcript = transcript,
@@ -1020,6 +1060,38 @@ class FinFlowViewModel(
 
     fun setFontStyle(style: AppFontStyle) = viewModelScope.launch {
         preferencesDataStore.setFontStyle(style)
+    }
+
+    fun setFontWeightOffset(offset: Int) = viewModelScope.launch {
+        preferencesDataStore.setFontWeightOffset(offset)
+    }
+
+    fun setUnlockHighRefreshRate(enabled: Boolean) = viewModelScope.launch {
+        preferencesDataStore.setUnlockHighRefreshRate(enabled)
+    }
+
+    fun setAiAutoExecuteTools(enabled: Boolean) = viewModelScope.launch {
+        preferencesDataStore.setAiAutoExecuteTools(enabled)
+    }
+
+    fun setPaletteStyle(style: PaletteStyle) = viewModelScope.launch {
+        preferencesDataStore.setPaletteStyle(style)
+    }
+
+    fun setVoiceAutoSend(enabled: Boolean) = viewModelScope.launch {
+        preferencesDataStore.setVoiceAutoSend(enabled)
+    }
+
+    fun setShowFloatingGeminiPill(enabled: Boolean) = viewModelScope.launch {
+        preferencesDataStore.setShowFloatingGeminiPill(enabled)
+    }
+
+    fun setNavTabOrder(order: List<NavTabId>) = viewModelScope.launch {
+        preferencesDataStore.setNavTabOrder(order)
+    }
+
+    fun setNavTabVisible(tab: NavTabId, visible: Boolean) = viewModelScope.launch {
+        preferencesDataStore.setNavTabVisible(tab, visible)
     }
 
     fun setCurrency(symbol: String, code: String) = viewModelScope.launch {
