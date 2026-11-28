@@ -129,6 +129,19 @@ data class DebtOwed(
 
     val repaidFraction: Float
         get() = if (totalAmount > 0.0) (paidAmount / totalAmount).toFloat().coerceIn(0f, 1f) else 0f
+
+    fun daysUncollected(nowMillis: Long = System.currentTimeMillis()): Int {
+        val elapsed = (nowMillis - createdAt).coerceAtLeast(0L)
+        return (elapsed / (24L * 60L * 60L * 1000L)).toInt()
+    }
+
+    fun isOverdue(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        if (isSettled || remainingAmount <= 0.0) return false
+        val pastDueDate = dueDate != null && dueDate < nowMillis
+        val oneMonthUncollected = direction == DebtDirection.OWED_BY_OTHERS &&
+            (nowMillis - createdAt) >= 30L * 24L * 60L * 60L * 1000L
+        return pastDueDate || oneMonthUncollected
+    }
 }
 
 data class DebtPayment(
