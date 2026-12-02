@@ -99,10 +99,10 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp)
+                .widthIn(max = com.example.ui.theme.FinFlowSpacing.maxContentWidth)
                 .testTag("settings_screen"),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 124.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = com.example.ui.theme.FinFlowSpacing.topLevelScreenPadding,
+            verticalArrangement = Arrangement.spacedBy(com.example.ui.theme.FinFlowSpacing.sectionGap)
         ) {
             item {
                 ExpressiveScreenHeader(
@@ -351,7 +351,7 @@ private fun StatusPillBadge(
         onClick = onClick,
         shape = CircleShape,
         color = Color.White.copy(alpha = 0.2f),
-        modifier = Modifier.heightIn(min = 36.dp)
+        modifier = Modifier.heightIn(min = com.example.ui.theme.FinFlowSpacing.minTouchTarget)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),

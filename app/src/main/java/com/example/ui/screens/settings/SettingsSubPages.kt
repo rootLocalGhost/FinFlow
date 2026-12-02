@@ -92,6 +92,10 @@ import com.example.domain.model.ThemeMode
 import com.example.domain.model.UserPreferences
 import com.example.security.BiometricHelper
 import com.example.ui.components.ExpressiveBalanceCard
+import com.example.ui.theme.CornerExtraLargeShape
+import com.example.ui.theme.CornerLargeIncreasedShape
+import com.example.ui.theme.FinFlowEmphasizedType
+import com.example.ui.theme.FinFlowSpacing
 import com.example.ui.theme.applyPaletteStyle
 import com.example.ui.theme.fontFamilyForStyle
 import com.example.ui.viewmodel.GeminiTestState
@@ -107,7 +111,7 @@ fun SettingsSubPageScaffold(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title, fontWeight = FontWeight.Bold) },
+                title = { Text(title, style = FinFlowEmphasizedType.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -125,12 +129,12 @@ fun SettingsSubPageScaffold(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 720.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 100.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .widthIn(max = FinFlowSpacing.maxContentWidth),
+                contentPadding = FinFlowSpacing.subPageScreenPadding,
+                verticalArrangement = Arrangement.spacedBy(FinFlowSpacing.md)
             ) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+                    Column(verticalArrangement = Arrangement.spacedBy(FinFlowSpacing.md), content = content)
                 }
             }
         }
@@ -143,19 +147,18 @@ private fun SettingsGroupCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = CornerExtraLargeShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(FinFlowSpacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (title != null) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    style = FinFlowEmphasizedType.titleMedium
                 )
             }
             content()
@@ -171,22 +174,22 @@ private fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = CornerLargeIncreasedShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(CornerLargeIncreasedShape)
             .clickable { onCheckedChange(!checked) }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = FinFlowSpacing.cardPadding, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Column(modifier = Modifier.weight(1f).padding(end = FinFlowSpacing.md)) {
+                Text(title, style = FinFlowEmphasizedType.titleSmall)
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
