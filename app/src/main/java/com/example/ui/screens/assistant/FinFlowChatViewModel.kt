@@ -124,9 +124,10 @@ data class FinFlowChatUiState(
     ),
     val status: ChatStatus = ChatStatus.Idle,
     val hasApiKey: Boolean = false,
-    val selectedModelId: String = "gemini-2.5-flash",
-    val selectedModelLabel: String = "Gemini 2.5 Flash",
+    val selectedModelId: String = "gemini-flash-lite-latest",
+    val selectedModelLabel: String = "Gemini Flash-Lite Latest",
     val voiceAutoSend: Boolean = false,
+    val aiAutoExecuteTools: Boolean = false,
     val pendingAttachments: List<PreparedChatAttachment> = emptyList(),
     val statementImportEntries: List<StatementImportEntry> = emptyList(),
     val isStatementSheetOpen: Boolean = false
@@ -152,6 +153,10 @@ class FinFlowChatViewModel(
         "log_income_payout",
         "set_category_budget",
         "manage_custom_reminder",
+        "manage_recurring_bill",
+        "delete_debt_person",
+        "delete_income_source",
+        "create_category",
         "update_app_settings"
     )
 
@@ -535,7 +540,7 @@ class FinFlowChatViewModel(
         },
         buildJsonObject {
             put("name", "update_app_settings")
-            put("description", "Toggle or update app appearance and display settings (theme, AMOLED, dynamic color, palette, font, 120Hz).")
+            put("description", "Toggle or update app appearance and display settings (theme, AMOLED, dynamic color, palette, font, 120Hz, harmonize_category_colors, floating_gemini_pill_transparent).")
             put("parameters", buildJsonObject {
                 put("type", "OBJECT")
                 put("properties", buildJsonObject {
@@ -545,7 +550,76 @@ class FinFlowChatViewModel(
                     put("palette_style", buildJsonObject { put("type", "STRING") })
                     put("font_style", buildJsonObject { put("type", "STRING") })
                     put("unlock_high_refresh_rate", buildJsonObject { put("type", "BOOLEAN") })
+                    put("harmonize_category_colors", buildJsonObject { put("type", "BOOLEAN") })
+                    put("floating_gemini_pill_transparent", buildJsonObject { put("type", "BOOLEAN") })
                 })
+            })
+        },
+        buildJsonObject {
+            put("name", "manage_recurring_bill")
+            put("description", "Create, log now, toggle active/auto-log, or delete a recurring monthly bill.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("action", buildJsonObject {
+                        put("type", "STRING")
+                        put("enum", buildJsonArray {
+                            add(JsonPrimitive("create"))
+                            add(JsonPrimitive("log_now"))
+                            add(JsonPrimitive("toggle_active"))
+                            add(JsonPrimitive("toggle_auto_log"))
+                            add(JsonPrimitive("delete"))
+                        })
+                    })
+                    put("title", buildJsonObject { put("type", "STRING") })
+                    put("amount", buildJsonObject { put("type", "NUMBER") })
+                    put("category_name", buildJsonObject { put("type", "STRING") })
+                    put("due_day_of_month", buildJsonObject { put("type", "INTEGER") })
+                    put("auto_log_enabled", buildJsonObject { put("type", "BOOLEAN") })
+                    put("note", buildJsonObject { put("type", "STRING") })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("action")); add(JsonPrimitive("title")) })
+            })
+        },
+        buildJsonObject {
+            put("name", "delete_debt_person")
+            put("description", "Delete a debt/IOU record by person name.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("person_name", buildJsonObject { put("type", "STRING") })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("person_name")) })
+            })
+        },
+        buildJsonObject {
+            put("name", "delete_income_source")
+            put("description", "Delete a recurring income source by name.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("name", buildJsonObject { put("type", "STRING") })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("name")) })
+            })
+        },
+        buildJsonObject {
+            put("name", "create_category")
+            put("description", "Create a custom transaction category for EXPENSE, INCOME, or SAVINGS.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("name", buildJsonObject { put("type", "STRING") })
+                    put("type", buildJsonObject {
+                        put("type", "STRING")
+                        put("enum", buildJsonArray {
+                            add(JsonPrimitive("EXPENSE"))
+                            add(JsonPrimitive("INCOME"))
+                            add(JsonPrimitive("SAVINGS"))
+                        })
+                    })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("name")); add(JsonPrimitive("type")) })
             })
         }
     )
@@ -574,7 +648,8 @@ class FinFlowChatViewModel(
                         hasApiKey = hasKey,
                         selectedModelId = modelId,
                         selectedModelLabel = label,
-                        voiceAutoSend = prefs.voiceAutoSend
+                        voiceAutoSend = prefs.voiceAutoSend,
+                        aiAutoExecuteTools = prefs.aiAutoExecuteTools
                     )
                 }
             }
@@ -747,7 +822,7 @@ class FinFlowChatViewModel(
                         systemInstruction = buildSystemInstruction(),
                         functionDeclarations = functionDeclarations,
                         modelId = _uiState.value.selectedModelId,
-                        requiresConfirmation = { toolName -> toolName in writeToolsRequiringConfirmation },
+                        requiresConfirmation = { toolName -> !_uiState.value.aiAutoExecuteTools && toolName in writeToolsRequiringConfirmation },
                         immediateToolExecutor = { name, args ->
                             executeImmediateToolCall(name, args, currencySymbol)
                         }
@@ -858,7 +933,7 @@ class FinFlowChatViewModel(
                         systemInstruction = buildSystemInstruction(),
                         functionDeclarations = functionDeclarations,
                         modelId = _uiState.value.selectedModelId,
-                        requiresConfirmation = { toolName -> toolName in writeToolsRequiringConfirmation },
+                        requiresConfirmation = { toolName -> !_uiState.value.aiAutoExecuteTools && toolName in writeToolsRequiringConfirmation },
                         immediateToolExecutor = { name, args ->
                             executeImmediateToolCall(name, args, currencySymbol)
                         }
@@ -933,7 +1008,7 @@ class FinFlowChatViewModel(
                         systemInstruction = buildSystemInstruction(),
                         functionDeclarations = functionDeclarations,
                         modelId = _uiState.value.selectedModelId,
-                        requiresConfirmation = { toolName -> toolName in writeToolsRequiringConfirmation },
+                        requiresConfirmation = { toolName -> !_uiState.value.aiAutoExecuteTools && toolName in writeToolsRequiringConfirmation },
                         immediateToolExecutor = { name, args ->
                             executeImmediateToolCall(name, args, currencySymbol)
                         }
@@ -1000,7 +1075,7 @@ class FinFlowChatViewModel(
                         systemInstruction = buildSystemInstruction(),
                         functionDeclarations = functionDeclarations,
                         modelId = _uiState.value.selectedModelId,
-                        requiresConfirmation = { toolName -> toolName in writeToolsRequiringConfirmation },
+                        requiresConfirmation = { toolName -> !_uiState.value.aiAutoExecuteTools && toolName in writeToolsRequiringConfirmation },
                         immediateToolExecutor = { name, args ->
                             executeImmediateToolCall(name, args, currencySymbol)
                         }
@@ -1631,7 +1706,117 @@ class FinFlowChatViewModel(
                 (args["unlock_high_refresh_rate"] as? JsonPrimitive)?.booleanOrNull?.let {
                     preferencesDataStore.setUnlockHighRefreshRate(it)
                 }
+                (args["harmonize_category_colors"] as? JsonPrimitive)?.booleanOrNull?.let {
+                    preferencesDataStore.setHarmonizeCategoryColors(it)
+                }
+                (args["floating_gemini_pill_transparent"] as? JsonPrimitive)?.booleanOrNull?.let {
+                    preferencesDataStore.setFloatingGeminiPillTransparent(it)
+                }
                 buildJsonObject { put("status", "ok") } to "Updated app settings"
+            }
+
+            "manage_recurring_bill" -> {
+                val action = (args["action"] as? JsonPrimitive)?.contentOrNull?.lowercase()?.trim().orEmpty()
+                val title = (args["title"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                if (title.isEmpty()) {
+                    return buildJsonObject { put("status", "error"); put("message", "Missing bill title") } to null
+                }
+                val bills = repository.allRecurringBills.first()
+                val matched = bills.firstOrNull { it.bill.title.equals(title, ignoreCase = true) }
+                    ?: bills.firstOrNull { it.bill.title.contains(title, ignoreCase = true) }
+                when (action) {
+                    "create" -> {
+                        val amount = (args["amount"] as? JsonPrimitive)?.doubleOrNull ?: 0.0
+                        if (amount <= 0.0) {
+                            return buildJsonObject { put("status", "error"); put("message", "Amount must be positive") } to null
+                        }
+                        val catName = (args["category_name"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                        val cats = repository.allCategories.first().filter { it.type == TransactionType.EXPENSE }
+                        val catId = cats.firstOrNull { it.name.contains(catName, ignoreCase = true) }?.id
+                            ?: cats.firstOrNull()?.id ?: 1L
+                        val dueDay = ((args["due_day_of_month"] as? JsonPrimitive)?.intOrNull ?: 1).coerceIn(1, 31)
+                        val autoLog = (args["auto_log_enabled"] as? JsonPrimitive)?.booleanOrNull ?: true
+                        val note = (args["note"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                        repository.saveRecurringBill(
+                            com.example.domain.model.RecurringBill(
+                                title = title,
+                                amount = amount,
+                                categoryId = catId,
+                                dueDayOfMonth = dueDay,
+                                note = note,
+                                autoLogEnabled = autoLog,
+                                isActive = true
+                            )
+                        )
+                        buildJsonObject { put("status", "ok"); put("title", title) } to "Added bill $title"
+                    }
+                    "log_now" -> {
+                        val bill = matched?.bill ?: return buildJsonObject { put("status", "error"); put("message", "Bill not found") } to null
+                        repository.logRecurringBillNow(bill)
+                        buildJsonObject { put("status", "ok"); put("title", bill.title) } to "Logged bill ${bill.title}"
+                    }
+                    "toggle_active" -> {
+                        val bill = matched?.bill ?: return buildJsonObject { put("status", "error"); put("message", "Bill not found") } to null
+                        repository.saveRecurringBill(bill.copy(isActive = !bill.isActive))
+                        buildJsonObject { put("status", "ok"); put("title", bill.title) } to "Toggled ${bill.title}"
+                    }
+                    "toggle_auto_log" -> {
+                        val bill = matched?.bill ?: return buildJsonObject { put("status", "error"); put("message", "Bill not found") } to null
+                        repository.saveRecurringBill(bill.copy(autoLogEnabled = !bill.autoLogEnabled))
+                        buildJsonObject { put("status", "ok"); put("title", bill.title) } to "Updated auto-log for ${bill.title}"
+                    }
+                    "delete" -> {
+                        val bill = matched?.bill ?: return buildJsonObject { put("status", "error"); put("message", "Bill not found") } to null
+                        repository.deleteRecurringBill(bill.id)
+                        buildJsonObject { put("status", "ok"); put("title", bill.title) } to "Deleted bill ${bill.title}"
+                    }
+                    else -> buildJsonObject { put("status", "error"); put("message", "Unknown bill action") } to null
+                }
+            }
+
+            "delete_debt_person" -> {
+                val person = (args["person_name"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                val debt = repository.allDebtsOwed.first().firstOrNull { it.personName.equals(person, ignoreCase = true) }
+                    ?: repository.allDebtsOwed.first().firstOrNull { it.personName.contains(person, ignoreCase = true) }
+                    ?: return buildJsonObject { put("status", "error"); put("message", "Debt record not found") } to null
+                repository.deleteDebtOwed(debt.id)
+                buildJsonObject { put("status", "ok"); put("person", debt.personName) } to "Deleted debt ${debt.personName}"
+            }
+
+            "delete_income_source" -> {
+                val srcName = (args["name"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                val src = repository.allIncomeSources.first().firstOrNull { it.name.equals(srcName, ignoreCase = true) }
+                    ?: repository.allIncomeSources.first().firstOrNull { it.name.contains(srcName, ignoreCase = true) }
+                    ?: return buildJsonObject { put("status", "error"); put("message", "Income source not found") } to null
+                repository.deleteIncomeSource(src.id)
+                buildJsonObject { put("status", "ok"); put("name", src.name) } to "Deleted ${src.name}"
+            }
+
+            "create_category" -> {
+                val catName = (args["name"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                val typeStr = (args["type"] as? JsonPrimitive)?.contentOrNull?.uppercase()?.trim().orEmpty()
+                val txType = when (typeStr) {
+                    "INCOME" -> TransactionType.INCOME
+                    "SAVINGS" -> TransactionType.SAVINGS
+                    else -> TransactionType.EXPENSE
+                }
+                if (catName.isEmpty()) {
+                    return buildJsonObject { put("status", "error"); put("message", "Missing category name") } to null
+                }
+                val newId = repository.addCategory(
+                    Category(
+                        name = catName,
+                        iconKey = when (txType) {
+                            TransactionType.EXPENSE -> "receipt_long"
+                            TransactionType.INCOME -> "payments"
+                            TransactionType.SAVINGS -> "savings"
+                        },
+                        colorHex = 0xFF059669L,
+                        type = txType,
+                        isDefault = false
+                    )
+                )
+                buildJsonObject { put("status", "ok"); put("id", newId); put("name", catName) } to "Created category $catName"
             }
 
             else -> {
