@@ -8,7 +8,11 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -112,6 +116,8 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import com.example.ui.components.ExpressiveAnimatedCardSurface
+import com.example.ui.theme.ExpressiveBadgeBurst
 import com.example.ui.theme.ExpressiveBadgeScallop
 
 private data class PromptCategory(
@@ -340,85 +346,120 @@ fun AssistantScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 12.dp, bottom = 6.dp)
+                        .padding(horizontal = 14.dp)
+                        .padding(top = 10.dp, bottom = 6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        tonalElevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                shape = ExpressiveBadgeScallop,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(40.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AutoAwesome,
-                                        contentDescription = "FinFlow AI",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
+                                Surface(
+                                    shape = ExpressiveBadgeScallop,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AutoAwesome,
+                                            contentDescription = "FinFlow AI",
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "FinFlow Coach",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (chatState.aiAutoExecuteTools) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.tertiaryContainer
+                                            ) {
+                                                Text(
+                                                    text = "Auto-Run",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = if (chatState.hasApiKey) {
+                                            chatState.selectedModelLabel
+                                        } else {
+                                            "Add Gemini API key in Settings"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "FinFlow AI",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (chatState.hasApiKey) {
-                                        "Gemini · ${chatState.selectedModelId}"
-                                    } else {
-                                        "Add API key in Settings"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = onOpenSettings,
-                                modifier = Modifier.size(48.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = "AI Settings"
-                                )
-                            }
-                            IconButton(
-                                onClick = { chatViewModel.resetConversation() },
-                                enabled = !isBusy,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("reset_chat_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = "New conversation"
-                                )
-                            }
-                            if (onCloseOverlay != null) {
-                                IconButton(
-                                    onClick = onCloseOverlay,
-                                    modifier = Modifier.size(48.dp)
+                                FilledTonalIconButton(
+                                    onClick = onOpenSettings,
+                                    modifier = Modifier.size(40.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = "Close chat"
+                                        imageVector = Icons.Rounded.Tune,
+                                        contentDescription = "AI Settings",
+                                        modifier = Modifier.size(18.dp)
                                     )
+                                }
+                                FilledTonalIconButton(
+                                    onClick = { chatViewModel.resetConversation() },
+                                    enabled = !isBusy,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .testTag("reset_chat_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = "New conversation",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                if (onCloseOverlay != null) {
+                                    FilledTonalIconButton(
+                                        onClick = onCloseOverlay,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Close chat",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -671,205 +712,216 @@ fun AssistantScreen(
                         }
                     }
 
-                    // Gemini-Style Multimodal Pill Input Bar (matching reference screenshot + Voice & Attach inside)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    // Floating Expressive Pill Composer Bar (+, Text, Voice, Send all inside)
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        tonalElevation = 4.dp,
+                        shadowElevation = 6.dp,
+                        border = BorderStroke(
+                            width = 1.2.dp,
+                            brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
+                                )
+                            )
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 4.dp)
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier.weight(1f)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 6.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box {
-                                    IconButton(
-                                        onClick = { showAttachMenu = true },
-                                        enabled = canInteract && !isRecordingAudio,
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .testTag("chat_attach_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.AttachFile,
-                                            contentDescription = "Attach image, audio, or document",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-
-                                    DropdownMenu(
-                                        expanded = showAttachMenu,
-                                        onDismissRequest = { showAttachMenu = false }
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.coach_attach_camera)) },
-                                            leadingIcon = { Icon(Icons.Rounded.PhotoCamera, contentDescription = null) },
-                                            onClick = {
-                                                showAttachMenu = false
-                                                val uri = MultimodalMediaHelper.createTempCameraCaptureUri(context)
-                                                pendingCameraUri = uri
-                                                cameraCaptureLauncher.launch(uri)
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.coach_attach_gallery)) },
-                                            leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
-                                            onClick = {
-                                                showAttachMenu = false
-                                                galleryPickerLauncher.launch(
-                                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                                )
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.coach_attach_audio_record)) },
-                                            leadingIcon = { Icon(Icons.Rounded.GraphicEq, contentDescription = null) },
-                                            onClick = {
-                                                showAttachMenu = false
-                                                val hasMic = ContextCompat.checkSelfPermission(
-                                                    context,
-                                                    Manifest.permission.RECORD_AUDIO
-                                                ) == PackageManager.PERMISSION_GRANTED
-                                                if (hasMic) {
-                                                    startAudioRecordingNow()
-                                                } else {
-                                                    audioRecordPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                                }
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.coach_attach_audio_file)) },
-                                            leadingIcon = { Icon(Icons.Rounded.AudioFile, contentDescription = null) },
-                                            onClick = {
-                                                showAttachMenu = false
-                                                audioFilePickerLauncher.launch(arrayOf("audio/*"))
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.coach_attach_document)) },
-                                            leadingIcon = { Icon(Icons.Rounded.Description, contentDescription = null) },
-                                            onClick = {
-                                                showAttachMenu = false
-                                                documentPickerLauncher.launch(
-                                                    arrayOf(
-                                                        "application/pdf",
-                                                        "text/csv",
-                                                        "text/comma-separated-values",
-                                                        "text/plain"
-                                                    )
-                                                )
-                                            }
-                                        )
-                                    }
+                            Box {
+                                FilledTonalIconButton(
+                                    onClick = { showAttachMenu = true },
+                                    enabled = canInteract && !isRecordingAudio,
+                                    shape = CircleShape,
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .testTag("chat_attach_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = "Attach image, audio, or document",
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
 
-                                TextField(
-                                    value = inputText,
-                                    onValueChange = { if (it.length <= 1000) inputText = it },
-                                    enabled = chatState.hasApiKey && !isRecordingAudio,
-                                    placeholder = {
-                                        Text(
-                                            text = when {
-                                                !chatState.hasApiKey -> "Configure Gemini key..."
-                                                isRecordingAudio -> "Listening (${recordedSeconds}s)…"
-                                                else -> "Ask Gemini in any language..."
-                                            },
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                DropdownMenu(
+                                    expanded = showAttachMenu,
+                                    onDismissRequest = { showAttachMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.coach_attach_camera)) },
+                                        leadingIcon = { Icon(Icons.Rounded.PhotoCamera, contentDescription = null) },
+                                        onClick = {
+                                            showAttachMenu = false
+                                            val uri = MultimodalMediaHelper.createTempCameraCaptureUri(context)
+                                            pendingCameraUri = uri
+                                            cameraCaptureLauncher.launch(uri)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.coach_attach_gallery)) },
+                                        leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
+                                        onClick = {
+                                            showAttachMenu = false
+                                            galleryPickerLauncher.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                            )
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.coach_attach_audio_record)) },
+                                        leadingIcon = { Icon(Icons.Rounded.GraphicEq, contentDescription = null) },
+                                        onClick = {
+                                            showAttachMenu = false
+                                            val hasMic = ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.RECORD_AUDIO
+                                            ) == PackageManager.PERMISSION_GRANTED
+                                            if (hasMic) {
+                                                startAudioRecordingNow()
+                                            } else {
+                                                audioRecordPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                            }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.coach_attach_audio_file)) },
+                                        leadingIcon = { Icon(Icons.Rounded.AudioFile, contentDescription = null) },
+                                        onClick = {
+                                            showAttachMenu = false
+                                            audioFilePickerLauncher.launch(arrayOf("audio/*"))
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.coach_attach_document)) },
+                                        leadingIcon = { Icon(Icons.Rounded.Description, contentDescription = null) },
+                                        onClick = {
+                                            showAttachMenu = false
+                                            documentPickerLauncher.launch(
+                                                arrayOf(
+                                                    "application/pdf",
+                                                    "text/csv",
+                                                    "text/comma-separated-values",
+                                                    "text/plain"
+                                                )
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+
+                            TextField(
+                                value = inputText,
+                                onValueChange = { if (it.length <= 1000) inputText = it },
+                                enabled = chatState.hasApiKey && !isRecordingAudio,
+                                placeholder = {
+                                    Text(
+                                        text = when {
+                                            !chatState.hasApiKey -> "Configure Gemini key..."
+                                            isRecordingAudio -> "Listening (${recordedSeconds}s)…"
+                                            else -> "Ask FinFlow Coach..."
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                maxLines = 4,
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    disabledContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    disabledIndicatorColor = Color.Transparent
+                                ),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                keyboardActions = KeyboardActions(onSend = { submitCurrentPrompt() }),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("chat_input_field")
+                            )
+
+                            val isMicBusyOrActive = isRecordingAudio || speechController.isListening
+                            FilledTonalIconButton(
+                                onClick = {
+                                    if (chatState.hasApiKey) {
+                                        if (isRecordingAudio) {
+                                            stopAudioRecordingAndFinish(save = true, sendImmediately = true)
+                                        } else {
+                                            val hasMic = ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.RECORD_AUDIO
+                                            ) == PackageManager.PERMISSION_GRANTED
+                                            if (hasMic) {
+                                                startAudioRecordingNow()
+                                            } else {
+                                                audioRecordPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                            }
+                                        }
+                                    } else {
+                                        speechController.startListening()
+                                    }
+                                },
+                                enabled = canInteract || isRecordingAudio,
+                                shape = if (isMicBusyOrActive) CircleShape else ExpressiveBadgeScallop,
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = if (isMicBusyOrActive) {
+                                        MaterialTheme.colorScheme.errorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.tertiaryContainer
                                     },
-                                    maxLines = 4,
-                                    colors = TextFieldDefaults.colors(
-                                        focusedContainerColor = Color.Transparent,
-                                        unfocusedContainerColor = Color.Transparent,
-                                        disabledContainerColor = Color.Transparent,
-                                        focusedIndicatorColor = Color.Transparent,
-                                        unfocusedIndicatorColor = Color.Transparent,
-                                        disabledIndicatorColor = Color.Transparent
-                                    ),
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                    keyboardActions = KeyboardActions(onSend = { submitCurrentPrompt() }),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("chat_input_field")
+                                    contentColor = if (isMicBusyOrActive) {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .testTag("chat_voice_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (isMicBusyOrActive) Icons.Rounded.Stop else Icons.Rounded.Mic,
+                                    contentDescription = if (isMicBusyOrActive) "Stop and send voice to Gemini" else "Speak to Gemini in any language",
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
-                        }
 
-                        // Standout Expressive Microphone Button (Direct Gemini Multimodal Audio for all languages)
-                        val isMicBusyOrActive = isRecordingAudio || speechController.isListening
-                        FilledTonalIconButton(
-                            onClick = {
-                                if (chatState.hasApiKey) {
-                                    if (isRecordingAudio) {
-                                        stopAudioRecordingAndFinish(save = true, sendImmediately = true)
-                                    } else {
-                                        val hasMic = ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.RECORD_AUDIO
-                                        ) == PackageManager.PERMISSION_GRANTED
-                                        if (hasMic) {
-                                            startAudioRecordingNow()
-                                        } else {
-                                            audioRecordPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                        }
-                                    }
-                                } else {
-                                    speechController.startListening()
-                                }
-                            },
-                            enabled = canInteract || isRecordingAudio,
-                            shape = if (isMicBusyOrActive) CircleShape else ExpressiveBadgeScallop,
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = if (isMicBusyOrActive) {
-                                    MaterialTheme.colorScheme.errorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.tertiaryContainer
-                                },
-                                contentColor = if (isMicBusyOrActive) {
-                                    MaterialTheme.colorScheme.onErrorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                }
-                            ),
-                            modifier = Modifier
-                                .size(50.dp)
-                                .testTag("chat_voice_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isMicBusyOrActive) Icons.Rounded.Stop else Icons.Rounded.Mic,
-                                contentDescription = if (isMicBusyOrActive) "Stop and send voice to Gemini" else "Speak to Gemini in any language",
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-
-                        FilledIconButton(
-                            onClick = { submitCurrentPrompt() },
-                            enabled = (inputText.isNotBlank() || chatState.pendingAttachments.isNotEmpty()) && canInteract,
-                            shape = CircleShape,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("chat_send_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ArrowUpward,
-                                contentDescription = "Send",
-                                modifier = Modifier.size(20.dp)
-                            )
+                            FilledIconButton(
+                                onClick = { submitCurrentPrompt() },
+                                enabled = (inputText.isNotBlank() || chatState.pendingAttachments.isNotEmpty()) && canInteract,
+                                shape = CircleShape,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                ),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .testTag("chat_send_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ArrowUpward,
+                                    contentDescription = "Send",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -886,131 +938,174 @@ fun AssistantScreen(
                     .padding(horizontal = 16.dp)
             ) {
                 if (isInitialEmptyState) {
-                    Spacer(modifier = Modifier.weight(0.35f))
                     Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Surface(
-                            shape = ExpressiveBadgeScallop,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(64.dp)
+                        ExpressiveAnimatedCardSurface(
+                            shape = RoundedCornerShape(28.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "Ask FinFlow AI",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Manage budgets, log expenses by voice,\nor plan debt payoffs.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(22.dp))
-
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(vertical = 4.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        items(ChatPromptCategories.size) { idx ->
-                            val cat = ChatPromptCategories[idx]
-                            val selected = idx == selectedPromptCatIdx
-                            Surface(
-                                shape = CircleShape,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLow
-                                },
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable { selectedPromptCatIdx = idx }
-                            ) {
-                                Text(
-                                    text = cat.label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    val prompts = ChatPromptCategories[selectedPromptCatIdx].prompts
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        prompts.forEachIndexed { idx, prompt ->
-                            val cardShape = when {
-                                prompts.size == 1 -> RoundedCornerShape(20.dp)
-                                idx == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-                                idx == prompts.lastIndex -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
-                                else -> RoundedCornerShape(6.dp)
-                            }
-                            Surface(
-                                shape = cardShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(cardShape)
-                                    .clickable(enabled = canInteract) {
-                                        chatViewModel.sendMessage(
-                                            userText = prompt,
-                                            liveFinancialSnapshot = liveFinancialSnapshot,
-                                            currencySymbol = currencySymbol
-                                        )
-                                    }
-                                    .testTag("coach_chip_${prompt.hashCode()}")
+                                    .padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(ExpressiveBadgeBurst)
+                                            .background(Color.White.copy(alpha = 0.22f))
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "FinFlow Coach Studio",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                        Text(
+                                            text = "Live ledger, receipts, voice & bank statements",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color.White.copy(alpha = 0.88f)
+                                        )
+                                    }
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf("Voice Log", "Receipt Scan", "PDF/CSV Import", "Budget & Debt Tools").forEach { cap ->
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = Color.White.copy(alpha = 0.18f)
+                                        ) {
+                                            Text(
+                                                text = cap,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(vertical = 2.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(ChatPromptCategories.size) { idx ->
+                                val cat = ChatPromptCategories[idx]
+                                val selected = idx == selectedPromptCatIdx
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
+                                    border = if (!selected) {
+                                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                    } else null,
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .clip(CircleShape)
+                                        .clickable { selectedPromptCatIdx = idx }
                                 ) {
                                     Text(
-                                        text = prompt,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Rounded.NorthEast,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
+                                        text = cat.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                                     )
                                 }
                             }
                         }
+
+                        val prompts = ChatPromptCategories[selectedPromptCatIdx].prompts
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            prompts.forEach { prompt ->
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .clickable(enabled = canInteract) {
+                                            chatViewModel.sendMessage(
+                                                userText = prompt,
+                                                liveFinancialSnapshot = liveFinancialSnapshot,
+                                                currencySymbol = currencySymbol
+                                            )
+                                        }
+                                        .testTag("coach_chip_${prompt.hashCode()}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = prompt,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.NorthEast,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                    Spacer(modifier = Modifier.weight(0.65f))
                 } else {
                     // Scrollable Multi-Turn Thread (resizes cleanly above IME)
                     LazyColumn(
@@ -1095,19 +1190,19 @@ private fun ChatMessageBubble(
 
     val alignment = if (message.isUser) Alignment.CenterEnd else Alignment.CenterStart
     val containerColor = if (message.isUser) {
-        MaterialTheme.colorScheme.primaryContainer
+        MaterialTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
+        MaterialTheme.colorScheme.surfaceContainerLow
     }
     val contentColor = if (message.isUser) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+        MaterialTheme.colorScheme.onPrimary
     } else {
         MaterialTheme.colorScheme.onSurface
     }
     val bubbleShape = if (message.isUser) {
-        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp)
+        RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 6.dp)
     } else {
-        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 20.dp)
+        RoundedCornerShape(topStart = 6.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
     }
 
     Box(
@@ -1118,6 +1213,34 @@ private fun ChatMessageBubble(
             horizontalAlignment = if (message.isUser) Alignment.End else Alignment.Start,
             modifier = Modifier.widthIn(max = 540.dp)
         ) {
+            if (!message.isUser) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(bottom = 4.dp, start = 2.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(ExpressiveBadgeScallop)
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
+                    Text(
+                        text = "FinFlow Coach",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
             if (message.attachments.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1162,6 +1285,9 @@ private fun ChatMessageBubble(
                     shape = bubbleShape,
                     color = containerColor,
                     tonalElevation = if (message.isUser) 2.dp else 1.dp,
+                    border = if (!message.isUser) {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    } else null,
                     modifier = Modifier.semantics {
                         contentDescription = if (message.isUser) {
                             "You said: ${message.text}"
