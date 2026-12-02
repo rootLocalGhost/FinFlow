@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -142,9 +144,15 @@ fun InteractiveCategoryDonutChart(
             modifier = Modifier.size(216.dp),
             contentAlignment = Alignment.Center
         ) {
+            val chartSummaryDesc = breakdowns.take(5).joinToString(", ") {
+                "${it.category.name} ${it.percentage.toInt()}%"
+            }
             Canvas(
                 modifier = Modifier
                     .size(210.dp)
+                    .semantics {
+                        contentDescription = "Category breakdown chart: $chartSummaryDesc"
+                    }
                     .pointerInput(breakdowns, selectedIndex) {
                         detectTapGestures { offset ->
                             val centerX = size.width / 2f

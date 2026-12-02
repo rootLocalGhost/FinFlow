@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -25,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Wallet
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -50,6 +53,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -80,7 +85,11 @@ fun ExpressiveBalanceCard(
     onAddBalanceClick: () -> Unit,
     modifier: Modifier = Modifier,
     isCompactPreview: Boolean = false,
-    openingBalance: Double = 0.0
+    openingBalance: Double = 0.0,
+    monthLabel: String? = null,
+    onPreviousMonth: (() -> Unit)? = null,
+    onNextMonth: (() -> Unit)? = null,
+    onJumpCurrentMonth: (() -> Unit)? = null
 ) {
     val numericFont = LocalNumericFontFamily.current
     val motionScheme = MaterialTheme.motionScheme
@@ -141,42 +150,49 @@ fun ExpressiveBalanceCard(
         }
     }
 
-    val avgLuminance = gradientColors.map { it.luminance() }.average().toFloat()
-    val needsContrastScrim = avgLuminance > 0.45f
+    val contrastScrimAlpha = computeContrastScrimAlpha(gradientColors)
 
     val animMode = preferences.balanceCardAnimation
-    val infiniteTransition = rememberInfiniteTransition(label = "balance_card_motion")
-
-    // Continuous normalized phase [0f..1f] for smooth wave, ripple, and beam motion
-    val cycleProgress by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "cycle_progress"
-    )
-
-    val shimmerSweep by infiniteTransition.animateFloat(
-        initialValue = -0.45f,
-        targetValue = 1.45f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "shimmer_sweep"
-    )
-
-    val wavePulse by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wave_pulse"
-    )
+    val cycleProgress: Float
+    val shimmerSweep: Float
+    val wavePulse: Float
+    if (animMode != BalanceCardAnimation.NONE) {
+        val infiniteTransition = rememberInfiniteTransition(label = "balance_card_motion")
+        val c by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 6800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "cycle_progress"
+        )
+        val s by infiniteTransition.animateFloat(
+            initialValue = -0.45f,
+            targetValue = 1.45f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 4200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "shimmer_sweep"
+        )
+        val w by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "wave_pulse"
+        )
+        cycleProgress = c
+        shimmerSweep = s
+        wavePulse = w
+    } else {
+        cycleProgress = 0f
+        shimmerSweep = 0f
+        wavePulse = 0f
+    }
 
     var tiltX by remember { mutableFloatStateOf(0f) }
     var tiltY by remember { mutableFloatStateOf(0f) }
@@ -205,6 +221,10 @@ fun ExpressiveBalanceCard(
     val baseAngleRad = (preferences.balanceCardAngleDeg * PI / 180.0).toFloat()
     val twoPi = (2.0 * PI).toFloat()
 
+    val haptics = LocalHapticFeedback.current
+    var swipeDragAccum by remember { mutableFloatStateOf(0f) }
+    val canSwipeMonth = !isCompactPreview && onPreviousMonth != null && onNextMonth != null
+
     Surface(
         shape = RoundedCornerShape(CornerExtraLargeDp),
         tonalElevation = 2.dp,
@@ -220,7 +240,29 @@ fun ExpressiveBalanceCard(
                 }
             }
             .then(
-                if (animMode == BalanceCardAnimation.INTERACTIVE_PARALLAX) {
+                if (canSwipeMonth) {
+                    Modifier.pointerInput(onPreviousMonth, onNextMonth) {
+                        val thresholdPx = 72.dp.toPx()
+                        detectHorizontalDragGestures(
+                            onDragStart = { swipeDragAccum = 0f },
+                            onDragEnd = { swipeDragAccum = 0f },
+                            onDragCancel = { swipeDragAccum = 0f },
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                swipeDragAccum += dragAmount
+                                if (swipeDragAccum >= thresholdPx) {
+                                    swipeDragAccum = 0f
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onPreviousMonth()
+                                } else if (swipeDragAccum <= -thresholdPx) {
+                                    swipeDragAccum = 0f
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onNextMonth()
+                                }
+                            }
+                        )
+                    }
+                } else if (animMode == BalanceCardAnimation.INTERACTIVE_PARALLAX) {
                     Modifier.pointerInput(animMode) {
                         detectDragGestures(
                             onDragEnd = {
@@ -598,12 +640,12 @@ fun ExpressiveBalanceCard(
                     }
                 }
 
-                if (needsContrastScrim) {
+                if (contrastScrimAlpha > 0f) {
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.Black.copy(alpha = 0.16f),
-                                Color.Black.copy(alpha = 0.34f)
+                                Color.Black.copy(alpha = contrastScrimAlpha * 0.65f),
+                                Color.Black.copy(alpha = contrastScrimAlpha)
                             )
                         )
                     )
@@ -741,6 +783,45 @@ fun ExpressiveBalanceCard(
                             }
                         }
                     }
+
+                    if (!monthLabel.isNullOrBlank()) {
+                        Surface(
+                            onClick = { onJumpCurrentMonth?.invoke() },
+                            enabled = onJumpCurrentMonth != null,
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.16f),
+                            modifier = Modifier.testTag("balance_card_month_pill")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (canSwipeMonth) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronLeft,
+                                        contentDescription = "Swipe right for previous month",
+                                        tint = Color.White.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (canSwipeMonth) "$monthLabel · Swipe" else monthLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                if (canSwipeMonth) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = "Swipe left for next month",
+                                        tint = Color.White.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -777,38 +858,50 @@ fun ExpressiveAnimatedCardSurface(
     }
 
     val animMode = preferences.balanceCardAnimation
-    val infiniteTransition = rememberInfiniteTransition(label = "expressive_card_bg")
-    val cycleProgress by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "bg_cycle"
-    )
-    val wavePulse by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "bg_pulse"
-    )
-    val shimmerSweep by infiniteTransition.animateFloat(
-        initialValue = -0.45f,
-        targetValue = 1.45f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "bg_shimmer"
-    )
+    val cycleProgress: Float
+    val wavePulse: Float
+    val shimmerSweep: Float
+    if (animMode != BalanceCardAnimation.NONE) {
+        val infiniteTransition = rememberInfiniteTransition(label = "expressive_card_bg")
+        val c by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 6800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "bg_cycle"
+        )
+        val w by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "bg_pulse"
+        )
+        val s by infiniteTransition.animateFloat(
+            initialValue = -0.45f,
+            targetValue = 1.45f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 4200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "bg_shimmer"
+        )
+        cycleProgress = c
+        wavePulse = w
+        shimmerSweep = s
+    } else {
+        cycleProgress = 0f
+        wavePulse = 0f
+        shimmerSweep = 0f
+    }
 
     val twoPi = (2.0 * PI).toFloat()
     val baseAngleRad = (preferences.balanceCardAngleDeg * PI / 180.0).toFloat()
-    val needsContrastScrim = resolvedColors.map { it.luminance() }.average().toFloat() > 0.45f
+    val contrastScrimAlpha = computeContrastScrimAlpha(resolvedColors)
 
     Surface(
         shape = shape,
@@ -913,15 +1006,196 @@ fun ExpressiveAnimatedCardSurface(
                     }
                 }
 
-                if (needsContrastScrim) {
+                if (contrastScrimAlpha > 0f) {
                     drawRect(
                         brush = Brush.verticalGradient(
-                            colors = listOf(Color.Black.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.30f))
+                            colors = listOf(
+                                Color.Black.copy(alpha = contrastScrimAlpha * 0.65f),
+                                Color.Black.copy(alpha = contrastScrimAlpha)
+                            )
                         )
                     )
                 }
             }
             content()
+        }
+    }
+}
+
+private fun computeContrastScrimAlpha(colors: List<Color>): Float {
+    if (colors.isEmpty()) return 0f
+    val avgLum = colors.map { it.luminance() }.average().toFloat()
+    val maxLum = colors.maxOf { it.luminance() }
+    val effectiveLum = maxOf(avgLum, maxLum * 0.85f)
+    if (effectiveLum <= 0.16f) return 0f
+    return ((effectiveLum - 0.12f) * 0.85f).coerceIn(0.22f, 0.68f)
+}
+
+/**
+ * Unified animated hero summary card matching ExpressiveBalanceCard across all tabs
+ * (Account Balance, Expected Monthly Inflows, Net Debt Position, Monthly Committed, Analytics).
+ */
+@Composable
+fun ExpressiveHeroSummaryCard(
+    title: String,
+    primaryValue: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    badgeText: String? = null,
+    subtitle: String? = null,
+    monthLabel: String? = null,
+    onPreviousMonth: (() -> Unit)? = null,
+    onNextMonth: (() -> Unit)? = null,
+    onJumpCurrentMonth: (() -> Unit)? = null,
+    preferences: UserPreferences = LocalUserPreferences.current,
+    extraContent: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null
+) {
+    val numericFont = LocalNumericFontFamily.current
+    val haptics = LocalHapticFeedback.current
+    var swipeDragAccum by remember { mutableFloatStateOf(0f) }
+    val canSwipeMonth = onPreviousMonth != null && onNextMonth != null
+
+    ExpressiveAnimatedCardSurface(
+        shape = RoundedCornerShape(CornerExtraLargeDp),
+        preferences = preferences,
+        modifier = modifier.then(
+            if (canSwipeMonth) {
+                Modifier.pointerInput(onPreviousMonth, onNextMonth) {
+                    val thresholdPx = 72.dp.toPx()
+                    detectHorizontalDragGestures(
+                        onDragStart = { swipeDragAccum = 0f },
+                        onDragEnd = { swipeDragAccum = 0f },
+                        onDragCancel = { swipeDragAccum = 0f },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            swipeDragAccum += dragAmount
+                            if (swipeDragAccum >= thresholdPx) {
+                                swipeDragAccum = 0f
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onPreviousMonth()
+                            } else if (swipeDragAccum <= -thresholdPx) {
+                                swipeDragAccum = 0f
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onNextMonth()
+                            }
+                        }
+                    )
+                }
+            } else {
+                Modifier
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.2f),
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.92f)
+                    )
+                }
+
+                if (!badgeText.isNullOrBlank()) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.2f)
+                    ) {
+                        Text(
+                            text = badgeText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = primaryValue,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontFamily = numericFont,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.88f)
+                )
+            }
+
+            if (!monthLabel.isNullOrBlank()) {
+                Surface(
+                    onClick = { onJumpCurrentMonth?.invoke() },
+                    enabled = onJumpCurrentMonth != null,
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.16f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (canSwipeMonth) {
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronLeft,
+                                contentDescription = "Swipe right for previous month",
+                                tint = Color.White.copy(alpha = 0.85f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Text(
+                            text = if (canSwipeMonth) "$monthLabel · Swipe" else monthLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (canSwipeMonth) {
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = "Swipe left for next month",
+                                tint = Color.White.copy(alpha = 0.85f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (extraContent != null) {
+                extraContent()
+            }
         }
     }
 }

@@ -28,11 +28,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.Shape
 import com.example.ui.theme.CornerExtraLargeDp
 import com.example.ui.theme.CornerLargeDp
+import com.example.ui.theme.ExpressiveBadgeScallop
+import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.theme.innerCornerRadius
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,6 +64,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -67,7 +75,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 
 /**
- * Approved Material 3 Expressive connected ButtonGroup replacing legacy SegmentedButtonRow.
+ * Material 3 Expressive Bento-style segmented toggle row used across Ledger, Income, Debts, Bills, and Analytics.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -80,59 +88,94 @@ fun ExpressiveConnectedButtonGroup(
     activeContainerColors: List<Color>? = null,
     activeContentColors: List<Color>? = null
 ) {
-    ButtonGroup(
-        overflowIndicator = {},
+    val motionScheme = MaterialTheme.motionScheme
+    Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         options.forEachIndexed { index, label ->
             val checked = selectedIndex == index
-            val customActiveBg = activeContainerColors?.getOrNull(index)
-            val customActiveFg = activeContentColors?.getOrNull(index)
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
 
-            customItem(
-                buttonGroupContent = {
-                    val colors = if (customActiveBg != null) {
-                        ToggleButtonDefaults.toggleButtonColors(
-                            checkedContainerColor = customActiveBg,
-                            checkedContentColor = customActiveFg ?: MaterialTheme.colorScheme.onPrimary,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        ToggleButtonDefaults.toggleButtonColors(
-                            checkedContainerColor = MaterialTheme.colorScheme.primary,
-                            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    ToggleButton(
-                        checked = checked,
-                        onCheckedChange = { onSelect(index) },
-                        shapes = when {
-                            options.size == 1 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            index == options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        },
-                        colors = colors,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("${tagPrefix}_$index")
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                },
-                menuContent = {}
+            val targetBg = if (checked) {
+                activeContainerColors?.getOrNull(index) ?: MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            }
+            val targetFg = if (checked) {
+                activeContentColors?.getOrNull(index) ?: MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            val containerColor by animateColorAsState(
+                targetValue = targetBg,
+                animationSpec = motionScheme.fastEffectsSpec(),
+                label = "toggle_bg_$index"
             )
+            val contentColor by animateColorAsState(
+                targetValue = targetFg,
+                animationSpec = motionScheme.fastEffectsSpec(),
+                label = "toggle_fg_$index"
+            )
+            val cornerRadius by animateDpAsState(
+                targetValue = when {
+                    isPressed -> 12.dp
+                    checked -> 20.dp
+                    else -> 16.dp
+                },
+                animationSpec = motionScheme.fastSpatialSpec(),
+                label = "toggle_corner_$index"
+            )
+            val scale by animateFloatAsState(
+                targetValue = if (isPressed) 0.95f else 1f,
+                animationSpec = motionScheme.fastSpatialSpec(),
+                label = "toggle_scale_$index"
+            )
+
+            Surface(
+                onClick = { onSelect(index) },
+                interactionSource = interactionSource,
+                shape = RoundedCornerShape(cornerRadius),
+                color = containerColor,
+                contentColor = contentColor,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .semantics {
+                        selected = checked
+                        role = Role.Tab
+                    }
+                    .testTag("${tagPrefix}_$index")
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (checked) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .offset(x = 10.dp, y = 10.dp)
+                                .size(38.dp)
+                                .clip(ExpressiveBadgeScallop)
+                                .background(contentColor.copy(alpha = 0.10f))
+                        )
+                    }
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -182,7 +225,7 @@ fun ExpressiveFloatingNavigationBar(
     ) {
         val count = destinations.size.coerceAtLeast(1)
         val availableForItems = (maxWidth - fabReserve - 28.dp).coerceAtLeast(180.dp)
-        val itemWidth = ((availableForItems - (2.dp * (count - 1))) / count).coerceIn(38.dp, 54.dp)
+        val itemWidth = ((availableForItems - (2.dp * (count - 1))) / count).coerceIn(44.dp, 56.dp)
 
         Row(
             modifier = Modifier
@@ -527,7 +570,8 @@ fun ExpressiveBentoCard(
     contentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    trailingBadge: String? = null
+    trailingBadge: String? = null,
+    badgeShape: Shape = ExpressiveBadgeScallop
 ) {
     val motionScheme = MaterialTheme.motionScheme
     val interactionSource = remember { MutableInteractionSource() }
@@ -538,12 +582,11 @@ fun ExpressiveBentoCard(
         label = "bento_corner"
     )
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
+        targetValue = if (isPressed) 0.97f else 1f,
         animationSpec = motionScheme.fastSpatialSpec(),
         label = "bento_scale"
     )
     val cardPadding = 16.dp
-    val innerIconCorner = innerCornerRadius(CornerExtraLargeDp, cardPadding)
 
     Surface(
         onClick = onClick,
@@ -559,15 +602,25 @@ fun ExpressiveBentoCard(
                 scaleY = scale
             }
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(cardPadding)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // Signature M3 Expressive decorative corner watermark
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 20.dp, y = 20.dp)
+                    .size(96.dp)
+                    .clip(badgeShape)
+                    .background(contentColor.copy(alpha = 0.08f))
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(cardPadding)
+            ) {
                 Surface(
-                    shape = RoundedCornerShape(innerIconCorner),
-                    color = contentColor.copy(alpha = 0.15f),
+                    shape = badgeShape,
+                    color = contentColor.copy(alpha = 0.14f),
                     modifier = Modifier.size(40.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -575,28 +628,30 @@ fun ExpressiveBentoCard(
                             imageVector = icon,
                             contentDescription = null,
                             tint = contentColor,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = contentColor
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = contentColor.copy(alpha = 0.8f)
+                    color = contentColor.copy(alpha = 0.78f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!trailingBadge.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Surface(
                         shape = CircleShape,
-                        color = contentColor.copy(alpha = 0.2f)
+                        color = contentColor.copy(alpha = 0.16f)
                     ) {
                         Text(
                             text = trailingBadge,
@@ -604,6 +659,199 @@ fun ExpressiveBentoCard(
                             fontWeight = FontWeight.Bold,
                             color = contentColor,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Editorial Material 3 Expressive screen header matching the Orion Store visual language.
+ */
+@Composable
+fun ExpressiveScreenHeader(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (trailing != null) {
+            Spacer(modifier = Modifier.width(12.dp))
+            trailing()
+        }
+    }
+}
+
+/**
+ * 2-column Bento KPI card with scalloped/clover icon badge, decorative corner watermark,
+ * bold numeric figure, and morphing spring press physics.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ExpressiveMetricBentoTile(
+    label: String,
+    value: String,
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color,
+    accentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    badgeShape: Shape = ExpressiveBadgeScallop,
+    selected: Boolean = false,
+    compact: Boolean = false
+) {
+    val motionScheme = MaterialTheme.motionScheme
+    val numericFont = LocalNumericFontFamily.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val outerCorner by animateDpAsState(
+        targetValue = when {
+            isPressed -> CornerLargeDp
+            compact -> 22.dp
+            else -> CornerExtraLargeDp
+        },
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "metric_bento_corner"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "metric_bento_scale"
+    )
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(outerCorner),
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .then(
+                if (selected) {
+                    Modifier.border(
+                        width = 2.dp,
+                        color = accentColor,
+                        shape = RoundedCornerShape(outerCorner)
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .semantics {
+                this.selected = selected
+                role = Role.Tab
+            }
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(
+                        x = if (compact) 14.dp else 18.dp,
+                        y = if (compact) 14.dp else 18.dp
+                    )
+                    .size(if (compact) 56.dp else 84.dp)
+                    .clip(badgeShape)
+                    .background(accentColor.copy(alpha = if (selected) 0.22f else 0.14f))
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(if (compact) 11.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(if (compact) 28.dp else 36.dp)
+                            .clip(badgeShape)
+                            .background(accentColor.copy(alpha = if (selected) 0.26f else 0.18f))
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(if (compact) 15.dp else 18.dp)
+                        )
+                    }
+                    if (!compact) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = contentColor.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (compact) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = contentColor.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = value,
+                        style = (if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall).copy(
+                            fontFamily = numericFont,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = contentColor.copy(alpha = 0.78f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
