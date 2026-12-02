@@ -88,6 +88,8 @@ import com.example.ui.components.CashFlowTrendCanvasChart
 import com.example.ui.components.DashboardBudgetLimitsCard
 import com.example.ui.components.ExpressiveBalanceCard
 import com.example.ui.components.ExpressiveConnectedButtonGroup
+import com.example.ui.components.ExpressiveMetricBentoTile
+import com.example.ui.components.ExpressiveScreenHeader
 import com.example.ui.components.InteractiveCategoryDonutChart
 import com.example.ui.components.MonthSelectorBar
 import com.example.ui.components.TransactionRowCard
@@ -101,6 +103,7 @@ import com.example.ui.theme.CornerMediumDp
 import com.example.ui.theme.CornerSmallDp
 import com.example.ui.theme.ExpressiveBadgeBurst
 import com.example.ui.theme.ExpressiveBadgeClover
+import com.example.ui.theme.ExpressiveBadgeHexScallop
 import com.example.ui.theme.ExpressiveBadgeScallop
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
@@ -177,55 +180,47 @@ fun DashboardScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header
+            // Expressive Editorial Header
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.dashboard_title),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ExpressiveScreenHeader(
+                        title = stringResource(R.string.dashboard_title),
+                        subtitle = Formatters.formatMonthYear(uiState.selectedMonth.year, uiState.selectedMonth.month),
+                        trailing = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = prefs.currencyCode,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = onOpenSettings,
-                                modifier = Modifier.testTag("top_bar_settings_gear")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
-                                    contentDescription = "Settings",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        text = prefs.currencyCode,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                    )
+                                }
+                                Surface(
+                                    onClick = onOpenSettings,
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("top_bar_settings_gear")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Settings,
+                                            contentDescription = "Settings",
+                                            tint = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
                             }
                         }
-                    }
-
-                    MonthSelectorBar(
-                        selectedMonth = uiState.selectedMonth,
-                        onPreviousMonth = onPreviousMonth,
-                        onNextMonth = onNextMonth,
-                        onJumpCurrentMonth = onJumpCurrentMonth
                     )
                 }
             }
@@ -276,54 +271,86 @@ fun DashboardScreen(
                         currencySymbol = currency,
                         preferences = prefs,
                         openingBalance = summary.openingBalance,
+                        monthLabel = Formatters.formatMonthYear(uiState.selectedMonth.year, uiState.selectedMonth.month),
+                        onPreviousMonth = onPreviousMonth,
+                        onNextMonth = onNextMonth,
+                        onJumpCurrentMonth = onJumpCurrentMonth,
                         onAddBalanceClick = { showAddBalanceSheet = true }
                     )
                 }
             }
 
-            // Calm, utilitarian KPI Tiles: Income / Expense / Savings
+            // 2x2 Expressive Bento Metric Grid: Income / Expense / Savings / Debts
             if (prefs.homeShowQuickMetrics) {
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        MetricPillarTile(
-                            title = stringResource(R.string.income_label),
-                            amount = Formatters.formatCompactMoney(summary.totalIncome, currency),
-                            icon = Icons.Rounded.ArrowDownward,
-                            accent = financeColors.income,
-                            container = financeColors.incomeContainer,
-                            onContainer = financeColors.onIncomeContainer,
-                            onClick = { onQuickAddType(TransactionType.INCOME) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("kpi_income_card")
-                        )
-                        MetricPillarTile(
-                            title = stringResource(R.string.expense_label),
-                            amount = Formatters.formatCompactMoney(summary.totalExpense, currency),
-                            icon = Icons.Rounded.ArrowUpward,
-                            accent = financeColors.expense,
-                            container = financeColors.expenseContainer,
-                            onContainer = financeColors.onExpenseContainer,
-                            onClick = { onQuickAddType(TransactionType.EXPENSE) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("kpi_expense_card")
-                        )
-                        MetricPillarTile(
-                            title = stringResource(R.string.savings_label),
-                            amount = Formatters.formatCompactMoney(summary.cumulativeSavings, currency),
-                            icon = Icons.Rounded.Savings,
-                            accent = financeColors.savings,
-                            container = financeColors.savingsContainer,
-                            onContainer = financeColors.onSavingsContainer,
-                            onClick = { onQuickAddType(TransactionType.SAVINGS) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("kpi_savings_card")
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            ExpressiveMetricBentoTile(
+                                label = stringResource(R.string.income_label),
+                                value = Formatters.formatCompactMoney(summary.totalIncome, currency),
+                                subtitle = "Tap to log",
+                                icon = Icons.Rounded.ArrowDownward,
+                                containerColor = financeColors.incomeContainer,
+                                contentColor = financeColors.onIncomeContainer,
+                                accentColor = financeColors.income,
+                                badgeShape = ExpressiveBadgeScallop,
+                                onClick = { onQuickAddType(TransactionType.INCOME) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("kpi_income_card")
+                            )
+                            ExpressiveMetricBentoTile(
+                                label = stringResource(R.string.expense_label),
+                                value = Formatters.formatCompactMoney(summary.totalExpense, currency),
+                                subtitle = "Tap to log",
+                                icon = Icons.Rounded.ArrowUpward,
+                                containerColor = financeColors.expenseContainer,
+                                contentColor = financeColors.onExpenseContainer,
+                                accentColor = financeColors.expense,
+                                badgeShape = ExpressiveBadgeClover,
+                                onClick = { onQuickAddType(TransactionType.EXPENSE) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("kpi_expense_card")
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            ExpressiveMetricBentoTile(
+                                label = stringResource(R.string.savings_label),
+                                value = Formatters.formatCompactMoney(summary.cumulativeSavings, currency),
+                                subtitle = "${summary.savingsRate.toInt()}% rate",
+                                icon = Icons.Rounded.Savings,
+                                containerColor = financeColors.savingsContainer,
+                                contentColor = financeColors.onSavingsContainer,
+                                accentColor = financeColors.savings,
+                                badgeShape = ExpressiveBadgeBurst,
+                                onClick = { onQuickAddType(TransactionType.SAVINGS) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("kpi_savings_card")
+                            )
+                            val overdueCnt = activeOwedToMe.count { it.isOverdue() }
+                            ExpressiveMetricBentoTile(
+                                label = "Debts",
+                                value = Formatters.formatCompactMoney(uiState.netDebtBalance, currency, showSign = true),
+                                subtitle = if (overdueCnt > 0) "$overdueCnt overdue" else "${activeOwedToMe.size + activeIOwe.size} active",
+                                icon = Icons.Rounded.Group,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                accentColor = MaterialTheme.colorScheme.secondary,
+                                badgeShape = ExpressiveBadgeHexScallop,
+                                onClick = onOpenOwedMoney,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("kpi_debts_card")
+                            )
+                        }
                     }
                 }
             }

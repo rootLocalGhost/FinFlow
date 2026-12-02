@@ -15,37 +15,46 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.Transaction
 import com.example.domain.model.TransactionType
 import com.example.domain.util.Formatters
-import com.example.ui.components.ExpressiveAnimatedCardSurface
-import com.example.ui.components.MonthSelectorBar
+import com.example.ui.components.ExpressiveHeroSummaryCard
+import com.example.ui.components.ExpressiveMetricBentoTile
+import com.example.ui.components.ExpressiveScreenHeader
 import com.example.ui.components.TransactionRowCard
 import com.example.ui.theme.CornerExtraLargeDp
 import com.example.ui.theme.CornerLargeIncreasedDp
+import com.example.ui.theme.ExpressiveBadgeBurst
+import com.example.ui.theme.ExpressiveBadgeClover
+import com.example.ui.theme.ExpressiveBadgeScallop
+import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.viewmodel.FinFlowUiState
 
@@ -89,141 +98,149 @@ fun TransactionsScreen(
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Transaction Ledger",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Full history & search",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                    ExpressiveScreenHeader(
+                        title = "Ledger",
+                        subtitle = "${filtered.size} ${if (filtered.size == 1) "entry" else "entries"} · ${Formatters.formatMonthYear(uiState.selectedMonth.year, uiState.selectedMonth.month)}",
+                        trailing = {
+                            Surface(
+                                onClick = onOpenSettings,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("transactions_settings_gear")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Settings,
+                                        contentDescription = "Settings"
+                                    )
+                                }
+                            }
                         }
-                        IconButton(
-                            onClick = onOpenSettings,
-                            modifier = Modifier.testTag("transactions_settings_gear")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = "Settings"
-                            )
-                        }
-                    }
+                    )
 
-                    MonthSelectorBar(
-                        selectedMonth = uiState.selectedMonth,
+                    val carryText = if (uiState.monthSummary.openingBalance != 0.0) {
+                        "Carried ${Formatters.formatCompactMoney(uiState.monthSummary.openingBalance, currency, showSign = true)}"
+                    } else {
+                        "Spent ${Formatters.formatCompactMoney(uiState.monthSummary.totalExpense, currency)}"
+                    }
+                    ExpressiveHeroSummaryCard(
+                        title = "Account Balance",
+                        primaryValue = Formatters.formatMoney(uiState.monthSummary.netBalance, currency),
+                        icon = Icons.Rounded.AccountBalanceWallet,
+                        badgeText = "${filtered.size} entries",
+                        subtitle = carryText,
+                        monthLabel = Formatters.formatMonthYear(uiState.selectedMonth.year, uiState.selectedMonth.month),
                         onPreviousMonth = onPreviousMonth,
                         onNextMonth = onNextMonth,
                         onJumpCurrentMonth = onJumpCurrentMonth
                     )
 
-                    val heroStart = MaterialTheme.colorScheme.primary
-                    val heroEnd = MaterialTheme.colorScheme.tertiary
-                    val isLightHero = (heroStart.luminance() + heroEnd.luminance()) * 0.5f > 0.45f
-                    val heroContent = if (isLightHero) Color(0xFF111318) else Color.White
-                    val heroSecondaryContent = heroContent.copy(alpha = 0.82f)
-
-                    ExpressiveAnimatedCardSurface(
-                        shape = RoundedCornerShape(CornerExtraLargeDp),
-                        gradientColors = listOf(heroStart, heroEnd)
+                    val financeColors = LocalFinanceColors.current
+                    val summary = uiState.monthSummary
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
+                        ExpressiveMetricBentoTile(
+                            label = "Expenses",
+                            value = Formatters.formatCompactMoney(summary.totalExpense, currency),
+                            subtitle = if (uiState.ledgerFilterType == TransactionType.EXPENSE) "Filtered" else "Tap to filter",
+                            icon = Icons.Rounded.ArrowUpward,
+                            containerColor = financeColors.expenseContainer,
+                            contentColor = financeColors.onExpenseContainer,
+                            accentColor = financeColors.expense,
+                            badgeShape = ExpressiveBadgeClover,
+                            selected = uiState.ledgerFilterType == TransactionType.EXPENSE,
+                            compact = true,
+                            onClick = {
+                                onFilterTypeChange(
+                                    if (uiState.ledgerFilterType == TransactionType.EXPENSE) null else TransactionType.EXPENSE
+                                )
+                            },
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = "Account Balance",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = heroSecondaryContent
+                                .weight(1f)
+                                .testTag("ledger_filter_1")
+                        )
+                        ExpressiveMetricBentoTile(
+                            label = "Income",
+                            value = Formatters.formatCompactMoney(summary.totalIncome, currency),
+                            subtitle = if (uiState.ledgerFilterType == TransactionType.INCOME) "Filtered" else "Tap to filter",
+                            icon = Icons.Rounded.ArrowDownward,
+                            containerColor = financeColors.incomeContainer,
+                            contentColor = financeColors.onIncomeContainer,
+                            accentColor = financeColors.income,
+                            badgeShape = ExpressiveBadgeScallop,
+                            selected = uiState.ledgerFilterType == TransactionType.INCOME,
+                            compact = true,
+                            onClick = {
+                                onFilterTypeChange(
+                                    if (uiState.ledgerFilterType == TransactionType.INCOME) null else TransactionType.INCOME
                                 )
-                                Text(
-                                    text = Formatters.formatMoney(uiState.monthSummary.netBalance, currency),
-                                    style = MaterialTheme.typography.headlineSmall.copy(
-                                        fontFamily = LocalNumericFontFamily.current,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = heroContent
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("ledger_filter_2")
+                        )
+                        ExpressiveMetricBentoTile(
+                            label = "Savings",
+                            value = Formatters.formatCompactMoney(summary.totalSavings, currency),
+                            subtitle = if (uiState.ledgerFilterType == TransactionType.SAVINGS) "Filtered" else "Tap to filter",
+                            icon = Icons.Rounded.Savings,
+                            containerColor = financeColors.savingsContainer,
+                            contentColor = financeColors.onSavingsContainer,
+                            accentColor = financeColors.savings,
+                            badgeShape = ExpressiveBadgeBurst,
+                            selected = uiState.ledgerFilterType == TransactionType.SAVINGS,
+                            compact = true,
+                            onClick = {
+                                onFilterTypeChange(
+                                    if (uiState.ledgerFilterType == TransactionType.SAVINGS) null else TransactionType.SAVINGS
                                 )
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = "${filtered.size} entries",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = heroContent
-                                )
-                                val carryText = if (uiState.monthSummary.openingBalance != 0.0) {
-                                    "Carried ${Formatters.formatCompactMoney(uiState.monthSummary.openingBalance, currency, showSign = true)}"
-                                } else {
-                                    "Spent ${Formatters.formatCompactMoney(uiState.monthSummary.totalExpense, currency)}"
-                                }
-                                Text(
-                                    text = carryText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = heroSecondaryContent
-                                )
-                            }
-                        }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("ledger_filter_3")
+                        )
                     }
 
-                    OutlinedTextField(
-                        value = uiState.searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        placeholder = { Text("Search by category or note...") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = "Search"
-                            )
-                        },
-                        trailingIcon = {
-                            if (uiState.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { onSearchQueryChange("") }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = "Clear search"
-                                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        TextField(
+                            value = uiState.searchQuery,
+                            onValueChange = onSearchQueryChange,
+                            placeholder = { Text("Search category or note...") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = "Search"
+                                )
+                            },
+                            trailingIcon = {
+                                if (uiState.searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { onSearchQueryChange("") }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Clear search"
+                                        )
+                                    }
                                 }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(CornerLargeIncreasedDp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("ledger_search_input")
-                    )
-
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item {
-                            FilterChip(
-                                selected = uiState.ledgerFilterType == null,
-                                onClick = { onFilterTypeChange(null) },
-                                label = { Text("All (${uiState.monthTransactions.size})") },
-                                modifier = Modifier.testTag("filter_chip_all")
-                            )
-                        }
-                        items(TransactionType.entries) { type ->
-                            val count = uiState.monthTransactions.count { it.transaction.type == type }
-                            FilterChip(
-                                selected = uiState.ledgerFilterType == type,
-                                onClick = {
-                                    onFilterTypeChange(if (uiState.ledgerFilterType == type) null else type)
-                                },
-                                label = { Text("${type.label} ($count)") },
-                                modifier = Modifier.testTag("filter_chip_${type.name.lowercase()}")
-                            )
-                        }
+                            },
+                            singleLine = true,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ledger_search_input")
+                        )
                     }
                 }
             }

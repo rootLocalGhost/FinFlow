@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -65,16 +66,22 @@ import com.example.domain.model.TransactionWithCategory
 import com.example.domain.util.Formatters
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Savings
 import com.example.ui.components.CashFlowTrendCanvasChart
 import com.example.ui.components.CategoryIconMapper
-import com.example.ui.components.ExpressiveAnimatedCardSurface
 import com.example.ui.components.ExpressiveConnectedButtonGroup
+import com.example.ui.components.ExpressiveHeroSummaryCard
+import com.example.ui.components.ExpressiveMetricBentoTile
 import com.example.ui.components.InteractiveCategoryDonutChart
 import com.example.ui.components.MonthSelectorBar
 import com.example.ui.components.TransactionRowCard
 import com.example.ui.theme.CornerExtraLargeDp
 import com.example.ui.theme.CornerExtraLargeIncreasedDp
 import com.example.ui.theme.CornerLargeIncreasedDp
+import com.example.ui.theme.ExpressiveBadgeBurst
+import com.example.ui.theme.ExpressiveBadgeClover
+import com.example.ui.theme.ExpressiveBadgeScallop
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.theme.innerCornerRadius
@@ -171,149 +178,75 @@ fun AnalyticsScreen(
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    MonthSelectorBar(
-                        selectedMonth = uiState.selectedMonth,
+                    ExpressiveHeroSummaryCard(
+                        title = "Daily Expense Avg",
+                        primaryValue = Formatters.formatMoney(dailyExpenseAvg, currency),
+                        icon = Icons.Rounded.LocalFireDepartment,
+                        badgeText = "${uiState.monthSummary.savingsRate.toInt()}% Savings",
+                        subtitle = "${uiState.monthTransactions.size} transactions this month",
+                        monthLabel = Formatters.formatMonthYear(uiState.selectedMonth.year, uiState.selectedMonth.month),
                         onPreviousMonth = onPreviousMonth,
                         onNextMonth = onNextMonth,
                         onJumpCurrentMonth = onJumpCurrentMonth
                     )
-
-                    val heroStart = MaterialTheme.colorScheme.secondary
-                    val heroEnd = MaterialTheme.colorScheme.primary
-                    val isLightHero = (heroStart.luminance() + heroEnd.luminance()) * 0.5f > 0.45f
-                    val heroContent = if (isLightHero) Color(0xFF111318) else Color.White
-                    val heroSecondaryContent = heroContent.copy(alpha = 0.82f)
-
-                    ExpressiveAnimatedCardSurface(
-                        shape = RoundedCornerShape(CornerExtraLargeDp),
-                        gradientColors = listOf(heroStart, heroEnd)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = "Daily Expense Avg",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = heroSecondaryContent
-                                )
-                                Text(
-                                    text = Formatters.formatMoney(dailyExpenseAvg, currency),
-                                    style = MaterialTheme.typography.headlineSmall.copy(
-                                        fontFamily = numericFont,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = heroContent
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = "${uiState.monthSummary.savingsRate.toInt()}% Savings",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = heroContent
-                                )
-                                Text(
-                                    text = "${uiState.monthTransactions.size} transactions",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = heroSecondaryContent
-                                )
-                            }
-                        }
-                    }
                 }
             }
 
-            // Key Ratios Row
+            // 3-up Compact ExpressiveMetricBentoTile Toggles below Hero Card
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(CornerLargeIncreasedDp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.analytics_savings_rate),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "${String.format(java.util.Locale.US, "%.1f", uiState.monthSummary.savingsRate)}%",
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontFamily = numericFont,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = financeColors.savings
-                            )
-                            Text(
-                                text = "of monthly income",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(CornerLargeIncreasedDp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.analytics_daily_avg),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = Formatters.formatCompactMoney(dailyExpenseAvg, currency),
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontFamily = numericFont,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = financeColors.expense
-                            )
-                            Text(
-                                text = "across $daysInMonth days",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Connected ButtonGroup Type Selector
-            item {
-                ExpressiveConnectedButtonGroup(
-                    options = TransactionType.entries.map { it.label },
-                    selectedIndex = TransactionType.entries.indexOf(selectedType),
-                    onSelect = { idx -> selectedType = TransactionType.entries[idx] },
-                    tagPrefix = "analytics_tab",
-                    activeContainerColors = listOf(
-                        financeColors.expense,
-                        financeColors.income,
-                        financeColors.savings
-                    ),
-                    activeContentColors = listOf(
-                        financeColors.onExpense,
-                        financeColors.onIncome,
-                        financeColors.onSavings
+                    ExpressiveMetricBentoTile(
+                        label = "Expenses",
+                        value = Formatters.formatCompactMoney(uiState.monthSummary.totalExpense, currency),
+                        subtitle = "${uiState.expenseBreakdown.size} cats",
+                        icon = Icons.Rounded.LocalFireDepartment,
+                        containerColor = financeColors.expenseContainer,
+                        contentColor = financeColors.onExpenseContainer,
+                        accentColor = financeColors.expense,
+                        badgeShape = ExpressiveBadgeClover,
+                        selected = selectedType == TransactionType.EXPENSE,
+                        compact = true,
+                        onClick = { selectedType = TransactionType.EXPENSE },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("analytics_tab_0")
                     )
-                )
+                    ExpressiveMetricBentoTile(
+                        label = "Income",
+                        value = Formatters.formatCompactMoney(uiState.monthSummary.totalIncome, currency),
+                        subtitle = "${uiState.incomeBreakdown.size} cats",
+                        icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                        containerColor = financeColors.incomeContainer,
+                        contentColor = financeColors.onIncomeContainer,
+                        accentColor = financeColors.income,
+                        badgeShape = ExpressiveBadgeScallop,
+                        selected = selectedType == TransactionType.INCOME,
+                        compact = true,
+                        onClick = { selectedType = TransactionType.INCOME },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("analytics_tab_1")
+                    )
+                    ExpressiveMetricBentoTile(
+                        label = "Savings",
+                        value = Formatters.formatCompactMoney(uiState.monthSummary.totalSavings, currency),
+                        subtitle = "${String.format(java.util.Locale.US, "%.0f", uiState.monthSummary.savingsRate)}% rate",
+                        icon = Icons.Rounded.Savings,
+                        containerColor = financeColors.savingsContainer,
+                        contentColor = financeColors.onSavingsContainer,
+                        accentColor = financeColors.savings,
+                        badgeShape = ExpressiveBadgeBurst,
+                        selected = selectedType == TransactionType.SAVINGS,
+                        compact = true,
+                        onClick = { selectedType = TransactionType.SAVINGS },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("analytics_tab_2")
+                    )
+                }
             }
 
             // Interactive Donut Chart Card
