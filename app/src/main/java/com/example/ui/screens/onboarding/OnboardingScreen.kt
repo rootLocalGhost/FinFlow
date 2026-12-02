@@ -10,8 +10,13 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,9 +30,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -42,10 +49,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -80,6 +89,7 @@ import com.example.domain.model.AccentPalette
 import com.example.domain.model.DefaultCurrencyOptions
 import com.example.domain.model.UserPreferences
 import com.example.security.BiometricHelper
+import com.example.ui.components.ExpressiveAnimatedCardSurface
 import com.example.ui.components.FinFlowAnimatedLogoMark
 import com.example.worker.ReminderNotificationHelper
 import kotlinx.coroutines.launch
@@ -143,7 +153,7 @@ fun OnboardingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp)
+                .widthIn(max = 720.dp)
                 .padding(horizontal = 22.dp, vertical = 12.dp)
         ) {
             // Top bar with brand & Skip
@@ -164,7 +174,9 @@ fun OnboardingScreen(
                 }
                 TextButton(
                     onClick = onFinishOnboarding,
-                    modifier = Modifier.testTag("onboarding_skip_button")
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("onboarding_skip_button")
                 ) {
                     Text("Skip")
                 }
@@ -263,7 +275,9 @@ fun OnboardingScreen(
                     },
                     shape = RoundedCornerShape(22.dp),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-                    modifier = Modifier.testTag("onboarding_next_button")
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("onboarding_next_button")
                 ) {
                     Text(
                         text = if (pagerState.currentPage < 2) "Continue" else "Start Tracking",
@@ -282,6 +296,7 @@ fun OnboardingScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WelcomeCurrencyPage(
     preferences: UserPreferences,
@@ -294,19 +309,30 @@ private fun WelcomeCurrencyPage(
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(32.dp),
-            tonalElevation = 2.dp,
+        // Expressive hero card: 28dp outer radius - 8dp padding = 20dp optical nested radius
+        ExpressiveAnimatedCardSurface(
+            shape = RoundedCornerShape(28.dp),
+            gradientColors = listOf(
+                MaterialTheme.colorScheme.primary,
+                MaterialTheme.colorScheme.tertiary
+            ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(230.dp)
+                .height(236.dp)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_onboarding_hero_1795719078988),
-                contentDescription = "FinFlow wealth and cash-flow illustration",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(20.dp))
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_onboarding_hero_1795719078988),
+                    contentDescription = "FinFlow wealth and cash-flow illustration",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -331,21 +357,27 @@ private fun WelcomeCurrencyPage(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(DefaultCurrencyOptions) { option ->
                     val selected = preferences.currencyCode == option.code
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (selected) {
+                    val containerColor by animateColorAsState(
+                        targetValue = if (selected) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
                             MaterialTheme.colorScheme.surfaceContainerHigh
                         },
+                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                        label = "currency_bg_${option.code}"
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = containerColor,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
+                            .sizeIn(minWidth = 68.dp, minHeight = 48.dp)
+                            .clip(RoundedCornerShape(16.dp))
                             .then(
                                 if (selected) {
                                     Modifier.border(
                                         2.dp,
                                         MaterialTheme.colorScheme.primary,
-                                        RoundedCornerShape(20.dp)
+                                        RoundedCornerShape(16.dp)
                                     )
                                 } else {
                                     Modifier
@@ -356,7 +388,8 @@ private fun WelcomeCurrencyPage(
                     ) {
                         Column(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
                                 text = option.symbol,
@@ -368,11 +401,29 @@ private fun WelcomeCurrencyPage(
                                     MaterialTheme.colorScheme.onSurface
                                 }
                             )
-                            Text(
-                                text = option.code,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = "Selected",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                                Text(
+                                    text = option.code,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -453,7 +504,7 @@ private fun SecurityAndStylePage(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        // Biometric Card
+        // Biometric Card: 24dp outer radius - 16dp padding = 8dp optical nested radius
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -462,11 +513,12 @@ private fun SecurityAndStylePage(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
+                    .heightIn(min = 48.dp)
+                    .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.size(48.dp)
                 ) {
@@ -511,7 +563,7 @@ private fun SecurityAndStylePage(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(18.dp),
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -537,7 +589,8 @@ private fun SecurityAndStylePage(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable { onSelectPalette(palette) }
                                 .padding(vertical = 8.dp)
                                 .testTag("onboarding_palette_${palette.name.lowercase()}")
@@ -557,13 +610,28 @@ private fun SecurityAndStylePage(
                                         } else {
                                             Modifier
                                         }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (active) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = "Selected",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
                                     )
-                            )
+                                }
+                            }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = palette.label.substringBefore(" "),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                color = if (active) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 maxLines = 1
                             )
                         }
@@ -574,6 +642,7 @@ private fun SecurityAndStylePage(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PermissionCard(
     icon: ImageVector,
@@ -584,18 +653,19 @@ private fun PermissionCard(
     tag: String,
     onClick: () -> Unit
 ) {
+    // Quiet tonal card: 24dp outer radius - 16dp padding = 8dp optical nested radius
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = if (granted) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
@@ -630,19 +700,55 @@ private fun PermissionCard(
                 }
             }
 
-            if (granted) {
-                Text(
-                    text = "Enabled and ready",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
-            } else {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = if (granted) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = if (granted) Icons.Rounded.CheckCircle else Icons.Rounded.Schedule,
+                        contentDescription = null,
+                        tint = if (granted) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = if (granted) "Enabled and ready" else "Permission recommended",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (granted) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = !granted,
+                enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                    fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                    fadeOut(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec())
+            ) {
                 FilledTonalButton(
                     onClick = onClick,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .testTag(tag)
                 ) {
                     Text(buttonLabel)

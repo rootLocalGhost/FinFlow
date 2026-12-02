@@ -2,17 +2,24 @@ package com.example.ui.screens.owed
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,9 +33,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CallMade
+import androidx.compose.material.icons.automirrored.rounded.CallReceived
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -36,6 +46,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -43,7 +54,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -65,12 +75,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.DebtDirection
@@ -221,12 +231,13 @@ fun OwedMoneyScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            // Optical nested radius: 28dp outer - 20dp padding = 8dp (12dp on M3 scale)
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = Color.White.copy(alpha = 0.16f),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                     Text(
                                         text = "Owed to Me",
                                         style = MaterialTheme.typography.labelSmall,
@@ -243,11 +254,11 @@ fun OwedMoneyScreen(
                                 }
                             }
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = Color.White.copy(alpha = 0.16f),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                     Text(
                                         text = "I Owe",
                                         style = MaterialTheme.typography.labelSmall,
@@ -275,7 +286,9 @@ fun OwedMoneyScreen(
                                 containerColor = Color.White,
                                 contentColor = MaterialTheme.colorScheme.primary
                             ),
-                            modifier = Modifier.testTag("add_person_owed_button")
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("add_person_owed_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
@@ -314,7 +327,7 @@ fun OwedMoneyScreen(
             if (displayed.isEmpty()) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -325,12 +338,20 @@ fun OwedMoneyScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(36.dp)
-                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.size(56.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Person,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                            }
                             Text(
                                 text = when (selectedTabIndex) {
                                     0 -> "Nobody owes you right now"
@@ -338,7 +359,8 @@ fun OwedMoneyScreen(
                                     else -> "No settled records yet"
                                 },
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
                             )
                             Text(
                                 text = when (selectedTabIndex) {
@@ -347,7 +369,8 @@ fun OwedMoneyScreen(
                                     else -> "Completed repayments will appear here for your reference."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -415,7 +438,7 @@ fun OwedMoneyScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun DebtOwedItemCard(
     debt: DebtOwed,
@@ -442,18 +465,19 @@ private fun DebtOwedItemCard(
         label = "debt_repaid_${debt.id}"
     )
 
+    // Quiet tonal card: 24dp outer radius - 16dp padding = 8dp optical nested radius
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onEdit)
             .testTag("debt_card_${debt.id}")
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -461,7 +485,7 @@ private fun DebtOwedItemCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(badgeBg),
                     contentAlignment = Alignment.Center
@@ -474,42 +498,95 @@ private fun DebtOwedItemCard(
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = debt.personName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = debt.personName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = badgeBg
                         ) {
-                            Text(
-                                text = if (isReceivable) "Owes you" else "You owe",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = badgeFg,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isReceivable) {
+                                        Icons.AutoMirrored.Rounded.CallReceived
+                                    } else {
+                                        Icons.AutoMirrored.Rounded.CallMade
+                                    },
+                                    contentDescription = null,
+                                    tint = badgeFg,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = if (isReceivable) "Owes you" else "You owe",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = badgeFg,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
-                        if (debt.isOverdue()) {
+                        if (debt.isSettled) {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                color = financeColors.incomeContainer
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = financeColors.onIncomeContainer,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "Settled",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = financeColors.onIncomeContainer,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        } else if (debt.isOverdue()) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.errorContainer
                             ) {
-                                Text(
-                                    text = "Overdue",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.WarningAmber,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "Overdue",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
@@ -533,6 +610,7 @@ private fun DebtOwedItemCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = Formatters.formatMoney(
@@ -546,7 +624,7 @@ private fun DebtOwedItemCard(
                         color = if (debt.isSettled) financeColors.income else accentColor
                     )
                     Text(
-                        text = if (debt.isSettled) "Settled" else "remaining",
+                        text = if (debt.isSettled) "settled" else "remaining",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -563,7 +641,7 @@ private fun DebtOwedItemCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
-                            .clip(RoundedCornerShape(50))
+                            .clip(CircleShape)
                     )
                     Text(
                         text = "${if (isReceivable) "Received" else "Repaid"} ${Formatters.formatMoney(debt.paidAmount, currencySymbol)} of ${Formatters.formatMoney(debt.totalAmount, currencySymbol)}",
@@ -581,10 +659,11 @@ private fun DebtOwedItemCard(
                 if (!debt.isSettled) {
                     FilledTonalButton(
                         onClick = onRecordPayment,
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .testTag("record_payment_${debt.id}")
                     ) {
                         Icon(
@@ -598,9 +677,11 @@ private fun DebtOwedItemCard(
                 } else {
                     OutlinedButton(
                         onClick = onReopen,
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier.weight(1f)
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Replay,
@@ -615,8 +696,9 @@ private fun DebtOwedItemCard(
                 if (paymentHistory.isNotEmpty()) {
                     OutlinedButton(
                         onClick = { showHistory = !showHistory },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.History,
@@ -635,7 +717,9 @@ private fun DebtOwedItemCard(
 
                 IconButton(
                     onClick = onDelete,
-                    modifier = Modifier.testTag("delete_debt_${debt.id}")
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("delete_debt_${debt.id}")
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
@@ -645,7 +729,13 @@ private fun DebtOwedItemCard(
                 }
             }
 
-            AnimatedVisibility(visible = showHistory && paymentHistory.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = showHistory && paymentHistory.isNotEmpty(),
+                enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                    fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                    fadeOut(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec())
+            ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.padding(top = 2.dp)
@@ -654,9 +744,9 @@ private fun DebtOwedItemCard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f))
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -806,11 +896,12 @@ private fun AddEditDebtBottomSheet(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .clickable { showDatePicker = true }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -829,7 +920,10 @@ private fun AddEditDebtBottomSheet(
                         )
                     }
                     if (dueDate != null) {
-                        TextButton(onClick = { dueDate = null }) {
+                        TextButton(
+                            onClick = { dueDate = null },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text("Clear")
                         }
                     }
@@ -937,16 +1031,19 @@ private fun RecordPaymentBottomSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(0.25 to "25%", 0.5 to "50%", 1.0 to "Full").forEach { (ratio, label) ->
-                    val target = (debt.remainingAmount * ratio)
-                    FilterChip(
-                        selected = kotlin.math.abs(parsed - target) < 0.01,
-                        onClick = { paymentInput = CalculatorEngine.formatResult(target) },
-                        label = { Text(label) }
-                    )
-                }
+            val ratios = listOf(0.25, 0.5, 1.0)
+            val selectedPresetIndex = ratios.indexOfFirst { ratio ->
+                kotlin.math.abs(parsed - (debt.remainingAmount * ratio)) < 0.01
             }
+            ExpressiveConnectedButtonGroup(
+                options = listOf("25%", "50%", "Full"),
+                selectedIndex = selectedPresetIndex,
+                onSelect = { idx ->
+                    val target = debt.remainingAmount * ratios[idx]
+                    paymentInput = CalculatorEngine.formatResult(target)
+                },
+                tagPrefix = "payment_preset"
+            )
 
             OutlinedTextField(
                 value = paymentInput,

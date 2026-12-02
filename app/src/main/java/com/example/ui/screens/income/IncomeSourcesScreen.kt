@@ -2,17 +2,24 @@ package com.example.ui.screens.income
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,11 +37,15 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -58,6 +69,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,12 +77,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.IncomeCycleStatus
@@ -112,9 +124,18 @@ fun IncomeSourcesScreen(
     val numericFont = LocalNumericFontFamily.current
     val financeColors = LocalFinanceColors.current
 
+    var selectedFilterIndex by remember { mutableIntStateOf(0) } // 0 = All, 1 = Active, 2 = Paused
     var showSourceSheet by remember { mutableStateOf(false) }
     var editingSource by remember { mutableStateOf<IncomeSource?>(null) }
     var loggingSource by remember { mutableStateOf<IncomeSource?>(null) }
+
+    val activeSummaries = remember(summaries) { summaries.filter { it.source.isActive } }
+    val pausedSummaries = remember(summaries) { summaries.filter { !it.source.isActive } }
+    val displayedSummaries = when (selectedFilterIndex) {
+        1 -> activeSummaries
+        2 -> pausedSummaries
+        else -> summaries
+    }
 
     val progress = if (totalExpectedMonthly > 0.0) {
         (totalReceivedThisMonth / totalExpectedMonthly).toFloat().coerceIn(0f, 1f)
@@ -240,7 +261,9 @@ fun IncomeSourcesScreen(
                                 containerColor = Color.White,
                                 contentColor = MaterialTheme.colorScheme.primary
                             ),
-                            modifier = Modifier.testTag("add_income_source_button")
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("add_income_source_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
@@ -254,10 +277,25 @@ fun IncomeSourcesScreen(
                 }
             }
 
-            if (summaries.isEmpty()) {
+            if (summaries.isNotEmpty()) {
+                item {
+                    ExpressiveConnectedButtonGroup(
+                        options = listOf(
+                            "All (${summaries.size})",
+                            "Active (${activeSummaries.size})",
+                            "Paused (${pausedSummaries.size})"
+                        ),
+                        selectedIndex = selectedFilterIndex,
+                        onSelect = { selectedFilterIndex = it },
+                        tagPrefix = "income_filter"
+                    )
+                }
+            }
+
+            if (displayedSummaries.isEmpty()) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -268,27 +306,45 @@ fun IncomeSourcesScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AccountBalanceWallet,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(36.dp)
-                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.size(56.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AccountBalanceWallet,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                            }
                             Text(
-                                text = "No income sources configured",
+                                text = when {
+                                    summaries.isEmpty() -> "No income sources configured"
+                                    selectedFilterIndex == 1 -> "No active income sources"
+                                    else -> "No paused income sources"
+                                },
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
                             )
                             Text(
-                                text = "Add salary, freelance retainers, or rent payouts with flexible date windows (like 1st–5th) and log payments whenever they land.",
+                                text = when {
+                                    summaries.isEmpty() -> "Add salary, freelance retainers, or rent payouts with flexible date windows (like 1st–5th) and log payments whenever they land."
+                                    selectedFilterIndex == 1 -> "Resume a paused source or add a new income stream."
+                                    else -> "Paused income sources will appear here."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
                 }
             } else {
-                items(summaries, key = { it.source.id }) { summary ->
+                items(displayedSummaries, key = { it.source.id }) { summary ->
                     IncomeSourceCard(
                         summary = summary,
                         currencySymbol = currencySymbol,
@@ -347,7 +403,7 @@ fun IncomeSourcesScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun IncomeSourceCard(
     summary: IncomeSourceStatusSummary,
@@ -366,37 +422,58 @@ private fun IncomeSourceCard(
     val numericFont = LocalNumericFontFamily.current
     var showHistory by remember { mutableStateOf(false) }
 
-    val (badgeBg, badgeFg) = when (summary.cycleStatus) {
+    val (badgeBg, badgeFg, statusIcon) = when (summary.cycleStatus) {
         IncomeCycleStatus.RECEIVED_ON_TIME,
-        IncomeCycleStatus.RECEIVED_EARLY -> incomeContainer to onIncomeContainer
-        IncomeCycleStatus.RECEIVED_LATE -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
-        IncomeCycleStatus.IN_WINDOW -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        IncomeCycleStatus.OVERDUE -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-        IncomeCycleStatus.UPCOMING -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-        IncomeCycleStatus.PAUSED -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
+        IncomeCycleStatus.RECEIVED_EARLY -> Triple(incomeContainer, onIncomeContainer, Icons.Rounded.CheckCircle)
+        IncomeCycleStatus.RECEIVED_LATE -> Triple(
+            MaterialTheme.colorScheme.tertiaryContainer,
+            MaterialTheme.colorScheme.onTertiaryContainer,
+            Icons.Rounded.History
+        )
+        IncomeCycleStatus.IN_WINDOW -> Triple(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            Icons.Rounded.Schedule
+        )
+        IncomeCycleStatus.OVERDUE -> Triple(
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.onErrorContainer,
+            Icons.Rounded.WarningAmber
+        )
+        IncomeCycleStatus.UPCOMING -> Triple(
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer,
+            Icons.Rounded.CalendarMonth
+        )
+        IncomeCycleStatus.PAUSED -> Triple(
+            MaterialTheme.colorScheme.surfaceContainerHighest,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            Icons.Rounded.PauseCircleOutline
+        )
     }
 
+    // Quiet tonal card: 24dp outer radius - 16dp padding = 8dp optical nested radius
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onEdit)
             .testTag("income_source_card_${source.id}")
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
@@ -410,13 +487,24 @@ private fun IncomeSourceCard(
                             shape = RoundedCornerShape(8.dp),
                             color = badgeBg
                         ) {
-                            Text(
-                                text = summary.cycleStatus.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = badgeFg,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = statusIcon,
+                                    contentDescription = null,
+                                    tint = badgeFg,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = summary.cycleStatus.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = badgeFg,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
 
@@ -438,6 +526,7 @@ private fun IncomeSourceCard(
                     }
                 }
 
+                Spacer(modifier = Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = Formatters.formatMoney(source.expectedAmount, currencySymbol),
@@ -464,7 +553,7 @@ private fun IncomeSourceCard(
                     else -> "Matched expected payout"
                 }
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -504,9 +593,10 @@ private fun IncomeSourceCard(
             ) {
                 FilledTonalButton(
                     onClick = onLogPayment,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .testTag("log_income_payment_${source.id}")
                 ) {
                     Icon(
@@ -521,7 +611,8 @@ private fun IncomeSourceCard(
                 if (summary.cyclePayments.isNotEmpty()) {
                     OutlinedButton(
                         onClick = { showHistory = !showHistory },
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("${summary.cyclePayments.size} log${if (summary.cyclePayments.size == 1) "" else "s"}")
                         Spacer(modifier = Modifier.width(4.dp))
@@ -535,7 +626,9 @@ private fun IncomeSourceCard(
 
                 IconButton(
                     onClick = onDelete,
-                    modifier = Modifier.testTag("delete_income_source_${source.id}")
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("delete_income_source_${source.id}")
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
@@ -545,7 +638,13 @@ private fun IncomeSourceCard(
                 }
             }
 
-            AnimatedVisibility(visible = showHistory && summary.cyclePayments.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = showHistory && summary.cyclePayments.isNotEmpty(),
+                enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                    fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                    fadeOut(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec())
+            ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.padding(top = 4.dp)
@@ -554,9 +653,9 @@ private fun IncomeSourceCard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f))
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -576,12 +675,12 @@ private fun IncomeSourceCard(
                             }
                             IconButton(
                                 onClick = { onDeletePayment(payment.id) },
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
                                     contentDescription = "Delete payout entry",
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(18.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -744,7 +843,9 @@ private fun AddEditIncomeSourceSheet(
 
             if (editing != null) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -857,6 +958,7 @@ private fun LogIncomePaymentSheet(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .clickable { showDatePicker = true }
                     .testTag("log_income_date_button")

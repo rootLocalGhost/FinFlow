@@ -1,16 +1,26 @@
 package com.example.ui.screens.bills
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,7 +39,9 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -57,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.Category
@@ -66,6 +79,7 @@ import com.example.domain.model.TransactionType
 import com.example.domain.util.Formatters
 import com.example.ui.components.CategoryIconMapper
 import com.example.ui.components.ExpressiveAnimatedCardSurface
+import com.example.ui.components.ExpressiveConnectedButtonGroup
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.theme.resolvedAccentColor
@@ -73,7 +87,7 @@ import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun RecurringBillsScreen(
     bills: List<RecurringBillWithCategory>,
@@ -102,13 +116,20 @@ fun RecurringBillsScreen(
         categories.filter { it.type == TransactionType.EXPENSE }
     }
     val activeBills = remember(bills) { bills.filter { it.bill.isActive } }
+    val autoBills = remember(bills) { bills.filter { it.bill.isActive && it.bill.autoLogEnabled } }
     val monthlyCommitted = remember(activeBills) { activeBills.sumOf { it.bill.amount } }
-    val autoEnabledCount = remember(activeBills) { activeBills.count { it.bill.autoLogEnabled } }
+    val autoEnabledCount = autoBills.size
     val currentYearMonth = remember {
         val cal = Calendar.getInstance()
         String.format(Locale.US, "%04d-%02d", cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
     }
 
+    var selectedFilterIndex by remember { mutableIntStateOf(0) } // 0 = All, 1 = Active, 2 = Auto-log
+    val displayedBills = when (selectedFilterIndex) {
+        1 -> activeBills
+        2 -> autoBills
+        else -> bills
+    }
     var showEditorDialog by remember { mutableStateOf(false) }
     var editingBill by remember { mutableStateOf<RecurringBill?>(null) }
 
@@ -171,7 +192,9 @@ fun RecurringBillsScreen(
                             showEditorDialog = true
                         },
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.testTag("add_recurring_bill_button")
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("add_recurring_bill_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
@@ -239,63 +262,114 @@ fun RecurringBillsScreen(
                 }
             }
 
-            if (bills.isEmpty()) {
+            if (bills.isNotEmpty()) {
+                item {
+                    ExpressiveConnectedButtonGroup(
+                        options = listOf(
+                            "All (${bills.size})",
+                            "Active (${activeBills.size})",
+                            "Auto-log (${autoBills.size})"
+                        ),
+                        selectedIndex = selectedFilterIndex,
+                        onSelect = { selectedFilterIndex = it },
+                        tagPrefix = "bills_filter"
+                    )
+                }
+            }
+
+            if (displayedBills.isEmpty()) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(24.dp),
+                                .padding(28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoMode,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(34.dp)
-                            )
-                            Text(
-                                text = "No recurring bills yet",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Add rent, utilities, internet, or subscriptions so FinFlow auto-logs them on their due day.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            FilledTonalButton(
-                                onClick = {
-                                    editingBill = null
-                                    showEditorDialog = true
-                                },
-                                modifier = Modifier.testTag("empty_add_bill_button")
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.size(56.dp)
                             ) {
-                                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Add First Bill")
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoMode,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = when {
+                                    bills.isEmpty() -> "No recurring bills yet"
+                                    selectedFilterIndex == 1 -> "No active bills"
+                                    else -> "No auto-logging bills"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = when {
+                                    bills.isEmpty() -> "Add rent, utilities, internet, or subscriptions so FinFlow auto-logs them on their due day."
+                                    selectedFilterIndex == 1 -> "Enable a paused bill or add a new recurring obligation."
+                                    else -> "Turn on Auto-log on any active bill to automate monthly tracking."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                            if (bills.isEmpty()) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                FilledTonalButton(
+                                    onClick = {
+                                        editingBill = null
+                                        showEditorDialog = true
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("empty_add_bill_button")
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Add First Bill")
+                                }
                             }
                         }
                     }
                 }
             } else {
-                items(bills, key = { it.bill.id }) { item ->
+                items(displayedBills, key = { it.bill.id }) { item ->
                     val bill = item.bill
                     val cat = item.category
                     val accent = cat.resolvedAccentColor()
                     val loggedThisMonth = bill.lastLoggedYearMonth == currentYearMonth
+                    val statusBadgeBg by animateColorAsState(
+                        targetValue = if (loggedThisMonth) {
+                            financeColors.incomeContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                        label = "bill_status_bg_${bill.id}"
+                    )
 
+                    // Quiet tonal card: 24dp outer radius - 16dp padding = 8dp optical nested radius
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .animateItem(
+                                fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                                placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
+                            )
                             .testTag("recurring_bill_card_${bill.id}")
                     ) {
                         Column(
@@ -314,7 +388,7 @@ fun RecurringBillsScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(44.dp)
-                                            .clip(RoundedCornerShape(14.dp))
+                                            .clip(RoundedCornerShape(12.dp))
                                             .background(accent.copy(alpha = 0.16f)),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -353,6 +427,7 @@ fun RecurringBillsScreen(
                                     }
                                 }
 
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = Formatters.formatMoney(bill.amount, currencySymbol),
                                     style = MaterialTheme.typography.titleMedium.copy(
@@ -376,37 +451,81 @@ fun RecurringBillsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (loggedThisMonth) {
-                                        financeColors.incomeContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh
-                                    }
+                                FlowRow(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = statusBadgeBg
                                     ) {
-                                        if (loggedThisMonth) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.CheckCircle,
+                                                imageVector = if (loggedThisMonth) {
+                                                    Icons.Rounded.CheckCircle
+                                                } else {
+                                                    Icons.Rounded.Schedule
+                                                },
                                                 contentDescription = null,
-                                                tint = financeColors.onIncomeContainer,
+                                                tint = if (loggedThisMonth) {
+                                                    financeColors.onIncomeContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
                                                 modifier = Modifier.size(14.dp)
                                             )
+                                            Text(
+                                                text = if (loggedThisMonth) {
+                                                    "Logged this month"
+                                                } else {
+                                                    "Scheduled day ${bill.dueDayOfMonth}"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (loggedThisMonth) {
+                                                    financeColors.onIncomeContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                fontWeight = FontWeight.SemiBold
+                                            )
                                         }
-                                        Text(
-                                            text = if (loggedThisMonth) "Logged this month" else "Scheduled day ${bill.dueDayOfMonth}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (loggedThisMonth) {
-                                                financeColors.onIncomeContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            fontWeight = FontWeight.SemiBold
-                                        )
+                                    }
+
+                                    AnimatedVisibility(
+                                        visible = !bill.isActive,
+                                        enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                                            fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+                                        exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                                            fadeOut(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec())
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHighest
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.PauseCircleOutline,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "Paused",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                        }
                                     }
                                 }
 
@@ -443,7 +562,9 @@ fun RecurringBillsScreen(
                             }
 
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -483,9 +604,10 @@ fun RecurringBillsScreen(
 
                             FilledTonalButton(
                                 onClick = { onLogNow(bill) },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                                     .testTag("log_bill_now_${bill.id}")
                             ) {
                                 Icon(
@@ -604,12 +726,24 @@ private fun RecurringBillEditorDialog(
                             shape = RoundedCornerShape(12.dp),
                             color = if (selected) accent.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(12.dp))
+                                .then(
+                                    if (selected) {
+                                        Modifier.border(
+                                            1.5.dp,
+                                            accent,
+                                            RoundedCornerShape(12.dp)
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                                 .clickable { selectedCategoryId = cat.id }
                                 .testTag("bill_category_chip_${cat.id}")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -688,13 +822,18 @@ private fun RecurringBillEditorDialog(
                     onSave(title.trim(), parsedAmount, selectedCategoryId, dueDay, note.trim(), autoLog)
                 },
                 enabled = title.isNotBlank() && parsedAmount > 0.0 && selectedCategoryId != 0L,
-                modifier = Modifier.testTag("save_recurring_bill_button")
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("save_recurring_bill_button")
             ) {
                 Text("Save")
             }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
+            OutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text("Cancel")
             }
         }
