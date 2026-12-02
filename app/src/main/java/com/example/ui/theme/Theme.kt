@@ -55,7 +55,7 @@ fun FinFlowTheme(
         styledColorScheme.withAmoledBlack()
     } else {
         styledColorScheme
-    }
+    }.ensureAccessibleContrast(darkTheme)
 
     val financeColors = when {
         preferences.harmonizeCategoryColors -> harmonizedFinanceColors(finalColorScheme)
@@ -63,6 +63,7 @@ fun FinFlowTheme(
         else -> LightFinanceColors
     }
     val typography = buildFinFlowTypography(preferences.fontStyle, preferences.fontWeightOffset)
+    val emphasizedTypography = typography.toEmphasizedTypography(preferences.fontWeightOffset)
     val (_, _, numericFont) = fontFamilyForStyle(preferences.fontStyle, preferences.fontWeightOffset)
 
     val view = LocalView.current
@@ -82,6 +83,7 @@ fun FinFlowTheme(
         LocalHarmonizeCategoryColors provides preferences.harmonizeCategoryColors,
         LocalIsDarkTheme provides darkTheme,
         LocalNumericFontFamily provides numericFont,
+        LocalFinFlowEmphasizedTypography provides emphasizedTypography,
         LocalUserPreferences provides preferences
     ) {
         MaterialExpressiveTheme(

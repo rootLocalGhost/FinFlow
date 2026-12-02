@@ -2,6 +2,9 @@ package com.example.ui.theme
 
 import android.os.Build
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -95,6 +98,171 @@ fun adjustWeight(base: FontWeight, offset: Int): FontWeight {
     if (offset == 0) return base
     val target = (base.weight + offset).coerceIn(100, 900)
     return FontWeight(target)
+}
+
+/**
+ * Converts a baseline M3 [TextStyle] into its Material 3 Expressive emphasized counterpart.
+ *
+ * Follows the official M3 Expressive emphasized type tokens (size and line height unchanged):
+ * - Display / Headline / TitleLarge: [FontWeight.Medium], tracking `0.sp`
+ * - TitleMedium: [FontWeight.Bold], tracking `0.15.sp`
+ * - TitleSmall / LabelLarge: [FontWeight.Bold], tracking `0.1.sp`
+ * - BodyLarge: [FontWeight.Medium], tracking `0.15.sp`
+ * - BodyMedium: [FontWeight.Medium], tracking `0.25.sp`
+ * - BodySmall: [FontWeight.Medium], tracking `0.4.sp`
+ * - LabelMedium / LabelSmall: [FontWeight.Bold], tracking `0.5.sp`
+ */
+fun TextStyle.emphasized(fontWeightOffset: Int = 0): TextStyle {
+    val sizeSp = fontSize.value
+    val baseWeight = fontWeight?.weight ?: FontWeight.Normal.weight
+    val isWeightedRole = baseWeight >= FontWeight.Medium.weight
+
+    val (targetWeight, targetTracking) = when {
+        sizeSp >= 22f -> FontWeight.Medium to 0.sp
+        sizeSp >= 15.5f -> if (isWeightedRole) FontWeight.Bold to 0.15.sp else FontWeight.Medium to 0.15.sp
+        sizeSp >= 13.5f -> if (isWeightedRole) FontWeight.Bold to 0.1.sp else FontWeight.Medium to 0.25.sp
+        sizeSp >= 11.5f -> if (isWeightedRole) FontWeight.Bold to 0.5.sp else FontWeight.Medium to 0.4.sp
+        else -> FontWeight.Bold to 0.5.sp
+    }
+
+    return copy(
+        fontWeight = adjustWeight(targetWeight, fontWeightOffset),
+        letterSpacing = targetTracking
+    )
+}
+
+/**
+ * Full 15-style Material 3 Expressive emphasized typography scale.
+ */
+@Immutable
+data class FinFlowEmphasizedTypography(
+    val displayLarge: TextStyle,
+    val displayMedium: TextStyle,
+    val displaySmall: TextStyle,
+    val headlineLarge: TextStyle,
+    val headlineMedium: TextStyle,
+    val headlineSmall: TextStyle,
+    val titleLarge: TextStyle,
+    val titleMedium: TextStyle,
+    val titleSmall: TextStyle,
+    val bodyLarge: TextStyle,
+    val bodyMedium: TextStyle,
+    val bodySmall: TextStyle,
+    val labelLarge: TextStyle,
+    val labelMedium: TextStyle,
+    val labelSmall: TextStyle
+)
+
+fun buildFinFlowEmphasizedTypography(
+    style: AppFontStyle = AppFontStyle.GOOGLE_SANS_FLEX,
+    fontWeightOffset: Int = 0
+): FinFlowEmphasizedTypography {
+    val baseline = buildFinFlowTypography(style, fontWeightOffset)
+    return baseline.toEmphasizedTypography(fontWeightOffset)
+}
+
+fun Typography.toEmphasizedTypography(fontWeightOffset: Int = 0): FinFlowEmphasizedTypography =
+    FinFlowEmphasizedTypography(
+        displayLarge = displayLarge.copy(
+            fontWeight = adjustWeight(FontWeight.Medium, fontWeightOffset),
+            letterSpacing = 0.sp
+        ),
+        displayMedium = displayMedium.copy(
+            fontWeight = adjustWeight(FontWeight.Medium, fontWeightOffset),
+            letterSpacing = 0.sp
+        ),
+        displaySmall = displaySmall.copy(
+            fontWeight = adjustWeight(FontWeight.Medium, fontWeightOffset),
+            letterSpacing = 0.sp
+        ),
+        headlineLarge = headlineLarge.copy(
+            fontWeight = adjustWeight(FontWeight.Medium, fontWeightOffset),
+            letterSpacing = 0.sp
+        ),
+        headlineMedium = headlineMedium.copy(
+            fontWeight = adjustWeight(FontWeight.Medium, fontWeightOffset),
+            letterSpacing = 0.sp
+        ),
+        headlineSmall = headlineSmall.copy(
+            fontWeight = adjustWeight(FontWeight.Medium, fontWeightOffset),
+            letterSpacing = 0.sp
+        ),
+        titleLarge = titleLarge.copy(
+            fontWeight = adjustWeight(FontWeight.Medium, fontWeightOffset),
+            letterSpacing = 0.sp
+        ),
+        titleMedium = titleMedium.copy(
+            fontWeight = adjustWeight(FontWeight.Bold, fontWeightOffset),
+            letterSpacing = 0.15.sp
+        ),
+        titleSmall = titleSmall.copy(
+            fontWeight = adjustWeight(FontWeight.Bold, fontWeightOffset),
+            letterSpacing = 0.1.sp
+        ),
+        bodyLarge = bodyLarge.copy(
+            fontWeight = adjustWeight(FontWeight.Medium, fontWeightOffset),
+            letterSpacing = 0.15.sp
+        ),
+        bodyMedium = bodyMedium.copy(
+            fontWeight = adjustWeight(FontWeight.Medium, fontWeightOffset),
+            letterSpacing = 0.25.sp
+        ),
+        bodySmall = bodySmall.copy(
+            fontWeight = adjustWeight(FontWeight.Medium, fontWeightOffset),
+            letterSpacing = 0.4.sp
+        ),
+        labelLarge = labelLarge.copy(
+            fontWeight = adjustWeight(FontWeight.Bold, fontWeightOffset),
+            letterSpacing = 0.1.sp
+        ),
+        labelMedium = labelMedium.copy(
+            fontWeight = adjustWeight(FontWeight.Bold, fontWeightOffset),
+            letterSpacing = 0.5.sp
+        ),
+        labelSmall = labelSmall.copy(
+            fontWeight = adjustWeight(FontWeight.Bold, fontWeightOffset),
+            letterSpacing = 0.5.sp
+        )
+    )
+
+val LocalFinFlowEmphasizedTypography = staticCompositionLocalOf {
+    buildFinFlowEmphasizedTypography()
+}
+
+/**
+ * Convenience accessor for M3 Expressive emphasized typography tokens within [FinFlowTheme].
+ */
+object FinFlowEmphasizedType {
+    val displayLarge: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.displayLarge
+    val displayMedium: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.displayMedium
+    val displaySmall: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.displaySmall
+    val headlineLarge: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.headlineLarge
+    val headlineMedium: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.headlineMedium
+    val headlineSmall: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.headlineSmall
+    val titleLarge: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.titleLarge
+    val titleMedium: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.titleMedium
+    val titleSmall: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.titleSmall
+    val bodyLarge: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.bodyLarge
+    val bodyMedium: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.bodyMedium
+    val bodySmall: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.bodySmall
+    val labelLarge: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.labelLarge
+    val labelMedium: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.labelMedium
+    val labelSmall: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalFinFlowEmphasizedTypography.current.labelSmall
 }
 
 fun buildFinFlowTypography(

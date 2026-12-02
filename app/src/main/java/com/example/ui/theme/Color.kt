@@ -14,6 +14,9 @@ import com.example.domain.model.Category
 import com.example.domain.model.PaletteStyle
 import com.example.domain.model.TransactionType
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 
 @Immutable
 data class FinanceSemanticColors(
@@ -33,11 +36,11 @@ data class FinanceSemanticColors(
 )
 
 val LightFinanceColors = FinanceSemanticColors(
-    income = Color(0xFF0C7C59),
+    income = Color(0xFF0B6E4F),
     onIncome = Color.White,
     incomeContainer = Color(0xFFD5F5E7),
     onIncomeContainer = Color(0xFF043A28),
-    expense = Color(0xFFC84630),
+    expense = Color(0xFFC0392B),
     onExpense = Color.White,
     expenseContainer = Color(0xFFFFE0DA),
     onExpenseContainer = Color(0xFF4A1208),
@@ -45,7 +48,7 @@ val LightFinanceColors = FinanceSemanticColors(
     onSavings = Color.White,
     savingsContainer = Color(0xFFD6EEFF),
     onSavingsContainer = Color(0xFF052E4A),
-    warning = Color(0xFFD97706)
+    warning = Color(0xFFB45309)
 )
 
 val DarkFinanceColors = FinanceSemanticColors(
@@ -71,18 +74,18 @@ val LocalIsDarkTheme = staticCompositionLocalOf { false }
 fun harmonizedFinanceColors(colorScheme: ColorScheme): FinanceSemanticColors =
     FinanceSemanticColors(
         income = colorScheme.primary,
-        onIncome = colorScheme.onPrimary,
+        onIncome = ensureContrast(colorScheme.onPrimary, colorScheme.primary, 4.5),
         incomeContainer = colorScheme.primaryContainer,
-        onIncomeContainer = colorScheme.onPrimaryContainer,
+        onIncomeContainer = ensureContrast(colorScheme.onPrimaryContainer, colorScheme.primaryContainer, 4.5),
         expense = colorScheme.tertiary,
-        onExpense = colorScheme.onTertiary,
+        onExpense = ensureContrast(colorScheme.onTertiary, colorScheme.tertiary, 4.5),
         expenseContainer = colorScheme.tertiaryContainer,
-        onExpenseContainer = colorScheme.onTertiaryContainer,
+        onExpenseContainer = ensureContrast(colorScheme.onTertiaryContainer, colorScheme.tertiaryContainer, 4.5),
         savings = colorScheme.secondary,
-        onSavings = colorScheme.onSecondary,
+        onSavings = ensureContrast(colorScheme.onSecondary, colorScheme.secondary, 4.5),
         savingsContainer = colorScheme.secondaryContainer,
-        onSavingsContainer = colorScheme.onSecondaryContainer,
-        warning = colorScheme.secondary
+        onSavingsContainer = ensureContrast(colorScheme.onSecondaryContainer, colorScheme.secondaryContainer, 4.5),
+        warning = ensureContrast(colorScheme.secondary, colorScheme.surface, 4.5)
     )
 
 private fun blendArgb(colorA: Int, colorB: Int, ratio: Float): Int {
@@ -231,6 +234,104 @@ private fun hslToRgb(hsl: FloatArray): Int {
     return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 }
 
+private fun linearizeChannel(channel: Float): Double {
+    val c = channel.toDouble().coerceIn(0.0, 1.0)
+    return if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+}
+
+internal fun relativeLuminance(color: Color): Double =
+    0.2126 * linearizeChannel(color.red) +
+        0.7152 * linearizeChannel(color.green) +
+        0.0722 * linearizeChannel(color.blue)
+
+internal fun contrastRatio(foreground: Color, background: Color): Double {
+    val l1 = relativeLuminance(foreground)
+    val l2 = relativeLuminance(background)
+    val lighter = max(l1, l2)
+    val darker = min(l1, l2)
+    return (lighter + 0.05) / (darker + 0.05)
+}
+
+/**
+ * Ensures [foreground] meets [minRatio] WCAG 2.1 contrast against [background] by adjusting
+ * HSL lightness while preserving hue and saturation. Returns [foreground] untouched if it
+ * already satisfies [minRatio].
+ */
+internal fun ensureContrast(
+    foreground: Color,
+    background: Color,
+    minRatio: Double = 4.5
+): Color {
+    if (contrastRatio(foreground, background) >= minRatio) return foreground
+
+    val hsl = FloatArray(3)
+    rgbToHsl(foreground.toArgbCompat(), hsl)
+    val bgLum = relativeLuminance(background)
+    val moveDarker = bgLum > 0.179
+
+    var low = if (moveDarker) 0f else hsl[2]
+    var high = if (moveDarker) hsl[2] else 1f
+    var best = if (moveDarker) Color.Black else Color.White
+
+    if (contrastRatio(best, background) < minRatio) {
+        return best
+    }
+
+    for (i in 0 until 16) {
+        val mid = (low + high) / 2f
+        val candidate = Color(hslToRgb(floatArrayOf(hsl[0], hsl[1], mid)))
+        if (contrastRatio(candidate, background) >= minRatio) {
+            best = candidate
+            if (moveDarker) low = mid else high = mid
+        } else {
+            if (moveDarker) high = mid else low = mid
+        }
+    }
+    return best
+}
+
+/**
+ * Enforces WCAG 2.1 contrast across all foreground/background semantic pairs in a [ColorScheme].
+ */
+fun ColorScheme.ensureAccessibleContrast(darkTheme: Boolean): ColorScheme {
+    val safeOnSurface = ensureContrast(
+        ensureContrast(onSurface, surface, 4.5),
+        surfaceContainer,
+        4.5
+    )
+    val safeOnSurfaceVariant = ensureContrast(
+        ensureContrast(onSurfaceVariant, surface, 4.5),
+        surfaceContainerHighest,
+        4.5
+    )
+    return copy(
+        onPrimary = ensureContrast(onPrimary, primary, 4.5),
+        onPrimaryContainer = ensureContrast(onPrimaryContainer, primaryContainer, 4.5),
+        onSecondary = ensureContrast(onSecondary, secondary, 4.5),
+        onSecondaryContainer = ensureContrast(onSecondaryContainer, secondaryContainer, 4.5),
+        onTertiary = ensureContrast(onTertiary, tertiary, 4.5),
+        onTertiaryContainer = ensureContrast(onTertiaryContainer, tertiaryContainer, 4.5),
+        onError = ensureContrast(onError, error, 4.5),
+        onErrorContainer = ensureContrast(onErrorContainer, errorContainer, 4.5),
+        onBackground = ensureContrast(onBackground, background, 4.5),
+        onSurface = safeOnSurface,
+        onSurfaceVariant = safeOnSurfaceVariant,
+        inverseOnSurface = ensureContrast(inverseOnSurface, inverseSurface, 4.5),
+        inversePrimary = ensureContrast(inversePrimary, inverseSurface, 4.5),
+        outline = ensureContrast(outline, surface, if (darkTheme) 3.0 else 3.0)
+    )
+}
+
+private val LightErrorColor = Color(0xFFBA1A1A)
+private val LightOnErrorColor = Color(0xFFFFFFFF)
+private val LightErrorContainerColor = Color(0xFFFFDAD6)
+private val LightOnErrorContainerColor = Color(0xFF410002)
+
+private val DarkErrorColor = Color(0xFFFFB4AB)
+private val DarkOnErrorColor = Color(0xFF690005)
+private val DarkErrorContainerColor = Color(0xFF93000A)
+private val DarkOnErrorContainerColor = Color(0xFFFFDAD6)
+
 // 1. Emerald Mint (Default)
 private val EmeraldLightScheme = lightColorScheme(
     primary = Color(0xFF0B6E4F),
@@ -251,6 +352,8 @@ private val EmeraldLightScheme = lightColorScheme(
     onSurface = Color(0xFF171D1A),
     surfaceVariant = Color(0xFFDAE5DF),
     onSurfaceVariant = Color(0xFF3F4944),
+    surfaceDim = Color(0xFFD6DBD7),
+    surfaceBright = Color(0xFFF6FAF7),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFF0F5F2),
     surfaceContainer = Color(0xFFEAEFEC),
@@ -258,8 +361,14 @@ private val EmeraldLightScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFFDFE4E0),
     outline = Color(0xFF6F7974),
     outlineVariant = Color(0xFFBEC9C3),
-    error = Color(0xFFBA1A1A),
-    onError = Color(0xFFFFFFFF)
+    inverseSurface = Color(0xFF2C322E),
+    inverseOnSurface = Color(0xFFEDF2EE),
+    inversePrimary = Color(0xFF7BE0B8),
+    scrim = Color(0xFF000000),
+    error = LightErrorColor,
+    onError = LightOnErrorColor,
+    errorContainer = LightErrorContainerColor,
+    onErrorContainer = LightOnErrorContainerColor
 )
 
 private val EmeraldDarkScheme = darkColorScheme(
@@ -281,6 +390,8 @@ private val EmeraldDarkScheme = darkColorScheme(
     onSurface = Color(0xFFDFE4E0),
     surfaceVariant = Color(0xFF3F4944),
     onSurfaceVariant = Color(0xFFBEC9C3),
+    surfaceDim = Color(0xFF0F1512),
+    surfaceBright = Color(0xFF343B37),
     surfaceContainerLowest = Color(0xFF0A0F0D),
     surfaceContainerLow = Color(0xFF171D1A),
     surfaceContainer = Color(0xFF1B211E),
@@ -288,8 +399,14 @@ private val EmeraldDarkScheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF303733),
     outline = Color(0xFF89938D),
     outlineVariant = Color(0xFF3F4944),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005)
+    inverseSurface = Color(0xFFDFE4E0),
+    inverseOnSurface = Color(0xFF2C322E),
+    inversePrimary = Color(0xFF0B6E4F),
+    scrim = Color(0xFF000000),
+    error = DarkErrorColor,
+    onError = DarkOnErrorColor,
+    errorContainer = DarkErrorContainerColor,
+    onErrorContainer = DarkOnErrorContainerColor
 )
 
 // 2. Ocean Slate
@@ -312,13 +429,23 @@ private val OceanLightScheme = lightColorScheme(
     onSurface = Color(0xFF171C20),
     surfaceVariant = Color(0xFFDDE3EA),
     onSurfaceVariant = Color(0xFF41484D),
+    surfaceDim = Color(0xFFD6DAE0),
+    surfaceBright = Color(0xFFF5F9FC),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFEFF4F8),
     surfaceContainer = Color(0xFFE9EEF2),
     surfaceContainerHigh = Color(0xFFE3E8ED),
     surfaceContainerHighest = Color(0xFFDEE3E7),
     outline = Color(0xFF71787E),
-    outlineVariant = Color(0xFFC1C7CE)
+    outlineVariant = Color(0xFFC1C7CE),
+    inverseSurface = Color(0xFF2C3135),
+    inverseOnSurface = Color(0xFFEDF1F5),
+    inversePrimary = Color(0xFF88CEFF),
+    scrim = Color(0xFF000000),
+    error = LightErrorColor,
+    onError = LightOnErrorColor,
+    errorContainer = LightErrorContainerColor,
+    onErrorContainer = LightOnErrorContainerColor
 )
 
 private val OceanDarkScheme = darkColorScheme(
@@ -340,13 +467,23 @@ private val OceanDarkScheme = darkColorScheme(
     onSurface = Color(0xFFDEE3E7),
     surfaceVariant = Color(0xFF41484D),
     onSurfaceVariant = Color(0xFFC1C7CE),
+    surfaceDim = Color(0xFF0F1418),
+    surfaceBright = Color(0xFF353A3E),
     surfaceContainerLowest = Color(0xFF0A0F13),
     surfaceContainerLow = Color(0xFF171C20),
     surfaceContainer = Color(0xFF1B2025),
     surfaceContainerHigh = Color(0xFF262B2F),
     surfaceContainerHighest = Color(0xFF31363A),
     outline = Color(0xFF8B9198),
-    outlineVariant = Color(0xFF41484D)
+    outlineVariant = Color(0xFF41484D),
+    inverseSurface = Color(0xFFDEE3E7),
+    inverseOnSurface = Color(0xFF2C3135),
+    inversePrimary = Color(0xFF0B5D8E),
+    scrim = Color(0xFF000000),
+    error = DarkErrorColor,
+    onError = DarkOnErrorColor,
+    errorContainer = DarkErrorContainerColor,
+    onErrorContainer = DarkOnErrorContainerColor
 )
 
 // 3. Warm Terracotta
@@ -369,13 +506,23 @@ private val TerracottaLightScheme = lightColorScheme(
     onSurface = Color(0xFF231916),
     surfaceVariant = Color(0xFFF4DDD5),
     onSurfaceVariant = Color(0xFF53433E),
+    surfaceDim = Color(0xFFE8D7D1),
+    surfaceBright = Color(0xFFFFF8F5),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFCF1EC),
     surfaceContainer = Color(0xFFF6EBE6),
     surfaceContainerHigh = Color(0xFFF0E5E0),
     surfaceContainerHighest = Color(0xFFEADFD9),
     outline = Color(0xFF85736D),
-    outlineVariant = Color(0xFFD8C2BA)
+    outlineVariant = Color(0xFFD8C2BA),
+    inverseSurface = Color(0xFF392E2A),
+    inverseOnSurface = Color(0xFFFFEDE7),
+    inversePrimary = Color(0xFFFFB59A),
+    scrim = Color(0xFF000000),
+    error = LightErrorColor,
+    onError = LightOnErrorColor,
+    errorContainer = LightErrorContainerColor,
+    onErrorContainer = LightOnErrorContainerColor
 )
 
 private val TerracottaDarkScheme = darkColorScheme(
@@ -397,13 +544,23 @@ private val TerracottaDarkScheme = darkColorScheme(
     onSurface = Color(0xFFF0DFD9),
     surfaceVariant = Color(0xFF53433E),
     onSurfaceVariant = Color(0xFFD8C2BA),
+    surfaceDim = Color(0xFF1A110E),
+    surfaceBright = Color(0xFF423733),
     surfaceContainerLowest = Color(0xFF140C0A),
     surfaceContainerLow = Color(0xFF231916),
     surfaceContainer = Color(0xFF271D1A),
     surfaceContainerHigh = Color(0xFF322824),
     surfaceContainerHighest = Color(0xFF3D322E),
     outline = Color(0xFFA08C85),
-    outlineVariant = Color(0xFF53433E)
+    outlineVariant = Color(0xFF53433E),
+    inverseSurface = Color(0xFFF0DFD9),
+    inverseOnSurface = Color(0xFF392E2A),
+    inversePrimary = Color(0xFFB44B27),
+    scrim = Color(0xFF000000),
+    error = DarkErrorColor,
+    onError = DarkOnErrorColor,
+    errorContainer = DarkErrorContainerColor,
+    onErrorContainer = DarkOnErrorContainerColor
 )
 
 // 4. Royal Plum
@@ -426,13 +583,23 @@ private val PlumLightScheme = lightColorScheme(
     onSurface = Color(0xFF1D1B20),
     surfaceVariant = Color(0xFFE8E0EB),
     onSurfaceVariant = Color(0xFF4A454E),
+    surfaceDim = Color(0xFFDCD6E0),
+    surfaceBright = Color(0xFFFCF8FF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFF6F1FA),
     surfaceContainer = Color(0xFFF0EBF4),
     surfaceContainerHigh = Color(0xFFEBE5EF),
     surfaceContainerHighest = Color(0xFFE5E0E9),
     outline = Color(0xFF7B757F),
-    outlineVariant = Color(0xFFCCC4CF)
+    outlineVariant = Color(0xFFCCC4CF),
+    inverseSurface = Color(0xFF322F35),
+    inverseOnSurface = Color(0xFFF5EFF7),
+    inversePrimary = Color(0xFFD4B5FF),
+    scrim = Color(0xFF000000),
+    error = LightErrorColor,
+    onError = LightOnErrorColor,
+    errorContainer = LightErrorContainerColor,
+    onErrorContainer = LightOnErrorContainerColor
 )
 
 private val PlumDarkScheme = darkColorScheme(
@@ -454,13 +621,23 @@ private val PlumDarkScheme = darkColorScheme(
     onSurface = Color(0xFFE6E1E9),
     surfaceVariant = Color(0xFF4A454E),
     onSurfaceVariant = Color(0xFFCCC4CF),
+    surfaceDim = Color(0xFF141218),
+    surfaceBright = Color(0xFF3B383E),
     surfaceContainerLowest = Color(0xFF0F0D13),
     surfaceContainerLow = Color(0xFF1D1B20),
     surfaceContainer = Color(0xFF211F26),
     surfaceContainerHigh = Color(0xFF2B2930),
     surfaceContainerHighest = Color(0xFF36343B),
     outline = Color(0xFF958E99),
-    outlineVariant = Color(0xFF4A454E)
+    outlineVariant = Color(0xFF4A454E),
+    inverseSurface = Color(0xFFE6E1E9),
+    inverseOnSurface = Color(0xFF322F35),
+    inversePrimary = Color(0xFF6B3FA0),
+    scrim = Color(0xFF000000),
+    error = DarkErrorColor,
+    onError = DarkOnErrorColor,
+    errorContainer = DarkErrorContainerColor,
+    onErrorContainer = DarkOnErrorContainerColor
 )
 
 fun paletteColorScheme(palette: AccentPalette, darkTheme: Boolean): ColorScheme {
@@ -496,7 +673,7 @@ fun customSeedColorScheme(
     val sInt = Color(secondarySeedHex).toArgbCompat()
     val tInt = Color(tertiarySeedHex).toArgbCompat()
 
-    return if (darkTheme) {
+    val raw = if (darkTheme) {
         darkColorScheme(
             primary = hslShift(pInt, 0.72f, 0.92f),
             onPrimary = hslShift(pInt, 0.16f, 0.95f),
@@ -516,6 +693,8 @@ fun customSeedColorScheme(
             onSurface = Color(0xFFE3E5E3),
             surfaceVariant = hslShift(sInt, 0.26f, 0.22f),
             onSurfaceVariant = Color(0xFFC2C9C4),
+            surfaceDim = hslShift(pInt, 0.08f, 0.18f),
+            surfaceBright = hslShift(pInt, 0.24f, 0.18f),
             surfaceContainerLowest = hslShift(pInt, 0.05f, 0.15f),
             surfaceContainerLow = hslShift(pInt, 0.11f, 0.18f),
             surfaceContainer = hslShift(pInt, 0.14f, 0.18f),
@@ -523,8 +702,14 @@ fun customSeedColorScheme(
             surfaceContainerHighest = hslShift(pInt, 0.22f, 0.18f),
             outline = Color(0xFF8C938E),
             outlineVariant = hslShift(sInt, 0.28f, 0.22f),
-            error = Color(0xFFFFB4AB),
-            onError = Color(0xFF690005)
+            inverseSurface = Color(0xFFE3E5E3),
+            inverseOnSurface = hslShift(pInt, 0.18f, 0.16f),
+            inversePrimary = hslShift(pInt, 0.36f, 0.95f),
+            scrim = Color(0xFF000000),
+            error = DarkErrorColor,
+            onError = DarkOnErrorColor,
+            errorContainer = DarkErrorContainerColor,
+            onErrorContainer = DarkOnErrorContainerColor
         )
     } else {
         lightColorScheme(
@@ -546,6 +731,8 @@ fun customSeedColorScheme(
             onSurface = Color(0xFF171C19),
             surfaceVariant = hslShift(sInt, 0.88f, 0.22f),
             onSurfaceVariant = Color(0xFF404944),
+            surfaceDim = hslShift(pInt, 0.86f, 0.22f),
+            surfaceBright = hslShift(pInt, 0.975f, 0.25f),
             surfaceContainerLowest = Color.White,
             surfaceContainerLow = hslShift(pInt, 0.955f, 0.22f),
             surfaceContainer = hslShift(pInt, 0.935f, 0.22f),
@@ -553,10 +740,17 @@ fun customSeedColorScheme(
             surfaceContainerHighest = hslShift(pInt, 0.895f, 0.22f),
             outline = Color(0xFF6F7974),
             outlineVariant = hslShift(sInt, 0.78f, 0.22f),
-            error = Color(0xFFBA1A1A),
-            onError = Color.White
+            inverseSurface = hslShift(pInt, 0.18f, 0.16f),
+            inverseOnSurface = Color(0xFFF0F2F0),
+            inversePrimary = hslShift(pInt, 0.72f, 0.92f),
+            scrim = Color(0xFF000000),
+            error = LightErrorColor,
+            onError = LightOnErrorColor,
+            errorContainer = LightErrorContainerColor,
+            onErrorContainer = LightOnErrorContainerColor
         )
     }
+    return raw.ensureAccessibleContrast(darkTheme)
 }
 
 private fun Color.toArgbCompat(): Int {
@@ -570,12 +764,14 @@ private fun Color.toArgbCompat(): Int {
 fun ColorScheme.withAmoledBlack(): ColorScheme = copy(
     background = Color(0xFF000000),
     surface = Color(0xFF000000),
+    surfaceDim = Color(0xFF000000),
+    surfaceBright = Color(0xFF282D2B),
     surfaceContainerLowest = Color(0xFF000000),
     surfaceContainerLow = Color(0xFF0B0D0C),
     surfaceContainer = Color(0xFF121514),
     surfaceContainerHigh = Color(0xFF1A1E1C),
     surfaceContainerHighest = Color(0xFF232826)
-)
+).ensureAccessibleContrast(darkTheme = true)
 
 private fun Color.transformHsl(
     hueOffsetDeg: Float = 0f,
@@ -592,54 +788,77 @@ private fun Color.transformHsl(
 
 /**
  * Generates Material You tonal palette variations from any base ColorScheme
- * (dynamic wallpaper scheme or seed palette) while keeping wallpaper sync intact.
+ * (dynamic wallpaper scheme or seed palette) while keeping wallpaper sync intact
+ * and guaranteeing WCAG 2.1 contrast across all roles.
  */
-fun ColorScheme.applyPaletteStyle(style: PaletteStyle, darkTheme: Boolean): ColorScheme = when (style) {
-    PaletteStyle.TONAL_SPOT -> this
-    PaletteStyle.EXPRESSIVE -> copy(
-        primary = primary.transformHsl(satMultiplier = 1.18f),
-        primaryContainer = primaryContainer.transformHsl(satMultiplier = 1.25f),
-        secondary = secondary.transformHsl(hueOffsetDeg = 20f, satMultiplier = 1.25f),
-        secondaryContainer = secondaryContainer.transformHsl(hueOffsetDeg = 20f, satMultiplier = 1.3f),
-        tertiary = tertiary.transformHsl(hueOffsetDeg = 55f, satMultiplier = 1.35f),
-        tertiaryContainer = tertiaryContainer.transformHsl(hueOffsetDeg = 55f, satMultiplier = 1.35f),
-        surfaceContainerLow = surfaceContainerLow.transformHsl(hueOffsetDeg = 12f, satMultiplier = 1.15f),
-        surfaceContainer = surfaceContainer.transformHsl(hueOffsetDeg = 12f, satMultiplier = 1.15f),
-        surfaceContainerHigh = surfaceContainerHigh.transformHsl(hueOffsetDeg = 12f, satMultiplier = 1.2f)
-    )
-    PaletteStyle.VIBRANT -> copy(
-        primary = primary.transformHsl(satMultiplier = 1.45f),
-        primaryContainer = primaryContainer.transformHsl(satMultiplier = 1.45f),
-        secondary = secondary.transformHsl(satMultiplier = 1.45f),
-        secondaryContainer = secondaryContainer.transformHsl(satMultiplier = 1.45f),
-        tertiary = tertiary.transformHsl(satMultiplier = 1.45f),
-        tertiaryContainer = tertiaryContainer.transformHsl(satMultiplier = 1.45f),
-        surfaceContainerLow = surfaceContainerLow.transformHsl(satMultiplier = 1.3f),
-        surfaceContainer = surfaceContainer.transformHsl(satMultiplier = 1.35f),
-        surfaceContainerHigh = surfaceContainerHigh.transformHsl(satMultiplier = 1.35f)
-    )
-    PaletteStyle.FIDELITY -> copy(
-        primary = primary.transformHsl(satMultiplier = 1.28f, lightnessOffset = if (darkTheme) 0.04f else -0.06f),
-        primaryContainer = primaryContainer.transformHsl(satMultiplier = 1.3f, lightnessOffset = if (darkTheme) -0.03f else -0.04f),
-        secondary = secondary.transformHsl(satMultiplier = 1.15f),
-        tertiary = tertiary.transformHsl(satMultiplier = 1.2f),
-        background = background.transformHsl(satMultiplier = 0.5f),
-        surface = surface.transformHsl(satMultiplier = 0.5f)
-    )
-    PaletteStyle.MONOCHROME -> copy(
-        primary = primary.transformHsl(satMultiplier = 0f),
-        primaryContainer = primaryContainer.transformHsl(satMultiplier = 0f),
-        secondary = secondary.transformHsl(satMultiplier = 0f),
-        secondaryContainer = secondaryContainer.transformHsl(satMultiplier = 0f),
-        tertiary = tertiary.transformHsl(satMultiplier = 0f),
-        tertiaryContainer = tertiaryContainer.transformHsl(satMultiplier = 0f),
-        background = background.transformHsl(satMultiplier = 0f),
-        surface = surface.transformHsl(satMultiplier = 0f),
-        surfaceVariant = surfaceVariant.transformHsl(satMultiplier = 0f),
-        surfaceContainerLowest = surfaceContainerLowest.transformHsl(satMultiplier = 0f),
-        surfaceContainerLow = surfaceContainerLow.transformHsl(satMultiplier = 0f),
-        surfaceContainer = surfaceContainer.transformHsl(satMultiplier = 0f),
-        surfaceContainerHigh = surfaceContainerHigh.transformHsl(satMultiplier = 0f),
-        surfaceContainerHighest = surfaceContainerHighest.transformHsl(satMultiplier = 0f)
-    )
+fun ColorScheme.applyPaletteStyle(style: PaletteStyle, darkTheme: Boolean): ColorScheme {
+    val transformed = when (style) {
+        PaletteStyle.TONAL_SPOT -> this
+        PaletteStyle.EXPRESSIVE -> copy(
+            primary = primary.transformHsl(satMultiplier = 1.18f),
+            primaryContainer = primaryContainer.transformHsl(satMultiplier = 1.25f),
+            secondary = secondary.transformHsl(hueOffsetDeg = 20f, satMultiplier = 1.25f),
+            secondaryContainer = secondaryContainer.transformHsl(hueOffsetDeg = 20f, satMultiplier = 1.3f),
+            tertiary = tertiary.transformHsl(hueOffsetDeg = 55f, satMultiplier = 1.35f),
+            tertiaryContainer = tertiaryContainer.transformHsl(hueOffsetDeg = 55f, satMultiplier = 1.35f),
+            surfaceContainerLow = surfaceContainerLow.transformHsl(hueOffsetDeg = 12f, satMultiplier = 1.15f),
+            surfaceContainer = surfaceContainer.transformHsl(hueOffsetDeg = 12f, satMultiplier = 1.15f),
+            surfaceContainerHigh = surfaceContainerHigh.transformHsl(hueOffsetDeg = 12f, satMultiplier = 1.2f),
+            inversePrimary = inversePrimary.transformHsl(satMultiplier = 1.18f)
+        )
+        PaletteStyle.VIBRANT -> copy(
+            primary = primary.transformHsl(satMultiplier = 1.45f),
+            primaryContainer = primaryContainer.transformHsl(satMultiplier = 1.45f),
+            secondary = secondary.transformHsl(satMultiplier = 1.45f),
+            secondaryContainer = secondaryContainer.transformHsl(satMultiplier = 1.45f),
+            tertiary = tertiary.transformHsl(satMultiplier = 1.45f),
+            tertiaryContainer = tertiaryContainer.transformHsl(satMultiplier = 1.45f),
+            surfaceContainerLow = surfaceContainerLow.transformHsl(satMultiplier = 1.3f),
+            surfaceContainer = surfaceContainer.transformHsl(satMultiplier = 1.35f),
+            surfaceContainerHigh = surfaceContainerHigh.transformHsl(satMultiplier = 1.35f),
+            inversePrimary = inversePrimary.transformHsl(satMultiplier = 1.45f)
+        )
+        PaletteStyle.FIDELITY -> copy(
+            primary = primary.transformHsl(satMultiplier = 1.28f, lightnessOffset = if (darkTheme) 0.04f else -0.06f),
+            primaryContainer = primaryContainer.transformHsl(satMultiplier = 1.3f, lightnessOffset = if (darkTheme) -0.03f else -0.04f),
+            secondary = secondary.transformHsl(satMultiplier = 1.15f),
+            tertiary = tertiary.transformHsl(satMultiplier = 1.2f),
+            background = background.transformHsl(satMultiplier = 0.5f),
+            surface = surface.transformHsl(satMultiplier = 0.5f),
+            inversePrimary = inversePrimary.transformHsl(satMultiplier = 1.28f)
+        )
+        PaletteStyle.MONOCHROME -> copy(
+            primary = primary.transformHsl(satMultiplier = 0f),
+            onPrimary = onPrimary.transformHsl(satMultiplier = 0f),
+            primaryContainer = primaryContainer.transformHsl(satMultiplier = 0f),
+            onPrimaryContainer = onPrimaryContainer.transformHsl(satMultiplier = 0f),
+            secondary = secondary.transformHsl(satMultiplier = 0f),
+            onSecondary = onSecondary.transformHsl(satMultiplier = 0f),
+            secondaryContainer = secondaryContainer.transformHsl(satMultiplier = 0f),
+            onSecondaryContainer = onSecondaryContainer.transformHsl(satMultiplier = 0f),
+            tertiary = tertiary.transformHsl(satMultiplier = 0f),
+            onTertiary = onTertiary.transformHsl(satMultiplier = 0f),
+            tertiaryContainer = tertiaryContainer.transformHsl(satMultiplier = 0f),
+            onTertiaryContainer = onTertiaryContainer.transformHsl(satMultiplier = 0f),
+            background = background.transformHsl(satMultiplier = 0f),
+            onBackground = onBackground.transformHsl(satMultiplier = 0f),
+            surface = surface.transformHsl(satMultiplier = 0f),
+            onSurface = onSurface.transformHsl(satMultiplier = 0f),
+            surfaceVariant = surfaceVariant.transformHsl(satMultiplier = 0f),
+            onSurfaceVariant = onSurfaceVariant.transformHsl(satMultiplier = 0f),
+            surfaceDim = surfaceDim.transformHsl(satMultiplier = 0f),
+            surfaceBright = surfaceBright.transformHsl(satMultiplier = 0f),
+            surfaceContainerLowest = surfaceContainerLowest.transformHsl(satMultiplier = 0f),
+            surfaceContainerLow = surfaceContainerLow.transformHsl(satMultiplier = 0f),
+            surfaceContainer = surfaceContainer.transformHsl(satMultiplier = 0f),
+            surfaceContainerHigh = surfaceContainerHigh.transformHsl(satMultiplier = 0f),
+            surfaceContainerHighest = surfaceContainerHighest.transformHsl(satMultiplier = 0f),
+            outline = outline.transformHsl(satMultiplier = 0f),
+            outlineVariant = outlineVariant.transformHsl(satMultiplier = 0f),
+            inverseSurface = inverseSurface.transformHsl(satMultiplier = 0f),
+            inverseOnSurface = inverseOnSurface.transformHsl(satMultiplier = 0f),
+            inversePrimary = inversePrimary.transformHsl(satMultiplier = 0f)
+        )
+    }
+    return transformed.ensureAccessibleContrast(darkTheme)
 }
