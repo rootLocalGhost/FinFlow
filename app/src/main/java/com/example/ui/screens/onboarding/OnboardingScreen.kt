@@ -52,9 +52,11 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -73,6 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -80,6 +83,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -91,6 +95,8 @@ import com.example.domain.model.UserPreferences
 import com.example.security.BiometricHelper
 import com.example.ui.components.ExpressiveAnimatedCardSurface
 import com.example.ui.components.FinFlowAnimatedLogoMark
+import com.example.ui.theme.ExpressiveBadgeBurst
+import com.example.ui.theme.ExpressiveBadgeScallop
 import com.example.worker.ReminderNotificationHelper
 import kotlinx.coroutines.launch
 
@@ -154,16 +160,15 @@ fun OnboardingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp)
-                .padding(horizontal = 22.dp, vertical = 12.dp)
+                .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
-            // Top bar with brand & Skip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FinFlowAnimatedLogoMark(size = 30.dp)
+                    FinFlowAnimatedLogoMark(size = 32.dp)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "FinFlow",
@@ -182,7 +187,6 @@ fun OnboardingScreen(
                 }
             }
 
-            // Pager content
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.weight(1f)
@@ -228,7 +232,6 @@ fun OnboardingScreen(
                 }
             }
 
-            // Expressive Indicators & Primary CTA
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -309,7 +312,6 @@ private fun WelcomeCurrencyPage(
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Expressive hero card: 28dp outer radius - 8dp padding = 20dp optical nested radius
         ExpressiveAnimatedCardSurface(
             shape = RoundedCornerShape(28.dp),
             gradientColors = listOf(
@@ -318,7 +320,7 @@ private fun WelcomeCurrencyPage(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(236.dp)
+                .height(228.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -332,17 +334,33 @@ private fun WelcomeCurrencyPage(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
+                Surface(
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.55f),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        text = "Active Currency · ${preferences.currencySymbol} ${preferences.currencyCode}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
             }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Clarity for every taka, expense & goal.",
+                text = "Clarity for every coin, expense & goal.",
                 style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "Track Expenses, Income, and Savings offline on your device with instant calculator logging and expressive insights.",
+                text = "Your private, bank-grade offline ledger for expenses, income streams, savings, and debts—enhanced with optional BYOK Gemini AI.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -350,8 +368,9 @@ private fun WelcomeCurrencyPage(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                text = "Choose your default currency",
+                text = "Select your primary currency",
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -361,23 +380,23 @@ private fun WelcomeCurrencyPage(
                         targetValue = if (selected) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
+                            MaterialTheme.colorScheme.surfaceContainerLow
                         },
                         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                         label = "currency_bg_${option.code}"
                     )
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = containerColor,
                         modifier = Modifier
-                            .sizeIn(minWidth = 68.dp, minHeight = 48.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .sizeIn(minWidth = 104.dp, minHeight = 48.dp)
+                            .clip(RoundedCornerShape(20.dp))
                             .then(
                                 if (selected) {
                                     Modifier.border(
                                         2.dp,
                                         MaterialTheme.colorScheme.primary,
-                                        RoundedCornerShape(16.dp)
+                                        RoundedCornerShape(20.dp)
                                     )
                                 } else {
                                     Modifier
@@ -401,29 +420,27 @@ private fun WelcomeCurrencyPage(
                                     MaterialTheme.colorScheme.onSurface
                                 }
                             )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                if (selected) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = "Selected",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(12.dp)
-                                    )
+                            Text(
+                                text = option.code,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
                                 }
-                                Text(
-                                    text = option.code,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                )
-                            }
+                            )
+                            Text(
+                                text = option.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -439,6 +456,8 @@ private fun PermissionsSetupPage(
     onRequestNotifications: () -> Unit,
     onRequestBatteryExemption: () -> Unit
 ) {
+    val readyCount = (if (hasNotifications) 1 else 0) + (if (isIgnoringBattery) 1 else 0)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -446,21 +465,35 @@ private fun PermissionsSetupPage(
             .padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        Surface(
+            shape = CircleShape,
+            color = if (readyCount == 2) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
+        ) {
+            Text(
+                text = "$readyCount of 2 permissions ready",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (readyCount == 2) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+            )
+        }
+
         Text(
-            text = "Smart Daily Reminders",
+            text = "Never Miss a Bill or Budget Cap",
             style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
         )
         Text(
-            text = "Enable gentle nudges with an inline Quick Log button so no cash spend slips through the cracks. Quiet Hours always protect your sleep.",
+            text = "Allow gentle check-ins and background delivery so auto-logged recurring bills, 80%/100% budget alerts, and Quick Log nudges arrive on time.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         PermissionCard(
             icon = Icons.Rounded.NotificationsActive,
-            title = "Daily Check-in Notifications",
-            description = "Required on Android 13+ to deliver smart reminders and the Quick Log action button.",
+            title = "Smart Alerts & Quick Log",
+            description = "Delivers budget threshold warnings, overdue IOU nudges, and daily check-in actions.",
             granted = hasNotifications,
             buttonLabel = "Allow Notifications",
             tag = "onboarding_grant_notifications",
@@ -469,8 +502,8 @@ private fun PermissionsSetupPage(
 
         PermissionCard(
             icon = Icons.Rounded.BatteryChargingFull,
-            title = "Reliable Background Delivery",
-            description = "Allow FinFlow to ignore battery optimizations so scheduled reminders fire on time even in Doze mode.",
+            title = "Unrestricted Background Sync",
+            description = "Keeps recurring bill auto-logging and custom schedules reliable even in Doze mode.",
             granted = isIgnoringBattery,
             buttonLabel = "Allow Unrestricted",
             tag = "onboarding_grant_battery",
@@ -496,57 +529,108 @@ private fun SecurityAndStylePage(
         Text(
             text = "Private & Uniquely Yours",
             style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
         )
         Text(
-            text = "Your financial data stays 100% local in encrypted device storage with instant JSON backup anytime.",
+            text = "Everything stays encrypted on your device. Choose a signature color palette and secure your vault with biometrics.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        // Biometric Card: 24dp outer radius - 16dp padding = 8dp optical nested radius
+        // Elevated Biometric Vault Card
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth()
+            shape = RoundedCornerShape(28.dp),
+            color = if (preferences.biometricLockEnabled) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (canUseBiometrics) {
+                        Modifier
+                            .clip(RoundedCornerShape(28.dp))
+                            .clickable { onToggleBiometric(!preferences.biometricLockEnabled) }
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .padding(16.dp),
+                    .padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Fingerprint,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(ExpressiveBadgeBurst)
+                        .background(
+                            if (preferences.biometricLockEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            }
                         )
-                    }
+                ) {
+                    Icon(
+                        imageVector = if (preferences.biometricLockEnabled) Icons.Rounded.Lock else Icons.Rounded.Fingerprint,
+                        contentDescription = null,
+                        tint = if (preferences.biometricLockEnabled) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
+                        modifier = Modifier.size(26.dp)
+                    )
                 }
                 Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Biometric App Lock",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Biometric Vault Lock",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (preferences.biometricLockEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            }
+                        ) {
+                            Text(
+                                text = if (preferences.biometricLockEnabled) "Protected" else "Optional",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (preferences.biometricLockEnabled) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                     Text(
                         text = if (canUseBiometrics) {
-                            "Optional · Protect your ledger with fingerprint or PIN"
+                            "Lock with fingerprint, face, or device PIN (auto-locks 30s after leaving)"
                         } else {
-                            "Biometrics not enrolled on this device"
+                            "Enroll a screen lock or fingerprint in system settings to enable"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 Switch(
                     checked = preferences.biometricLockEnabled,
                     onCheckedChange = onToggleBiometric,
@@ -556,84 +640,125 @@ private fun SecurityAndStylePage(
             }
         }
 
-        // Accent Palette Preview
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+        // Gorgeous Tri-Color Palette Showcase
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(ExpressiveBadgeScallop)
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Palette,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
                     Text(
-                        text = "Pick an Expressive Palette",
+                        text = "Signature Color Palettes",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
+                    Text(
+                        text = "Tap any palette to preview live across FinFlow",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AccentPalette.entries.forEach { palette ->
-                        val active = !preferences.useDynamicColor && preferences.accentPalette == palette
+            }
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(end = 6.dp)
+            ) {
+                items(AccentPalette.entries) { palette ->
+                    val active = !preferences.useDynamicColor && preferences.accentPalette == palette
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .width(148.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .then(
+                                if (active) {
+                                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(22.dp))
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .clickable { onSelectPalette(palette) }
+                            .testTag("onboarding_palette_${palette.name.lowercase()}")
+                    ) {
                         Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .weight(1f)
-                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { onSelectPalette(palette) }
-                                .padding(vertical = 8.dp)
-                                .testTag("onboarding_palette_${palette.name.lowercase()}")
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(palette.seedHex))
-                                    .then(
-                                        if (active) {
-                                            Modifier.border(
-                                                3.dp,
-                                                MaterialTheme.colorScheme.onSurface,
-                                                CircleShape
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(
+                                                Color(palette.seedHex),
+                                                Color(palette.secondaryHex),
+                                                Color(palette.tertiaryHex)
                                             )
-                                        } else {
-                                            Modifier
-                                        }
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (active) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = "Selected",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
+                                        )
                                     )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Box(Modifier.size(12.dp).clip(CircleShape).background(Color(palette.seedHex)).border(1.dp, Color.White, CircleShape))
+                                    Box(Modifier.size(12.dp).clip(CircleShape).background(Color(palette.secondaryHex)).border(1.dp, Color.White, CircleShape))
+                                    Box(Modifier.size(12.dp).clip(CircleShape).background(Color(palette.tertiaryHex)).border(1.dp, Color.White, CircleShape))
+                                }
+                                if (active) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color.White,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .size(20.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = "Selected",
+                                                tint = Color(palette.seedHex),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = palette.label.substringBefore(" "),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                color = if (active) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = palette.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = palette.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -653,7 +778,6 @@ private fun PermissionCard(
     tag: String,
     onClick: () -> Unit
 ) {
-    // Quiet tonal card: 24dp outer radius - 16dp padding = 8dp optical nested radius
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -665,7 +789,7 @@ private fun PermissionCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = ExpressiveBadgeScallop,
                     color = if (granted) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
@@ -701,7 +825,7 @@ private fun PermissionCard(
             }
 
             Surface(
-                shape = RoundedCornerShape(8.dp),
+                shape = CircleShape,
                 color = if (granted) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
@@ -709,7 +833,7 @@ private fun PermissionCard(
                 }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -745,13 +869,13 @@ private fun PermissionCard(
             ) {
                 FilledTonalButton(
                     onClick = onClick,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .testTag(tag)
                 ) {
-                    Text(buttonLabel)
+                    Text(buttonLabel, fontWeight = FontWeight.Bold)
                 }
             }
         }
