@@ -1,6 +1,10 @@
 package com.example.ui.screens.dashboard
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +47,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -87,11 +93,18 @@ import com.example.ui.components.MonthSelectorBar
 import com.example.ui.components.TransactionRowCard
 import com.example.ui.components.expressiveBounceClick
 import com.example.ui.components.rememberVoiceSpeechController
+import com.example.ui.theme.CornerExtraLargeDp
+import com.example.ui.theme.CornerExtraLargeIncreasedDp
+import com.example.ui.theme.CornerLargeDp
+import com.example.ui.theme.CornerLargeIncreasedDp
+import com.example.ui.theme.CornerMediumDp
+import com.example.ui.theme.CornerSmallDp
 import com.example.ui.theme.ExpressiveBadgeBurst
 import com.example.ui.theme.ExpressiveBadgeClover
 import com.example.ui.theme.ExpressiveBadgeScallop
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
+import com.example.ui.theme.innerCornerRadius
 import com.example.ui.theme.resolvedAccentColor
 import com.example.ui.viewmodel.FinFlowUiState
 
@@ -220,7 +233,7 @@ fun DashboardScreen(
             if (!hasAnyHomeSection) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(CornerExtraLargeDp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -319,8 +332,9 @@ fun DashboardScreen(
             if (prefs.homeShowSmartAdvisory) {
                 item {
                     val advisory = uiState.financialAdvisory
+                    val advisoryInnerRadius = innerCornerRadius(CornerExtraLargeDp, 16.dp)
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(CornerExtraLargeDp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -343,7 +357,7 @@ fun DashboardScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(advisoryInnerRadius))
                                         .background(MaterialTheme.colorScheme.primaryContainer),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -414,21 +428,22 @@ fun DashboardScreen(
                         )
 
                         if (advisory.debtRecommendations.isNotEmpty()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                advisory.debtRecommendations.take(3).forEach { rec ->
-                                    val (pillBg, pillFg) = when (rec.timing) {
-                                        PayoffTimingRecommendation.PAY_NOW ->
-                                            financeColors.incomeContainer to financeColors.onIncomeContainer
-                                        PayoffTimingRecommendation.DEFER_TO_PAYOUT ->
-                                            MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
-                                        PayoffTimingRecommendation.FOLLOW_UP_COLLECT ->
-                                            MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
+                            val topRecs = advisory.debtRecommendations.take(3)
+                            Surface(
+                                shape = RoundedCornerShape(advisoryInnerRadius),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    topRecs.forEachIndexed { recIndex, rec ->
+                                        val (pillBg, pillFg) = when (rec.timing) {
+                                            PayoffTimingRecommendation.PAY_NOW ->
+                                                financeColors.incomeContainer to financeColors.onIncomeContainer
+                                            PayoffTimingRecommendation.DEFER_TO_PAYOUT ->
+                                                MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+                                            PayoffTimingRecommendation.FOLLOW_UP_COLLECT ->
+                                                MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+                                        }
                                         Column(
                                             modifier = Modifier.padding(12.dp),
                                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -451,7 +466,7 @@ fun DashboardScreen(
                                                 ) {
                                                     if (rec.debt.isOverdue()) {
                                                         Surface(
-                                                            shape = RoundedCornerShape(8.dp),
+                                                            shape = RoundedCornerShape(CornerSmallDp),
                                                             color = MaterialTheme.colorScheme.errorContainer
                                                         ) {
                                                             Text(
@@ -464,7 +479,7 @@ fun DashboardScreen(
                                                         }
                                                     }
                                                     Surface(
-                                                        shape = RoundedCornerShape(8.dp),
+                                                        shape = RoundedCornerShape(CornerSmallDp),
                                                         color = pillBg
                                                     ) {
                                                         Text(
@@ -483,6 +498,11 @@ fun DashboardScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
+                                        if (recIndex < topRecs.lastIndex) {
+                                            HorizontalDivider(
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -490,8 +510,8 @@ fun DashboardScreen(
 
                         if (!advisory.aiEnhancedInsight.isNullOrBlank()) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                shape = RoundedCornerShape(advisoryInnerRadius),
+                                color = MaterialTheme.colorScheme.primaryContainer,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -782,13 +802,14 @@ fun DashboardScreen(
                             )
                         }
 
+                        val debtTileRadius = innerCornerRadius(24.dp, 16.dp)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = financeColors.incomeContainer.copy(alpha = 0.65f),
+                                shape = RoundedCornerShape(debtTileRadius),
+                                color = financeColors.incomeContainer,
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("dashboard_owed_to_me_tile")
@@ -800,7 +821,7 @@ fun DashboardScreen(
                                     Text(
                                         text = "Owed to You",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = financeColors.onIncomeContainer.copy(alpha = 0.85f)
+                                        color = financeColors.onIncomeContainer
                                     )
                                     Text(
                                         text = Formatters.formatCompactMoney(uiState.totalOwedToMe, currency),
@@ -815,14 +836,14 @@ fun DashboardScreen(
                                     Text(
                                         text = "${activeOwedToMe.size} ${if (activeOwedToMe.size == 1) "person" else "people"}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = financeColors.onIncomeContainer.copy(alpha = 0.75f)
+                                        color = financeColors.onIncomeContainer.copy(alpha = 0.85f)
                                     )
                                 }
                             }
 
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = financeColors.expenseContainer.copy(alpha = 0.65f),
+                                shape = RoundedCornerShape(debtTileRadius),
+                                color = financeColors.expenseContainer,
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("dashboard_i_owe_tile")
@@ -834,7 +855,7 @@ fun DashboardScreen(
                                     Text(
                                         text = "You Owe",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = financeColors.onExpenseContainer.copy(alpha = 0.85f)
+                                        color = financeColors.onExpenseContainer
                                     )
                                     Text(
                                         text = Formatters.formatCompactMoney(uiState.totalIOweOthers, currency),
@@ -849,7 +870,7 @@ fun DashboardScreen(
                                     Text(
                                         text = "${activeIOwe.size} ${if (activeIOwe.size == 1) "person" else "people"}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = financeColors.onExpenseContainer.copy(alpha = 0.75f)
+                                        color = financeColors.onExpenseContainer.copy(alpha = 0.85f)
                                     )
                                 }
                             }
@@ -901,7 +922,7 @@ fun DashboardScreen(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(CornerExtraLargeDp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -943,7 +964,13 @@ fun DashboardScreen(
                                 }
                             )
 
-                            AnimatedVisibility(visible = selectedDonutCategory != null) {
+                            AnimatedVisibility(
+                                visible = selectedDonutCategory != null,
+                                enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                                    expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                                    shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec())
+                            ) {
                                 val activeCat = selectedDonutCategory
                                 if (activeCat != null) {
                                     val slotIdx = uiState.expenseBreakdown
@@ -1011,7 +1038,7 @@ fun DashboardScreen(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(CornerExtraLargeDp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1042,7 +1069,13 @@ fun DashboardScreen(
                             }
                         )
 
-                        AnimatedVisibility(visible = selectedTrendPoint != null && trendTransactions.isNotEmpty()) {
+                        AnimatedVisibility(
+                            visible = selectedTrendPoint != null && trendTransactions.isNotEmpty(),
+                            enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                                expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                                shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec())
+                        ) {
                             val point = selectedTrendPoint
                             if (point != null) {
                                 Column(
@@ -1288,11 +1321,14 @@ private fun MetricPillarTile(
     modifier: Modifier = Modifier
 ) {
     val numericFont = LocalNumericFontFamily.current
+    val outerRadius = CornerLargeIncreasedDp
+    val innerRadius = innerCornerRadius(outerRadius, 12.dp)
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(outerRadius),
         color = container,
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(outerRadius))
             .clickable(onClick = onClick)
     ) {
         Column(
@@ -1302,7 +1338,7 @@ private fun MetricPillarTile(
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(innerRadius))
                     .background(accent.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -1317,7 +1353,7 @@ private fun MetricPillarTile(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelMedium,
-                    color = onContainer.copy(alpha = 0.8f)
+                    color = onContainer.copy(alpha = 0.85f)
                 )
                 Text(
                     text = amount,

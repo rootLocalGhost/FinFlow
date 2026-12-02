@@ -1,6 +1,7 @@
 package com.example.ui.screens.analytics
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -63,6 +64,7 @@ import com.example.domain.model.TransactionType
 import com.example.domain.model.TransactionWithCategory
 import com.example.domain.util.Formatters
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.example.ui.components.CashFlowTrendCanvasChart
 import com.example.ui.components.CategoryIconMapper
 import com.example.ui.components.ExpressiveAnimatedCardSurface
@@ -70,8 +72,12 @@ import com.example.ui.components.ExpressiveConnectedButtonGroup
 import com.example.ui.components.InteractiveCategoryDonutChart
 import com.example.ui.components.MonthSelectorBar
 import com.example.ui.components.TransactionRowCard
+import com.example.ui.theme.CornerExtraLargeDp
+import com.example.ui.theme.CornerExtraLargeIncreasedDp
+import com.example.ui.theme.CornerLargeIncreasedDp
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
+import com.example.ui.theme.innerCornerRadius
 import com.example.ui.theme.resolvedAccentColor
 import com.example.ui.viewmodel.FinFlowUiState
 import java.util.Calendar
@@ -172,12 +178,15 @@ fun AnalyticsScreen(
                         onJumpCurrentMonth = onJumpCurrentMonth
                     )
 
+                    val heroStart = MaterialTheme.colorScheme.secondary
+                    val heroEnd = MaterialTheme.colorScheme.primary
+                    val isLightHero = (heroStart.luminance() + heroEnd.luminance()) * 0.5f > 0.45f
+                    val heroContent = if (isLightHero) Color(0xFF111318) else Color.White
+                    val heroSecondaryContent = heroContent.copy(alpha = 0.82f)
+
                     ExpressiveAnimatedCardSurface(
-                        shape = RoundedCornerShape(26.dp),
-                        gradientColors = listOf(
-                            MaterialTheme.colorScheme.secondary,
-                            MaterialTheme.colorScheme.primary
-                        )
+                        shape = RoundedCornerShape(CornerExtraLargeDp),
+                        gradientColors = listOf(heroStart, heroEnd)
                     ) {
                         Row(
                             modifier = Modifier
@@ -190,7 +199,7 @@ fun AnalyticsScreen(
                                 Text(
                                     text = "Daily Expense Avg",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White.copy(alpha = 0.85f)
+                                    color = heroSecondaryContent
                                 )
                                 Text(
                                     text = Formatters.formatMoney(dailyExpenseAvg, currency),
@@ -198,7 +207,7 @@ fun AnalyticsScreen(
                                         fontFamily = numericFont,
                                         fontWeight = FontWeight.Bold
                                     ),
-                                    color = Color.White
+                                    color = heroContent
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
@@ -206,12 +215,12 @@ fun AnalyticsScreen(
                                     text = "${uiState.monthSummary.savingsRate.toInt()}% Savings",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = heroContent
                                 )
                                 Text(
                                     text = "${uiState.monthTransactions.size} transactions",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.85f)
+                                    color = heroSecondaryContent
                                 )
                             }
                         }
@@ -226,7 +235,7 @@ fun AnalyticsScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(CornerLargeIncreasedDp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.weight(1f)
                     ) {
@@ -256,7 +265,7 @@ fun AnalyticsScreen(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(CornerLargeIncreasedDp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.weight(1f)
                     ) {
@@ -416,7 +425,11 @@ fun AnalyticsScreen(
                                 drillDownCategory = breakdown.category
                                 showCategorySheet = true
                             }
-                        }
+                        },
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                            placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
+                        )
                     )
                 }
             }
@@ -536,7 +549,7 @@ private fun CategoryDrillDownBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        shape = RoundedCornerShape(topStart = CornerExtraLargeIncreasedDp, topEnd = CornerExtraLargeIncreasedDp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         Column(
@@ -561,7 +574,7 @@ private fun CategoryDrillDownBottomSheet(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(innerCornerRadius(CornerExtraLargeIncreasedDp, 20.dp)))
                             .background(accent.copy(alpha = 0.18f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -637,7 +650,8 @@ private fun CategoryBreakdownBarRow(
     slotIndex: Int,
     currencySymbol: String,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val numericFont = LocalNumericFontFamily.current
     val catColor = breakdown.category.resolvedAccentColor(slotIndex)
@@ -646,20 +660,28 @@ private fun CategoryBreakdownBarRow(
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "category_progress"
     )
-
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = if (isSelected) {
-            catColor.copy(alpha = 0.12f)
+    val containerColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
-        modifier = Modifier
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "category_row_container"
+    )
+    val outerRadius = CornerLargeIncreasedDp
+    val innerIconRadius = innerCornerRadius(outerRadius, 14.dp)
+
+    Surface(
+        shape = RoundedCornerShape(outerRadius),
+        color = containerColor,
+        modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(outerRadius))
             .then(
                 if (isSelected) {
-                    Modifier.border(1.5.dp, catColor, RoundedCornerShape(22.dp))
+                    Modifier.border(1.5.dp, catColor, RoundedCornerShape(outerRadius))
                 } else {
                     Modifier
                 }
@@ -678,7 +700,7 @@ private fun CategoryBreakdownBarRow(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(innerIconRadius))
                         .background(catColor.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center
                 ) {

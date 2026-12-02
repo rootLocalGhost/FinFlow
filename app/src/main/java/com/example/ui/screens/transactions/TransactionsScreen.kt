@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,19 +33,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Color
 import com.example.domain.model.Transaction
 import com.example.domain.model.TransactionType
 import com.example.domain.util.Formatters
 import com.example.ui.components.ExpressiveAnimatedCardSurface
 import com.example.ui.components.MonthSelectorBar
 import com.example.ui.components.TransactionRowCard
+import com.example.ui.theme.CornerExtraLargeDp
+import com.example.ui.theme.CornerLargeIncreasedDp
 import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.viewmodel.FinFlowUiState
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TransactionsScreen(
     uiState: FinFlowUiState,
@@ -119,12 +124,15 @@ fun TransactionsScreen(
                         onJumpCurrentMonth = onJumpCurrentMonth
                     )
 
+                    val heroStart = MaterialTheme.colorScheme.primary
+                    val heroEnd = MaterialTheme.colorScheme.tertiary
+                    val isLightHero = (heroStart.luminance() + heroEnd.luminance()) * 0.5f > 0.45f
+                    val heroContent = if (isLightHero) Color(0xFF111318) else Color.White
+                    val heroSecondaryContent = heroContent.copy(alpha = 0.82f)
+
                     ExpressiveAnimatedCardSurface(
-                        shape = RoundedCornerShape(26.dp),
-                        gradientColors = listOf(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.tertiary
-                        )
+                        shape = RoundedCornerShape(CornerExtraLargeDp),
+                        gradientColors = listOf(heroStart, heroEnd)
                     ) {
                         Row(
                             modifier = Modifier
@@ -137,7 +145,7 @@ fun TransactionsScreen(
                                 Text(
                                     text = "Account Balance",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White.copy(alpha = 0.85f)
+                                    color = heroSecondaryContent
                                 )
                                 Text(
                                     text = Formatters.formatMoney(uiState.monthSummary.netBalance, currency),
@@ -145,7 +153,7 @@ fun TransactionsScreen(
                                         fontFamily = LocalNumericFontFamily.current,
                                         fontWeight = FontWeight.Bold
                                     ),
-                                    color = Color.White
+                                    color = heroContent
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
@@ -153,7 +161,7 @@ fun TransactionsScreen(
                                     text = "${filtered.size} entries",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = heroContent
                                 )
                                 val carryText = if (uiState.monthSummary.openingBalance != 0.0) {
                                     "Carried ${Formatters.formatCompactMoney(uiState.monthSummary.openingBalance, currency, showSign = true)}"
@@ -163,7 +171,7 @@ fun TransactionsScreen(
                                 Text(
                                     text = carryText,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.85f)
+                                    color = heroSecondaryContent
                                 )
                             }
                         }
@@ -190,7 +198,7 @@ fun TransactionsScreen(
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(CornerLargeIncreasedDp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("ledger_search_input")
@@ -223,7 +231,7 @@ fun TransactionsScreen(
             if (groupedByDay.isEmpty()) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(26.dp),
+                        shape = RoundedCornerShape(CornerExtraLargeDp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -284,7 +292,11 @@ fun TransactionsScreen(
                             item = item,
                             currencySymbol = currency,
                             onClick = { onEditTransaction(item.transaction) },
-                            onDelete = { onDeleteTransaction(item.transaction) }
+                            onDelete = { onDeleteTransaction(item.transaction) },
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                                placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
+                            )
                         )
                     }
                 }
