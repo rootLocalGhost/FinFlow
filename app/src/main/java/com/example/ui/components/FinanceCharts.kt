@@ -1,8 +1,12 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +19,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -57,6 +62,8 @@ import com.example.domain.model.Category
 import com.example.domain.model.CategoryBreakdown
 import com.example.domain.model.MonthlyCashFlowPoint
 import com.example.domain.util.Formatters
+import com.example.ui.theme.CornerLargeDp
+import com.example.ui.theme.CornerSmallDp
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.theme.resolvedAccentColor
@@ -216,9 +223,11 @@ fun InteractiveCategoryDonutChart(
                 }
             }
 
+            val centerEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
             // Center Readout
             AnimatedContent(
                 targetState = selectedIndex,
+                transitionSpec = { fadeIn(animationSpec = centerEffectsSpec) togetherWith fadeOut(animationSpec = centerEffectsSpec) },
                 label = "donut_center_readout"
             ) { idx ->
                 val selected = breakdowns.getOrNull(idx)
@@ -267,6 +276,7 @@ fun InteractiveCategoryDonutChart(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        val chipEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
         // Interactive Legend Chips
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -276,25 +286,22 @@ fun InteractiveCategoryDonutChart(
             breakdowns.take(6).forEachIndexed { idx, item ->
                 val isSelected = selectedIndex == idx
                 val dotColor = resolvedColors[idx]
+                val chipBg by animateColorAsState(
+                    targetValue = if (isSelected) dotColor.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    animationSpec = chipEffectsSpec,
+                    label = "donut_chip_bg_$idx"
+                )
                 Surface(
+                    onClick = { toggleSlice(idx) },
                     shape = RoundedCornerShape(50),
-                    color = if (isSelected) {
-                        dotColor.copy(alpha = 0.18f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .then(
-                            if (isSelected) {
-                                Modifier.border(1.5.dp, dotColor, RoundedCornerShape(50))
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .clickable {
-                            toggleSlice(idx)
+                    color = chipBg,
+                    modifier = Modifier.then(
+                        if (isSelected) {
+                            Modifier.border(1.5.dp, dotColor, RoundedCornerShape(50))
+                        } else {
+                            Modifier
                         }
+                    )
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -378,7 +385,7 @@ fun CashFlowTrendCanvasChart(
         if (activePoint != null) {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(CornerLargeDp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -524,23 +531,28 @@ fun CashFlowTrendCanvasChart(
         ) {
             points.forEachIndexed { idx, pt ->
                 val isSelected = idx == selectedIdx
-                Text(
-                    text = pt.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(CornerSmallDp))
                         .clickable {
                             selectedIdx = idx
                             onPointSelected?.invoke(pt)
                         }
                         .padding(horizontal = 6.dp, vertical = 4.dp)
-                )
+                ) {
+                    Text(
+                        text = pt.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
             }
         }
 

@@ -60,6 +60,7 @@ import com.example.domain.model.BalanceCardAnimation
 import com.example.domain.model.BalanceCardGradientPreset
 import com.example.domain.model.UserPreferences
 import com.example.domain.util.Formatters
+import com.example.ui.theme.CornerExtraLargeDp
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.theme.LocalUserPreferences
@@ -205,7 +206,7 @@ fun ExpressiveBalanceCard(
     val twoPi = (2.0 * PI).toFloat()
 
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(CornerExtraLargeDp),
         tonalElevation = 2.dp,
         modifier = modifier
             .fillMaxWidth()
@@ -645,12 +646,10 @@ fun ExpressiveBalanceCard(
 
                     if (!isCompactPreview) {
                         Surface(
+                            onClick = onAddBalanceClick,
                             shape = CircleShape,
                             color = Color.White.copy(alpha = 0.22f),
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable(onClick = onAddBalanceClick)
-                                .testTag("add_balance_button")
+                            modifier = Modifier.testTag("add_balance_button")
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -754,7 +753,7 @@ fun ExpressiveBalanceCard(
 @Composable
 fun ExpressiveAnimatedCardSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(28.dp),
+    shape: Shape = RoundedCornerShape(CornerExtraLargeDp),
     gradientColors: List<Color>? = null,
     preferences: UserPreferences = LocalUserPreferences.current,
     content: @Composable BoxScope.() -> Unit

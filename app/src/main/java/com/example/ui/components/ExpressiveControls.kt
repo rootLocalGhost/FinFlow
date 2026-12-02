@@ -22,13 +22,18 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import com.example.ui.theme.CornerExtraLargeDp
+import com.example.ui.theme.CornerLargeDp
+import com.example.ui.theme.innerCornerRadius
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroup
@@ -114,6 +119,7 @@ fun ExpressiveConnectedButtonGroup(
                         colors = colors,
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .testTag("${tagPrefix}_$index")
                     ) {
                         Text(
@@ -289,6 +295,7 @@ private fun FloatingNavItemsContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveCircularThemeButton(
     icon: ImageVector,
@@ -297,19 +304,53 @@ fun ExpressiveCircularThemeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val motionScheme = MaterialTheme.motionScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "theme_btn_scale"
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "theme_btn_bg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "theme_btn_fg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "theme_btn_border"
+    )
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.clickable(onClick = onClick)
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick
+            )
     ) {
         Surface(
             shape = CircleShape,
-            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            color = containerColor,
+            contentColor = contentColor,
             modifier = Modifier
                 .size(60.dp)
                 .then(
                     if (selected) {
-                        Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                        Modifier.border(2.dp, borderColor, CircleShape)
                     } else Modifier
                 )
         ) {
@@ -330,6 +371,7 @@ fun ExpressiveCircularThemeButton(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressivePaletteCircle(
     primaryColor: Color,
@@ -339,9 +381,33 @@ fun ExpressivePaletteCircle(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val motionScheme = MaterialTheme.motionScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "palette_btn_scale"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "palette_btn_border"
+    )
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.clickable(onClick = onClick)
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick
+            )
     ) {
         Surface(
             shape = CircleShape,
@@ -350,7 +416,7 @@ fun ExpressivePaletteCircle(
                 .size(60.dp)
                 .then(
                     if (selected) {
-                        Modifier.border(2.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                        Modifier.border(2.5.dp, borderColor, CircleShape)
                     } else Modifier
                 )
         ) {
@@ -387,6 +453,7 @@ fun ExpressivePaletteCircle(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveQuickTogglePill(
     icon: ImageVector,
@@ -396,13 +463,30 @@ fun ExpressiveQuickTogglePill(
     modifier: Modifier = Modifier,
     testTag: String = ""
 ) {
+    val motionScheme = MaterialTheme.motionScheme
+    val containerColor by animateColorAsState(
+        targetValue = if (isOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "quick_toggle_bg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isOn) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "quick_toggle_fg"
+    )
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isOn) CornerLargeDp else 26.dp,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "quick_toggle_shape"
+    )
+
     Surface(
         onClick = { onToggle(!isOn) },
-        shape = CircleShape,
-        color = if (isOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (isOn) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(cornerRadius),
+        color = containerColor,
+        contentColor = contentColor,
         modifier = modifier
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .testTag(testTag)
     ) {
         Row(
@@ -433,6 +517,7 @@ fun ExpressiveQuickTogglePill(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveBentoCard(
     title: String,
@@ -444,21 +529,44 @@ fun ExpressiveBentoCard(
     modifier: Modifier = Modifier,
     trailingBadge: String? = null
 ) {
+    val motionScheme = MaterialTheme.motionScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val outerCorner by animateDpAsState(
+        targetValue = if (isPressed) CornerLargeDp else CornerExtraLargeDp,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "bento_corner"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.98f else 1f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "bento_scale"
+    )
+    val cardPadding = 16.dp
+    val innerIconCorner = innerCornerRadius(CornerExtraLargeDp, cardPadding)
+
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(outerCorner),
         color = containerColor,
         contentColor = contentColor,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
+                .padding(cardPadding)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(innerIconCorner),
                     color = contentColor.copy(alpha = 0.15f),
                     modifier = Modifier.size(40.dp)
                 ) {
@@ -520,11 +628,12 @@ fun Modifier.expressiveBounceClick(
         label = "expressive_bounce"
     )
     val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 14.dp else 24.dp,
+        targetValue = if (isPressed) CornerLargeDp else CornerExtraLargeDp,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "expressive_corner_morph"
     )
     this
+        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
         .graphicsLayer {
             scaleX = scale
             scaleY = scale

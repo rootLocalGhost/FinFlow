@@ -7,6 +7,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.CornerExtraLargeDp
 import com.example.ui.theme.ExpressiveBadgeBurst
 import com.example.ui.theme.ExpressiveBadgeScallop
 import kotlinx.coroutines.delay
@@ -147,38 +149,44 @@ fun ExpressiveInAppNotificationHost(
                 fadeOut(animationSpec = effectsSpec)
         ) {
             if (notification != null) {
-                val (containerBg, contentFg, accentBg, icon) = when (notification.tone) {
-                    InAppAlertTone.SUCCESS -> QuadStyle(
-                        MaterialTheme.colorScheme.primaryContainer,
-                        MaterialTheme.colorScheme.onPrimaryContainer,
-                        MaterialTheme.colorScheme.primary,
-                        Icons.Rounded.CheckCircle
+                val style = when (notification.tone) {
+                    InAppAlertTone.SUCCESS -> NotificationStyle(
+                        container = MaterialTheme.colorScheme.primaryContainer,
+                        content = MaterialTheme.colorScheme.onPrimaryContainer,
+                        accent = MaterialTheme.colorScheme.primary,
+                        onAccent = MaterialTheme.colorScheme.onPrimary,
+                        icon = Icons.Rounded.CheckCircle
                     )
-                    InAppAlertTone.WARNING -> QuadStyle(
-                        MaterialTheme.colorScheme.tertiaryContainer,
-                        MaterialTheme.colorScheme.onTertiaryContainer,
-                        MaterialTheme.colorScheme.tertiary,
-                        Icons.Rounded.WarningAmber
+                    InAppAlertTone.WARNING -> NotificationStyle(
+                        container = MaterialTheme.colorScheme.tertiaryContainer,
+                        content = MaterialTheme.colorScheme.onTertiaryContainer,
+                        accent = MaterialTheme.colorScheme.tertiary,
+                        onAccent = MaterialTheme.colorScheme.onTertiary,
+                        icon = Icons.Rounded.WarningAmber
                     )
-                    InAppAlertTone.ERROR -> QuadStyle(
-                        MaterialTheme.colorScheme.errorContainer,
-                        MaterialTheme.colorScheme.onErrorContainer,
-                        MaterialTheme.colorScheme.error,
-                        Icons.Rounded.NotificationsActive
+                    InAppAlertTone.ERROR -> NotificationStyle(
+                        container = MaterialTheme.colorScheme.errorContainer,
+                        content = MaterialTheme.colorScheme.onErrorContainer,
+                        accent = MaterialTheme.colorScheme.error,
+                        onAccent = MaterialTheme.colorScheme.onError,
+                        icon = Icons.Rounded.NotificationsActive
                     )
-                    InAppAlertTone.INFO -> QuadStyle(
-                        MaterialTheme.colorScheme.secondaryContainer,
-                        MaterialTheme.colorScheme.onSecondaryContainer,
-                        MaterialTheme.colorScheme.secondary,
-                        Icons.Rounded.AutoAwesome
+                    InAppAlertTone.INFO -> NotificationStyle(
+                        container = MaterialTheme.colorScheme.secondaryContainer,
+                        content = MaterialTheme.colorScheme.onSecondaryContainer,
+                        accent = MaterialTheme.colorScheme.secondary,
+                        onAccent = MaterialTheme.colorScheme.onSecondary,
+                        icon = Icons.Rounded.AutoAwesome
                     )
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(26.dp),
-                    color = containerBg,
-                    contentColor = contentFg,
-                    shadowElevation = 10.dp,
+                    shape = RoundedCornerShape(CornerExtraLargeDp),
+                    color = style.container,
+                    contentColor = style.content,
+                    tonalElevation = 3.dp,
+                    shadowElevation = 0.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .widthIn(max = 520.dp)
                         .fillMaxWidth()
@@ -194,12 +202,12 @@ fun ExpressiveInAppNotificationHost(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(if (notification.tone == InAppAlertTone.WARNING) ExpressiveBadgeBurst else ExpressiveBadgeScallop)
-                                .background(accentBg)
+                                .background(style.accent)
                         ) {
                             Icon(
-                                imageVector = icon,
+                                imageVector = style.icon,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = style.onAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -216,7 +224,7 @@ fun ExpressiveInAppNotificationHost(
                                 Text(
                                     text = notification.message,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = contentFg.copy(alpha = 0.85f),
+                                    color = style.content.copy(alpha = 0.85f),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -233,7 +241,7 @@ fun ExpressiveInAppNotificationHost(
                                 Text(
                                     text = notification.actionLabel,
                                     fontWeight = FontWeight.Bold,
-                                    color = accentBg
+                                    color = style.accent
                                 )
                             }
                         }
@@ -254,9 +262,10 @@ fun ExpressiveInAppNotificationHost(
     }
 }
 
-private data class QuadStyle(
+private data class NotificationStyle(
     val container: Color,
     val content: Color,
     val accent: Color,
+    val onAccent: Color,
     val icon: ImageVector
 )

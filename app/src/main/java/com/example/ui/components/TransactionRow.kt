@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,11 +40,14 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.model.TransactionType
 import com.example.domain.model.TransactionWithCategory
 import com.example.domain.util.Formatters
+import com.example.ui.theme.CornerLargeIncreasedDp
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
+import com.example.ui.theme.innerCornerRadius
 import com.example.ui.theme.resolvedAccentColor
 import com.example.ui.viewmodel.YearMonthSelection
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MonthSelectorBar(
     selectedMonth: YearMonthSelection,
@@ -74,9 +79,11 @@ fun MonthSelectorBar(
                 )
             }
 
+            val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(50))
                     .clickable(onClick = onJumpCurrentMonth)
                     .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -91,7 +98,7 @@ fun MonthSelectorBar(
                 Spacer(modifier = Modifier.width(8.dp))
                 AnimatedContent(
                     targetState = Formatters.formatMonthYear(selectedMonth.year, selectedMonth.month),
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    transitionSpec = { fadeIn(animationSpec = effectsSpec) togetherWith fadeOut(animationSpec = effectsSpec) },
                     label = "month_label_transition"
                 ) { label ->
                     Text(
@@ -140,25 +147,27 @@ fun TransactionRowCard(
         TransactionType.SAVINGS -> Formatters.formatMoney(item.transaction.amount, currencySymbol)
     }
 
+    val rowPadding = 12.dp
+    val innerIconRadius = innerCornerRadius(CornerLargeIncreasedDp, rowPadding)
+
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        onClick = onClick,
+        shape = RoundedCornerShape(CornerLargeIncreasedDp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick)
             .testTag("transaction_item_${item.transaction.id}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = rowPadding),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(46.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(innerIconRadius))
                     .background(catColor.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
