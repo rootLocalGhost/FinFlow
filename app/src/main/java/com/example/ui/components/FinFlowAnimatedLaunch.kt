@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -43,11 +45,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.ExpressiveBadgeBurst
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Full-screen Material You dynamic-color-matched animated launch experience.
+ * FinFlow v3.0.0 Material 3 Expressive kinetic launch experience.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -62,41 +65,39 @@ fun FinFlowAnimatedLaunchScreen(
     val defaultSpatial = motionScheme.defaultSpatialSpec<Float>()
     val fastSpatial = motionScheme.fastSpatialSpec<Float>()
 
-    val badgeScale = remember { Animatable(0.58f) }
-    val haloProgress = remember { Animatable(0f) }
-    val orbitProgress = remember { Animatable(0f) }
+    val burstScale = remember { Animatable(0.3f) }
+    val burstRotation = remember { Animatable(-28f) }
+    val emblemScale = remember { Animatable(0.55f) }
     val spineReveal = remember { Animatable(0f) }
     val midBarReveal = remember { Animatable(0f) }
     val coinPop = remember { Animatable(0f) }
-    val wordmarkAlpha = remember { Animatable(0f) }
-    val wordmarkOffset = remember { Animatable(22f) }
+    val textReveal = remember { Animatable(0f) }
     val animChoreographyDone = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
         val jobs = listOf(
-            launch { haloProgress.animateTo(1f, animationSpec = slowEffects) },
-            launch { badgeScale.animateTo(1f, animationSpec = defaultSpatial) },
-            launch { orbitProgress.animateTo(1f, animationSpec = slowEffects) },
+            launch { burstScale.animateTo(1f, animationSpec = defaultSpatial) },
+            launch { burstRotation.animateTo(0f, animationSpec = slowEffects) },
+            launch { emblemScale.animateTo(1f, animationSpec = defaultSpatial) },
             launch {
-                delay(40)
+                delay(35)
                 spineReveal.animateTo(1f, animationSpec = defaultSpatial)
             },
             launch {
-                delay(120)
+                delay(95)
                 midBarReveal.animateTo(1f, animationSpec = defaultSpatial)
             },
             launch {
-                delay(200)
+                delay(150)
                 coinPop.animateTo(1f, animationSpec = fastSpatial)
             },
             launch {
-                delay(180)
-                launch { wordmarkAlpha.animateTo(1f, animationSpec = defaultEffects) }
-                launch { wordmarkOffset.animateTo(0f, animationSpec = defaultSpatial) }
+                delay(140)
+                textReveal.animateTo(1f, animationSpec = defaultEffects)
             }
         )
         jobs.forEach { it.join() }
-        delay(60)
+        delay(50)
         animChoreographyDone.snapTo(1f)
     }
 
@@ -107,11 +108,11 @@ fun FinFlowAnimatedLaunchScreen(
     }
 
     val colorScheme = MaterialTheme.colorScheme
-    val auraBrush = Brush.radialGradient(
+    val bgBrush = Brush.radialGradient(
         colors = listOf(
-            colorScheme.primaryContainer.copy(alpha = 0.55f * haloProgress.value),
-            colorScheme.tertiaryContainer.copy(alpha = 0.28f * haloProgress.value),
-            Color.Transparent
+            colorScheme.primaryContainer.copy(alpha = 0.50f * textReveal.value.coerceAtLeast(0.2f)),
+            colorScheme.tertiaryContainer.copy(alpha = 0.22f * textReveal.value.coerceAtLeast(0.2f)),
+            colorScheme.background
         )
     )
 
@@ -119,60 +120,87 @@ fun FinFlowAnimatedLaunchScreen(
         modifier = modifier
             .fillMaxSize()
             .background(colorScheme.background)
+            .background(bgBrush)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = { if (isReadyToDismiss) onLaunchAnimationFinished() }
             )
             .semantics { contentDescription = "FinFlow launching" }
-            .testTag("animated_launch_screen"),
+            .testTag("finflow_animated_launch"),
         contentAlignment = Alignment.Center
     ) {
-        // Ambient Material You breathing glow backdrop
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val radius = size.minDimension * (0.42f + 0.14f * haloProgress.value)
-            drawCircle(
-                brush = auraBrush,
-                radius = radius,
-                center = Offset(size.width * 0.5f, size.height * 0.44f)
-            )
-        }
-
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 32.dp)
+            verticalArrangement = Arrangement.Center
         ) {
-            FinFlowAnimatedLogoMark(
-                size = 136.dp,
-                badgeScale = badgeScale.value,
-                orbitProgress = orbitProgress.value,
-                spineReveal = spineReveal.value,
-                midBarReveal = midBarReveal.value,
-                coinPop = coinPop.value
-            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(168.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(152.dp)
+                        .graphicsLayer {
+                            scaleX = burstScale.value
+                            scaleY = burstScale.value
+                            rotationZ = burstRotation.value
+                            alpha = 0.36f
+                        }
+                        .clip(ExpressiveBadgeBurst)
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(colorScheme.primaryContainer, colorScheme.tertiaryContainer)
+                            )
+                        )
+                )
 
-            Spacer(modifier = Modifier.height(26.dp))
+                FinFlowAnimatedLogoMark(
+                    size = 112.dp,
+                    badgeScale = emblemScale.value,
+                    orbitProgress = burstScale.value,
+                    spineReveal = spineReveal.value,
+                    midBarReveal = midBarReveal.value,
+                    coinPop = coinPop.value
+                )
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.graphicsLayer {
-                    alpha = wordmarkAlpha.value.coerceIn(0f, 1f)
-                    translationY = wordmarkOffset.value
+                    alpha = textReveal.value
+                    translationY = (1f - textReveal.value) * 18f
                 }
             ) {
-                Text(
-                    text = "FinFlow",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onBackground
-                )
-
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "FinFlow",
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = colorScheme.onBackground
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.primary
+                    ) {
+                        Text(
+                            text = "3.0",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
-
                 Surface(
-                    shape = RoundedCornerShape(50),
-                    color = colorScheme.secondaryContainer.copy(alpha = 0.85f)
+                    shape = RoundedCornerShape(999.dp),
+                    color = colorScheme.surfaceContainerHigh
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -185,10 +213,10 @@ fun FinFlowAnimatedLaunchScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Adaptive Personal Finance",
+                            text = "Intelligent Personal Banking",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Medium,
-                            color = colorScheme.onSecondaryContainer
+                            color = colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -222,7 +250,6 @@ fun FinFlowAnimatedLogoMark(
         val h = this.size.height
         val unit = w / 108f
 
-        // Subtle sweeping Material You orbital arc
         val strokePx = 3.2f * unit
         val inset = 4.5f * unit
         drawArc(
@@ -240,7 +267,6 @@ fun FinFlowAnimatedLogoMark(
             scaleY = badgeScale.coerceAtLeast(0.01f),
             pivot = Offset(w / 2f, h / 2f)
         ) {
-            // Squircle adaptive crest matching launcher silhouette
             val badgeMargin = 13f * unit
             val badgeSize = w - badgeMargin * 2f
             drawRoundRect(
@@ -254,7 +280,6 @@ fun FinFlowAnimatedLogoMark(
                 cornerRadius = CornerRadius(24f * unit, 24f * unit)
             )
 
-            // 1. Spine + Top Ascending Wave ("F" pillar + top wing)
             val spineS = spineReveal.coerceIn(0.01f, 1.15f)
             scale(
                 scaleX = spineS,
@@ -276,7 +301,6 @@ fun FinFlowAnimatedLogoMark(
                 drawPath(path = spinePath, color = fgPrimary)
             }
 
-            // 2. Middle Cash-Flow Bar (slides cleanly into position)
             val midOffsetX = (1f - midBarReveal) * (-14f * unit)
             val midAlpha = midBarReveal.coerceIn(0f, 1f)
             translate(left = midOffsetX) {
@@ -288,7 +312,6 @@ fun FinFlowAnimatedLogoMark(
                 )
             }
 
-            // 3. Apex Wealth Coin Orb (expressive spring pop)
             val coinScale = coinPop.coerceIn(0f, 1.25f)
             if (coinScale > 0.02f) {
                 drawCircle(
