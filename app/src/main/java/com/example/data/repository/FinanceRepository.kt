@@ -201,6 +201,7 @@ class FinanceRepository(
 
     suspend fun deleteTransaction(id: Long) = withContext(Dispatchers.IO) {
         transactionDao().deleteTransactionById(id)
+        evaluateBudgetThresholdsForCurrentMonth()
         FinFlowGlanceWidget.requestUpdate(appContext)
     }
 
@@ -250,7 +251,8 @@ class FinanceRepository(
     suspend fun recordPartialDebtPayment(
         debt: DebtOwed,
         paymentAmount: Double,
-        note: String = ""
+        note: String = "",
+        alsoLogToLedger: Boolean = true
     ): DebtOwed = withContext(Dispatchers.IO) {
         val clamped = paymentAmount.coerceAtLeast(0.0).coerceAtMost(debt.remainingAmount.coerceAtLeast(paymentAmount))
         val newPaid = (debt.paidAmount + clamped).coerceAtMost(debt.totalAmount)
@@ -259,6 +261,15 @@ class FinanceRepository(
             paidAmount = if (settled) debt.totalAmount else newPaid,
             isSettled = settled
         )
+        val now = System.currentTimeMillis()
+        val txType = if (debt.direction == com.example.domain.model.DebtDirection.OWED_BY_OTHERS) {
+            TransactionType.INCOME
+        } else {
+            TransactionType.EXPENSE
+        }
+        val categories = if (alsoLogToLedger) categoryDao().getAllCategoriesOnce() else emptyList()
+        val fallbackCategoryId = categories.firstOrNull { it.type == txType }?.id
+
         database.withTransaction {
             debtDao().updateDebt(updatedDebt.toEntity())
             debtPaymentDao().insertPayment(
@@ -266,9 +277,33 @@ class FinanceRepository(
                     debtId = debt.id,
                     amount = clamped,
                     note = note.trim(),
-                    paidAt = System.currentTimeMillis()
+                    paidAt = now
                 )
             )
+            if (alsoLogToLedger && fallbackCategoryId != null && clamped > 0.0) {
+                val baseLabel = if (txType == TransactionType.INCOME) {
+                    "Debt collected · ${debt.personName}"
+                } else {
+                    "Debt repaid · ${debt.personName}"
+                }
+                val fullNote = if (note.isNotBlank()) "$baseLabel (${note.trim()})" else baseLabel
+                transactionDao().insertTransaction(
+                    TransactionEntity(
+                        amount = clamped,
+                        type = txType,
+                        categoryId = fallbackCategoryId,
+                        note = fullNote,
+                        timestamp = now,
+                        createdAt = now
+                    )
+                )
+            }
+        }
+        if (alsoLogToLedger && txType == TransactionType.EXPENSE) {
+            evaluateBudgetThresholdsForCurrentMonth()
+        }
+        if (alsoLogToLedger) {
+            FinFlowGlanceWidget.requestUpdate(appContext)
         }
         updatedDebt
     }
@@ -302,16 +337,50 @@ class FinanceRepository(
         sourceId: Long,
         amount: Double,
         receivedAt: Long,
-        note: String = ""
+        note: String = "",
+        alsoLogToLedger: Boolean = true,
+        sourceName: String = ""
     ): Long = withContext(Dispatchers.IO) {
-        incomeSourceDao().insertPayment(
-            IncomeSourcePaymentEntity(
-                sourceId = sourceId,
-                amount = amount,
-                receivedAt = receivedAt,
-                note = note.trim()
+        val cleanNote = note.trim()
+        val categories = if (alsoLogToLedger) {
+            categoryDao().getAllCategoriesOnce().filter { it.type == TransactionType.INCOME }
+        } else {
+            emptyList()
+        }
+        val matchedCategory = categories.firstOrNull {
+            sourceName.isNotBlank() && it.name.contains(sourceName, ignoreCase = true)
+        } ?: categories.firstOrNull { it.name.equals("Salary", ignoreCase = true) }
+            ?: categories.firstOrNull()
+
+        val paymentId = database.withTransaction {
+            val insertedPaymentId = incomeSourceDao().insertPayment(
+                IncomeSourcePaymentEntity(
+                    sourceId = sourceId,
+                    amount = amount,
+                    receivedAt = receivedAt,
+                    note = cleanNote
+                )
             )
-        )
+            if (alsoLogToLedger && matchedCategory != null && amount > 0.0) {
+                val baseTitle = sourceName.trim().ifEmpty { "Income Payout" }
+                val txNote = if (cleanNote.isNotEmpty()) "$baseTitle · $cleanNote" else baseTitle
+                transactionDao().insertTransaction(
+                    TransactionEntity(
+                        amount = amount,
+                        type = TransactionType.INCOME,
+                        categoryId = matchedCategory.id,
+                        note = txNote,
+                        timestamp = receivedAt,
+                        createdAt = System.currentTimeMillis()
+                    )
+                )
+            }
+            insertedPaymentId
+        }
+        if (alsoLogToLedger) {
+            FinFlowGlanceWidget.requestUpdate(appContext)
+        }
+        paymentId
     }
 
     suspend fun deleteIncomeSourcePayment(paymentId: Long) = withContext(Dispatchers.IO) {
@@ -482,6 +551,16 @@ class FinanceRepository(
                     isExceeded = triggeredLevel == BudgetAlertLevel.EXCEEDED_100,
                     spentFormatted = Formatters.formatMoney(spent, prefs.currencySymbol),
                     limitFormatted = Formatters.formatMoney(budget.monthlyLimit, prefs.currencySymbol)
+                )
+            } else if (!status.isNearingLimit && prevLevel != BudgetAlertLevel.NONE) {
+                preferencesDataStore.clearBudgetMilestonesForCategory(yearMonth, budget.categoryId)
+                budgetAlertStateDao().upsertState(
+                    BudgetAlertStateEntity(
+                        categoryId = budget.categoryId,
+                        yearMonth = yearMonth,
+                        lastNotifiedRank = BudgetAlertLevel.NONE.rank,
+                        updatedAt = System.currentTimeMillis()
+                    )
                 )
             }
         }

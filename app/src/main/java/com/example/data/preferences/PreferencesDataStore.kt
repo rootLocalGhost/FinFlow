@@ -287,6 +287,14 @@ class PreferencesDataStore(private val context: Context) {
         }
     }
 
+    suspend fun clearBudgetMilestonesForCategory(yearMonth: String, categoryId: Long) {
+        val prefix = "$yearMonth:$categoryId:"
+        context.finFlowDataStore.edit { prefs ->
+            val current = prefs[Keys.ALERTED_BUDGET_MILESTONES] ?: emptySet()
+            prefs[Keys.ALERTED_BUDGET_MILESTONES] = current.filterNot { it.startsWith(prefix) }.toSet()
+        }
+    }
+
     suspend fun setLastSeenVersionCode(versionCode: Int) {
         context.finFlowDataStore.edit { it[Keys.LAST_SEEN_VERSION_CODE] = versionCode }
     }
