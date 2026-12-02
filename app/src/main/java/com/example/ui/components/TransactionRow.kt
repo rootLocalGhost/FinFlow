@@ -34,16 +34,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.TransactionType
 import com.example.domain.model.TransactionWithCategory
 import com.example.domain.util.Formatters
+import com.example.ui.theme.CornerFullShape
 import com.example.ui.theme.CornerLargeIncreasedDp
+import com.example.ui.theme.CornerLargeIncreasedShape
+import com.example.ui.theme.FinFlowEmphasizedType
+import com.example.ui.theme.FinFlowSpacing
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
-import com.example.ui.theme.innerCornerRadius
+import com.example.ui.theme.innerCornerShape
 import com.example.ui.theme.resolvedAccentColor
 import com.example.ui.viewmodel.YearMonthSelection
 
@@ -57,7 +60,7 @@ fun MonthSelectorBar(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(50),
+        shape = CornerFullShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier.fillMaxWidth()
     ) {
@@ -83,8 +86,8 @@ fun MonthSelectorBar(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(50))
+                    .heightIn(min = FinFlowSpacing.minTouchTarget)
+                    .clip(CornerFullShape)
                     .clickable(onClick = onJumpCurrentMonth)
                     .padding(horizontal = 14.dp, vertical = 8.dp)
                     .testTag("current_month_label")
@@ -103,8 +106,7 @@ fun MonthSelectorBar(
                 ) { label ->
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = FinFlowEmphasizedType.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -147,12 +149,12 @@ fun TransactionRowCard(
         TransactionType.SAVINGS -> Formatters.formatMoney(item.transaction.amount, currencySymbol)
     }
 
-    val rowPadding = 12.dp
-    val innerIconRadius = innerCornerRadius(CornerLargeIncreasedDp, rowPadding)
+    val rowPadding = FinFlowSpacing.md
+    val iconShape = innerCornerShape(CornerLargeIncreasedDp, rowPadding)
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(CornerLargeIncreasedDp),
+        shape = CornerLargeIncreasedShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
             .fillMaxWidth()
@@ -167,7 +169,7 @@ fun TransactionRowCard(
             Box(
                 modifier = Modifier
                     .size(46.dp)
-                    .clip(RoundedCornerShape(innerIconRadius))
+                    .clip(iconShape)
                     .background(catColor.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -210,9 +212,8 @@ fun TransactionRowCard(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = signedAmount,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = numericFont,
-                        fontWeight = FontWeight.Bold
+                    style = FinFlowEmphasizedType.titleMedium.copy(
+                        fontFamily = numericFont
                     ),
                     color = amountColor
                 )

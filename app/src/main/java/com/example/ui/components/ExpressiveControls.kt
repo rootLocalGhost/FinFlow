@@ -35,7 +35,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.Shape
 import com.example.ui.theme.CornerExtraLargeDp
 import com.example.ui.theme.CornerLargeDp
+import com.example.ui.theme.CornerLargeIncreasedDp
+import com.example.ui.theme.CornerMediumDp
 import com.example.ui.theme.ExpressiveBadgeScallop
+import com.example.ui.theme.FinFlowEmphasizedType
+import com.example.ui.theme.FinFlowSpacing
 import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.theme.innerCornerRadius
 import androidx.compose.foundation.shape.CircleShape
@@ -120,9 +124,9 @@ fun ExpressiveConnectedButtonGroup(
             )
             val cornerRadius by animateDpAsState(
                 targetValue = when {
-                    isPressed -> 12.dp
-                    checked -> 20.dp
-                    else -> 16.dp
+                    isPressed -> CornerMediumDp
+                    checked -> CornerLargeIncreasedDp
+                    else -> CornerLargeDp
                 },
                 animationSpec = motionScheme.fastSpatialSpec(),
                 label = "toggle_corner_$index"
@@ -168,8 +172,7 @@ fun ExpressiveConnectedButtonGroup(
                     }
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
+                        style = if (checked) FinFlowEmphasizedType.labelLarge else MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)
@@ -225,7 +228,7 @@ fun ExpressiveFloatingNavigationBar(
     ) {
         val count = destinations.size.coerceAtLeast(1)
         val availableForItems = (maxWidth - fabReserve - 28.dp).coerceAtLeast(180.dp)
-        val itemWidth = ((availableForItems - (2.dp * (count - 1))) / count).coerceIn(44.dp, 56.dp)
+        val itemWidth = ((availableForItems - (2.dp * (count - 1))) / count).coerceIn(FinFlowSpacing.minTouchTarget, 56.dp)
 
         Row(
             modifier = Modifier
@@ -374,10 +377,14 @@ fun ExpressiveCircularThemeButton(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .defaultMinSize(minWidth = FinFlowSpacing.minTouchTarget, minHeight = FinFlowSpacing.minTouchTarget)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+            }
+            .semantics {
+                this.selected = selected
+                role = Role.RadioButton
             }
             .clickable(
                 interactionSource = interactionSource,
@@ -408,8 +415,7 @@ fun ExpressiveCircularThemeButton(
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            style = if (selected) FinFlowEmphasizedType.labelMedium else MaterialTheme.typography.labelMedium
         )
     }
 }
@@ -441,10 +447,14 @@ fun ExpressivePaletteCircle(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .defaultMinSize(minWidth = FinFlowSpacing.minTouchTarget, minHeight = FinFlowSpacing.minTouchTarget)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+            }
+            .semantics {
+                this.selected = selected
+                role = Role.RadioButton
             }
             .clickable(
                 interactionSource = interactionSource,
@@ -635,8 +645,7 @@ fun ExpressiveBentoCard(
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = FinFlowEmphasizedType.titleMedium,
                     color = contentColor
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -655,8 +664,7 @@ fun ExpressiveBentoCard(
                     ) {
                         Text(
                             text = trailingBadge,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
+                            style = FinFlowEmphasizedType.labelSmall,
                             color = contentColor,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
@@ -685,8 +693,7 @@ fun ExpressiveScreenHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
+                style = FinFlowEmphasizedType.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -733,7 +740,7 @@ fun ExpressiveMetricBentoTile(
     val outerCorner by animateDpAsState(
         targetValue = when {
             isPressed -> CornerLargeDp
-            compact -> 22.dp
+            compact -> CornerLargeIncreasedDp
             else -> CornerExtraLargeDp
         },
         animationSpec = motionScheme.fastSpatialSpec(),
@@ -828,8 +835,7 @@ fun ExpressiveMetricBentoTile(
                     if (compact) {
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            style = if (selected) FinFlowEmphasizedType.labelSmall else MaterialTheme.typography.labelSmall,
                             color = contentColor.copy(alpha = 0.85f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -837,9 +843,8 @@ fun ExpressiveMetricBentoTile(
                     }
                     Text(
                         text = value,
-                        style = (if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall).copy(
-                            fontFamily = numericFont,
-                            fontWeight = FontWeight.Bold
+                        style = (if (compact) FinFlowEmphasizedType.titleMedium else FinFlowEmphasizedType.headlineSmall).copy(
+                            fontFamily = numericFont
                         ),
                         color = contentColor,
                         maxLines = 1,
