@@ -96,7 +96,7 @@ fun FinFlowAnimatedLaunchScreen(
             }
         )
         jobs.forEach { it.join() }
-        delay(220)
+        delay(60)
         animChoreographyDone.snapTo(1f)
     }
 

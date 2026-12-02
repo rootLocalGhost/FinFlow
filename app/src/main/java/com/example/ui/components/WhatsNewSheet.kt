@@ -52,34 +52,29 @@ private data class WhatsNewHighlight(
 
 private val WhatsNewItems = listOf(
     WhatsNewHighlight(
-        icon = Icons.Rounded.DocumentScanner,
-        title = "Multimodal Gemini Coach & Statement Import",
-        description = "Attach camera photos, receipts, voice clips, or PDF/CSV bank statements directly in FinFlow Coach with confirmation-gated ledger actions."
-    ),
-    WhatsNewHighlight(
-        icon = Icons.Rounded.AutoAwesome,
-        title = "Dynamic Gemini Model Selector",
-        description = "Fetch live generateContent models for your personal API key and switch models anytime in Settings."
-    ),
-    WhatsNewHighlight(
-        icon = Icons.Rounded.Language,
-        title = "English & বাংলা (Bangla) Language Switch",
-        description = "Full per-app Bangla localization with Bengali voice digit recognition and localized AI insights."
+        icon = Icons.Rounded.CheckCircle,
+        title = "Smart Bank-Account Overdraft Protection",
+        description = "Whenever an expense, savings transfer, bill, or debt repayment would push your balance negative, FinFlow asks where the funds came from—draw from Savings, log cash income, record borrowed money, or skip."
     ),
     WhatsNewHighlight(
         icon = Icons.Rounded.Brush,
-        title = "Balance Card Studio",
-        description = "Customize your hero wallet card with Mesh Aurora, Breathing Glow, Tilt Parallax, Counter Roll, and multi-stop gradients."
+        title = "Swipeable Month Cards & 3-Up Bento Toggles",
+        description = "Swipe left or right directly on your Balance and Hero cards to switch months, and filter Ledger, Income, Debts, and Analytics with compact 3-up Bento metric toggles."
+    ),
+    WhatsNewHighlight(
+        icon = Icons.Rounded.AutoAwesome,
+        title = "Linked Income & Debt Ledger Sync",
+        description = "Logging an Income Source payout or Debt payment now automatically updates your main ledger and spendable balance (toggleable anytime)."
     ),
     WhatsNewHighlight(
         icon = Icons.Rounded.Insights,
-        title = "Interactive Chart Drill-Downs",
-        description = "Tap any spending slice or cash-flow bar with expressive spring feedback to inspect all matching transactions."
+        title = "Redesigned Control Center Settings",
+        description = "A cleaner FinFlow Settings experience with a live Workspace & Vault status card, horizontal Quick Controls strip, and categorized setting groups."
     ),
     WhatsNewHighlight(
-        icon = Icons.Rounded.NotificationsActive,
-        title = "Persistent 80% & 100% Budget Alerts",
-        description = "Background WorkManager monitoring plus immediate budget checks warn you cleanly without duplicate spam."
+        icon = Icons.Rounded.DocumentScanner,
+        title = "WCAG Contrast, Performance & Security Polish",
+        description = "Auto-adjusted text contrast across all palettes and gradients, 30s biometric background re-lock, Weekly/Biweekly income schedules, and faster off-main-thread ledger math."
     )
 )
 

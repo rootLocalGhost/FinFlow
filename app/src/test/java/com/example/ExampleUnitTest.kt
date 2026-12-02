@@ -522,5 +522,17 @@ class ExampleUnitTest {
         assertEquals(6500.0, summary.cashFlowNet, 0.001)
         assertEquals(22000.0, summary.netBalance, 0.001)
         assertEquals(6000.0, summary.cumulativeSavings, 0.001)
+
+        // Saving 1000 in a month with 0 income/expense reduces spendable netBalance by 1000
+        val savingsOnly = MonthSummary(
+            year = 2026,
+            month = Calendar.DECEMBER,
+            totalIncome = 0.0,
+            totalExpense = 0.0,
+            totalSavings = 1000.0,
+            openingBalance = 0.0,
+            cumulativeSavings = 1000.0
+        )
+        assertEquals(-1000.0, savingsOnly.netBalance, 0.001)
     }
 }
