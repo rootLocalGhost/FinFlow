@@ -65,11 +65,18 @@ class FinFlowGlanceWidget : GlanceAppWidget() {
         val (startMillis, endMillis) = Formatters.monthRangeMillis(year, month)
 
         val prefs = app.preferencesDataStore.getPreferencesOnce()
-        val txs = app.repository.allTransactions.first()
-            .filter { it.transaction.timestamp in startMillis until endMillis }
-        val adjustments = app.repository.allBalanceAdjustments.first()
-            .filter { it.timestamp in startMillis until endMillis }
-            .sumOf { it.deltaAmount }
+        val allTxs = app.repository.allTransactions.first()
+        val allAdj = app.repository.allBalanceAdjustments.first()
+
+        val priorTxs = allTxs.filter { it.transaction.timestamp < startMillis }
+        val priorAdj = allAdj.filter { it.timestamp < startMillis }.sumOf { it.deltaAmount }
+        val priorIncome = priorTxs.filter { it.transaction.type == TransactionType.INCOME }.sumOf { it.transaction.amount }
+        val priorExpense = priorTxs.filter { it.transaction.type == TransactionType.EXPENSE }.sumOf { it.transaction.amount }
+        val priorSavings = priorTxs.filter { it.transaction.type == TransactionType.SAVINGS }.sumOf { it.transaction.amount }
+        val openingBalance = (priorIncome - priorExpense - priorSavings) + priorAdj
+
+        val txs = allTxs.filter { it.transaction.timestamp in startMillis until endMillis }
+        val adjustments = allAdj.filter { it.timestamp in startMillis until endMillis }.sumOf { it.deltaAmount }
 
         val income = txs.filter { it.transaction.type == TransactionType.INCOME }
             .sumOf { it.transaction.amount }
@@ -77,7 +84,7 @@ class FinFlowGlanceWidget : GlanceAppWidget() {
             .sumOf { it.transaction.amount }
         val savings = txs.filter { it.transaction.type == TransactionType.SAVINGS }
             .sumOf { it.transaction.amount }
-        val netBalance = (income - expense - savings) + adjustments
+        val netBalance = openingBalance + (income - expense - savings) + adjustments
 
         return FinFlowWidgetSnapshot(
             monthLabel = Formatters.formatMonthYear(year, month),

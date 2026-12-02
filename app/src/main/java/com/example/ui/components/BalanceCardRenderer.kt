@@ -78,7 +78,8 @@ fun ExpressiveBalanceCard(
     preferences: UserPreferences,
     onAddBalanceClick: () -> Unit,
     modifier: Modifier = Modifier,
-    isCompactPreview: Boolean = false
+    isCompactPreview: Boolean = false,
+    openingBalance: Double = 0.0
 ) {
     val numericFont = LocalNumericFontFamily.current
     val motionScheme = MaterialTheme.motionScheme
@@ -709,7 +710,12 @@ fun ExpressiveBalanceCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val subline = buildString {
-                            append("Cash flow")
+                            if (openingBalance != 0.0) {
+                                append("Carried ")
+                                append(Formatters.formatCompactMoney(openingBalance, currencySymbol, showSign = true))
+                            } else {
+                                append("Cash flow")
+                            }
                             if (balanceAdjustments != 0.0) {
                                 append(" · Adj ")
                                 append(Formatters.formatMoney(balanceAdjustments, currencySymbol, showSign = true))

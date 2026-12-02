@@ -127,13 +127,17 @@ data class FinFlowUiState(
         get() = totalOwedToMe - totalIOweOthers
 
     val filteredLedgerTransactions: List<TransactionWithCategory>
-        get() = monthTransactions.filter { item ->
-            val matchesType = ledgerFilterType == null || item.transaction.type == ledgerFilterType
-            val q = searchQuery.trim()
-            val matchesQuery = q.isEmpty() ||
-                item.category.name.contains(q, ignoreCase = true) ||
-                item.transaction.note.contains(q, ignoreCase = true)
-            matchesType && matchesQuery
+        get() {
+            val (_, endMillis) = Formatters.monthRangeMillis(selectedMonth.year, selectedMonth.month)
+            return allTransactions.filter { item ->
+                val upToSelectedMonth = item.transaction.timestamp < endMillis
+                val matchesType = ledgerFilterType == null || item.transaction.type == ledgerFilterType
+                val q = searchQuery.trim()
+                val matchesQuery = q.isEmpty() ||
+                    item.category.name.contains(q, ignoreCase = true) ||
+                    item.transaction.note.contains(q, ignoreCase = true)
+                upToSelectedMonth && matchesType && matchesQuery
+            }
         }
 
     fun buildFinancialContextSnapshot(): String {
@@ -190,10 +194,10 @@ data class FinFlowUiState(
 
         return """
             User's live FinFlow snapshot for $monthLabel (Currency: ${preferences.currencyCode} $sym):
-            - Current Wallet Balance: ${Formatters.formatMoney(monthSummary.netBalance, sym)} (Manual Adjustments: ${Formatters.formatMoney(monthSummary.balanceAdjustments, sym, showSign = true)})
-            - Total Income: ${Formatters.formatMoney(monthSummary.totalIncome, sym)}
-            - Total Expense: ${Formatters.formatMoney(monthSummary.totalExpense, sym)}
-            - Total Savings: ${Formatters.formatMoney(monthSummary.totalSavings, sym)} (Savings rate: ${monthSummary.savingsRate.toInt()}%)
+            - Current Account Balance: ${Formatters.formatMoney(monthSummary.netBalance, sym)} (Carried-over Opening Balance: ${Formatters.formatMoney(monthSummary.openingBalance, sym)}, Month Adjustments: ${Formatters.formatMoney(monthSummary.balanceAdjustments, sym, showSign = true)})
+            - Month Income: ${Formatters.formatMoney(monthSummary.totalIncome, sym)}
+            - Month Expense: ${Formatters.formatMoney(monthSummary.totalExpense, sym)}
+            - Cumulative Savings: ${Formatters.formatMoney(monthSummary.cumulativeSavings, sym)} (This Month: ${Formatters.formatMoney(monthSummary.totalSavings, sym)}, Savings rate: ${monthSummary.savingsRate.toInt()}%)
             - Safe Discretionary Spend Headroom: ${Formatters.formatMoney(financialAdvisory.safeDiscretionaryBudget, sym)}
             - Top Spending Categories: $topCategories
             - Monthly Budgets: $budgetAlertsText
@@ -332,6 +336,21 @@ class FinFlowViewModel(
         val (budgets, debts) = base.budgetsDebts
 
         val (startMillis, endMillis) = Formatters.monthRangeMillis(selectedMonth.year, selectedMonth.month)
+        val priorTx = allTx.filter { it.transaction.timestamp < startMillis }
+        val priorAdjSum = extra.adjustments
+            .filter { it.timestamp < startMillis }
+            .sumOf { it.deltaAmount }
+        val priorIncome = priorTx
+            .filter { it.transaction.type == TransactionType.INCOME }
+            .sumOf { it.transaction.amount }
+        val priorExpense = priorTx
+            .filter { it.transaction.type == TransactionType.EXPENSE }
+            .sumOf { it.transaction.amount }
+        val priorSavings = priorTx
+            .filter { it.transaction.type == TransactionType.SAVINGS }
+            .sumOf { it.transaction.amount }
+        val openingBalance = (priorIncome - priorExpense - priorSavings) + priorAdjSum
+
         val monthTx = allTx.filter { it.transaction.timestamp in startMillis until endMillis }
         val monthAdj = extra.adjustments.filter { it.timestamp in startMillis until endMillis }
         val adjustmentSum = monthAdj.sumOf { it.deltaAmount }
@@ -352,7 +371,9 @@ class FinFlowViewModel(
             totalIncome = totalIncome,
             totalExpense = totalExpense,
             totalSavings = totalSavings,
-            balanceAdjustments = adjustmentSum
+            balanceAdjustments = adjustmentSum,
+            openingBalance = openingBalance,
+            cumulativeSavings = priorSavings + totalSavings
         )
 
         val expenseBreakdown = computeBreakdown(monthTx, TransactionType.EXPENSE)

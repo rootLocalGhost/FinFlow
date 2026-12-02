@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CardGiftcard
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.ShoppingBasket
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Subscriptions
-import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Umbrella
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,7 +46,7 @@ object CategoryIconMapper {
         "work" to Icons.Rounded.Work,
         "laptop" to Icons.Rounded.Laptop,
         "storefront" to Icons.Rounded.Storefront,
-        "trending_up" to Icons.Rounded.TrendingUp,
+        "trending_up" to Icons.AutoMirrored.Rounded.TrendingUp,
         "card_giftcard" to Icons.Rounded.CardGiftcard,
         "shield" to Icons.Rounded.Shield,
         "flight" to Icons.Rounded.Flight,

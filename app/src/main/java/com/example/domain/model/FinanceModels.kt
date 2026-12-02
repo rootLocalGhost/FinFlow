@@ -62,13 +62,15 @@ data class MonthSummary(
     val totalIncome: Double = 0.0,
     val totalExpense: Double = 0.0,
     val totalSavings: Double = 0.0,
-    val balanceAdjustments: Double = 0.0
+    val balanceAdjustments: Double = 0.0,
+    val openingBalance: Double = 0.0,
+    val cumulativeSavings: Double = totalSavings
 ) {
     val cashFlowNet: Double
         get() = totalIncome - totalExpense - totalSavings
 
     val netBalance: Double
-        get() = cashFlowNet + balanceAdjustments
+        get() = openingBalance + cashFlowNet + balanceAdjustments
 
     val savingsRate: Float
         get() = if (totalIncome > 0.0) {

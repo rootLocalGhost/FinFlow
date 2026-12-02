@@ -262,6 +262,7 @@ fun DashboardScreen(
                         savingsRate = summary.savingsRate,
                         currencySymbol = currency,
                         preferences = prefs,
+                        openingBalance = summary.openingBalance,
                         onAddBalanceClick = { showAddBalanceSheet = true }
                     )
                 }
@@ -300,7 +301,7 @@ fun DashboardScreen(
                         )
                         MetricPillarTile(
                             title = stringResource(R.string.savings_label),
-                            amount = Formatters.formatCompactMoney(summary.totalSavings, currency),
+                            amount = Formatters.formatCompactMoney(summary.cumulativeSavings, currency),
                             icon = Icons.Rounded.Savings,
                             accent = financeColors.savings,
                             container = financeColors.savingsContainer,
@@ -1113,7 +1114,8 @@ fun DashboardScreen(
                     }
                 }
 
-                if (uiState.monthTransactions.isEmpty()) {
+                val recentItems = (uiState.monthTransactions.ifEmpty { uiState.allTransactions }).take(5)
+                if (recentItems.isEmpty()) {
                     item {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -1127,7 +1129,7 @@ fun DashboardScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "No transactions this month",
+                                    text = "No transactions yet",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1136,7 +1138,7 @@ fun DashboardScreen(
                     }
                 } else {
                     items(
-                        items = uiState.monthTransactions.take(5),
+                        items = recentItems,
                         key = { it.transaction.id }
                     ) { item ->
                         TransactionRowCard(

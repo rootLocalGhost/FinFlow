@@ -17,8 +17,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.FilterChip
@@ -135,12 +135,12 @@ fun TransactionsScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = "Net Cash Flow",
+                                    text = "Account Balance",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Color.White.copy(alpha = 0.85f)
                                 )
                                 Text(
-                                    text = Formatters.formatMoney(uiState.monthSummary.cashFlowNet, currency, showSign = true),
+                                    text = Formatters.formatMoney(uiState.monthSummary.netBalance, currency),
                                     style = MaterialTheme.typography.headlineSmall.copy(
                                         fontFamily = LocalNumericFontFamily.current,
                                         fontWeight = FontWeight.Bold
@@ -155,8 +155,13 @@ fun TransactionsScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
                                 )
+                                val carryText = if (uiState.monthSummary.openingBalance != 0.0) {
+                                    "Carried ${Formatters.formatCompactMoney(uiState.monthSummary.openingBalance, currency, showSign = true)}"
+                                } else {
+                                    "Spent ${Formatters.formatCompactMoney(uiState.monthSummary.totalExpense, currency)}"
+                                }
                                 Text(
-                                    text = "Spent ${Formatters.formatCompactMoney(uiState.monthSummary.totalExpense, currency)}",
+                                    text = carryText,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color.White.copy(alpha = 0.85f)
                                 )
@@ -232,7 +237,7 @@ fun TransactionsScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.ReceiptLong,
+                                imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(38.dp)

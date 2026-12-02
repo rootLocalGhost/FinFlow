@@ -28,9 +28,13 @@ object Formatters {
         return "$prefix$formatted"
     }
 
-    fun formatCompactMoney(amount: Double, symbol: String): String {
+    fun formatCompactMoney(amount: Double, symbol: String, showSign: Boolean = false): String {
         val absVal = abs(amount)
-        val sign = if (amount < 0) "-" else ""
+        val sign = when {
+            amount < 0 -> "-"
+            showSign && amount > 0 -> "+"
+            else -> ""
+        }
         return when {
             absVal >= 1_000_000 -> "$sign$symbol${String.format(Locale.US, "%.1fM", absVal / 1_000_000)}"
             absVal >= 10_000 -> "$sign$symbol${String.format(Locale.US, "%.1fK", absVal / 1_000)}"

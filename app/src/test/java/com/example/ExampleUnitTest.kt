@@ -506,4 +506,21 @@ class ExampleUnitTest {
         assertTrue(advisory.debtRecommendations.first().headline.startsWith("Overdue:"))
         assertEquals(overdueReceivable.id, advisory.debtRecommendations.first().debt.id)
     }
+
+    @Test
+    fun monthSummary_carriesOverOpeningBalanceAndCumulativeSavings() {
+        val summary = MonthSummary(
+            year = 2026,
+            month = Calendar.DECEMBER,
+            totalIncome = 10000.0,
+            totalExpense = 2500.0,
+            totalSavings = 1000.0,
+            balanceAdjustments = 500.0,
+            openingBalance = 15000.0,
+            cumulativeSavings = 6000.0
+        )
+        assertEquals(6500.0, summary.cashFlowNet, 0.001)
+        assertEquals(22000.0, summary.netBalance, 0.001)
+        assertEquals(6000.0, summary.cumulativeSavings, 0.001)
+    }
 }
