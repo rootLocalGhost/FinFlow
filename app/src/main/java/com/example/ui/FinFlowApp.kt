@@ -88,6 +88,7 @@ import com.example.ui.components.FinFlowAnimatedLaunchScreen
 import com.example.ui.components.FloatingNavDestination
 import com.example.ui.components.GeminiFloatingWidget
 import com.example.ui.components.InAppAlertTone
+import com.example.ui.components.OverdraftFundingBottomSheet
 import com.example.ui.components.QuickEntryBottomSheet
 import com.example.ui.components.WhatsNewBottomSheet
 import com.example.ui.components.rememberExpressiveNotificationController
@@ -137,24 +138,37 @@ private data class NavTabItem(
     val testTag: String
 )
 
-private fun routeTabIndex(destination: NavDestination?): Int = when {
-    destination == null -> 0
-    destination.hasRoute(DashboardRoute::class) -> 0
-    destination.hasRoute(AnalyticsRoute::class) -> 0
-    destination.hasRoute(TransactionsRoute::class) -> 1
-    destination.hasRoute(IncomeSourcesRoute::class) -> 2
-    destination.hasRoute(OwedMoneyRoute::class) -> 3
-    destination.hasRoute(AssistantRoute::class) -> 4
-    destination.hasRoute(SettingsRoute::class) -> 5
-    destination.hasRoute(DisplaySettingsRoute::class) -> 5
-    destination.hasRoute(AppearanceSettingsRoute::class) -> 5
-    destination.hasRoute(AiSettingsRoute::class) -> 5
-    destination.hasRoute(NavigationSettingsRoute::class) -> 5
-    destination.hasRoute(DataSecurityRoute::class) -> 5
-    destination.hasRoute(BudgetSettingsRoute::class) -> 5
-    destination.hasRoute(CustomNotificationsRoute::class) -> 5
-    destination.hasRoute(RecurringBillsRoute::class) -> 5
-    else -> 0
+private fun routeTabIndex(
+    destination: NavDestination?,
+    tabOrder: List<NavTabId> = NavTabId.entries
+): Int {
+    if (destination == null) return 0
+    val navTabId = when {
+        destination.hasRoute(DashboardRoute::class) -> NavTabId.DASHBOARD
+        destination.hasRoute(AnalyticsRoute::class) -> NavTabId.DASHBOARD
+        destination.hasRoute(TransactionsRoute::class) -> NavTabId.TRANSACTIONS
+        destination.hasRoute(IncomeSourcesRoute::class) -> NavTabId.INCOME
+        destination.hasRoute(OwedMoneyRoute::class) -> NavTabId.OWED
+        else -> null
+    }
+    if (navTabId != null) {
+        val idx = tabOrder.indexOf(navTabId)
+        return if (idx >= 0) idx else 0
+    }
+    return when {
+        destination.hasRoute(AssistantRoute::class) -> tabOrder.size
+        destination.hasRoute(ConversationsRoute::class) -> tabOrder.size
+        destination.hasRoute(SettingsRoute::class) -> tabOrder.size + 1
+        destination.hasRoute(DisplaySettingsRoute::class) -> tabOrder.size + 1
+        destination.hasRoute(AppearanceSettingsRoute::class) -> tabOrder.size + 1
+        destination.hasRoute(AiSettingsRoute::class) -> tabOrder.size + 1
+        destination.hasRoute(NavigationSettingsRoute::class) -> tabOrder.size + 1
+        destination.hasRoute(DataSecurityRoute::class) -> tabOrder.size + 1
+        destination.hasRoute(BudgetSettingsRoute::class) -> tabOrder.size + 1
+        destination.hasRoute(CustomNotificationsRoute::class) -> tabOrder.size + 1
+        destination.hasRoute(RecurringBillsRoute::class) -> tabOrder.size + 1
+        else -> 0
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -167,6 +181,7 @@ fun FinFlowApp(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val quickEntryState by viewModel.quickEntrySheet.collectAsStateWithLifecycle()
+    val pendingOverdraftPrompt by viewModel.pendingOverdraftPrompt.collectAsStateWithLifecycle()
     val isUnlocked by viewModel.isUnlocked.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val notificationController = rememberExpressiveNotificationController()
@@ -292,6 +307,15 @@ fun FinFlowApp(
                             )
                         }
 
+                        pendingOverdraftPrompt?.let { prompt ->
+                            OverdraftFundingBottomSheet(
+                                prompt = prompt,
+                                currencySymbol = uiState.preferences.currencySymbol,
+                                onDismiss = viewModel::dismissOverdraftPrompt,
+                                onResolve = viewModel::resolveOverdraft
+                            )
+                        }
+
                         if (showWhatsNewSheet && !showAnimatedLaunch) {
                             WhatsNewBottomSheet(
                                 onDismiss = {
@@ -394,9 +418,13 @@ private fun MainAdaptiveShell(
         }
     }
 
-    LaunchedEffect(launchChatSignal) {
+    LaunchedEffect(launchChatSignal, uiState.preferences.showFloatingGeminiPill) {
         if (launchChatSignal > 0) {
-            isGeminiChatOpen = true
+            if (uiState.preferences.showFloatingGeminiPill) {
+                isGeminiChatOpen = true
+            } else {
+                navigateToTab(AssistantRoute)
+            }
         }
     }
 
@@ -438,7 +466,25 @@ private fun MainAdaptiveShell(
             if (useNavigationRail) {
                 NavigationRail(
                     modifier = Modifier.fillMaxHeight(),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    header = {
+                        if (showQuickLogAction) {
+                            FloatingToolbarDefaults.VibrantFloatingActionButton(
+                                onClick = { viewModel.openQuickEntry() },
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier
+                                    .padding(top = 8.dp, bottom = 8.dp)
+                                    .size(56.dp)
+                                    .testTag("rail_quick_log_fab")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = stringResource(R.string.fab_quick_log)
+                                )
+                            }
+                        }
+                    }
                 ) {
                     tabs.forEach { tab ->
                         val selected = currentDestination?.hasRoute(tab.route::class) == true
@@ -464,6 +510,19 @@ private fun MainAdaptiveShell(
                             modifier = Modifier.testTag(tab.testTag)
                         )
                     }
+                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+                    NavigationRailItem(
+                        selected = isSettingsRoute,
+                        onClick = { navigateToTab(SettingsRoute) },
+                        icon = {
+                            Icon(
+                                imageVector = if (isSettingsRoute) Icons.Rounded.Settings else Icons.Outlined.Settings,
+                                contentDescription = "Settings"
+                            )
+                        },
+                        label = { Text("Settings") },
+                        modifier = Modifier.testTag("nav_settings_rail")
+                    )
                 }
             }
 
@@ -482,8 +541,9 @@ private fun MainAdaptiveShell(
                         navController = navController,
                         startDestination = DashboardRoute,
                         enterTransition = {
-                            val fromIdx = routeTabIndex(initialState.destination)
-                            val toIdx = routeTabIndex(targetState.destination)
+                            val order = uiState.preferences.navTabOrder
+                            val fromIdx = routeTabIndex(initialState.destination, order)
+                            val toIdx = routeTabIndex(targetState.destination, order)
                             if (fromIdx != toIdx) {
                                 val dir = if (toIdx > fromIdx) {
                                     AnimatedContentTransitionScope.SlideDirection.Left
@@ -498,8 +558,9 @@ private fun MainAdaptiveShell(
                             }
                         },
                         exitTransition = {
-                            val fromIdx = routeTabIndex(initialState.destination)
-                            val toIdx = routeTabIndex(targetState.destination)
+                            val order = uiState.preferences.navTabOrder
+                            val fromIdx = routeTabIndex(initialState.destination, order)
+                            val toIdx = routeTabIndex(targetState.destination, order)
                             if (fromIdx != toIdx) {
                                 val dir = if (toIdx > fromIdx) {
                                     AnimatedContentTransitionScope.SlideDirection.Left
@@ -513,8 +574,9 @@ private fun MainAdaptiveShell(
                             }
                         },
                         popEnterTransition = {
-                            val fromIdx = routeTabIndex(initialState.destination)
-                            val toIdx = routeTabIndex(targetState.destination)
+                            val order = uiState.preferences.navTabOrder
+                            val fromIdx = routeTabIndex(initialState.destination, order)
+                            val toIdx = routeTabIndex(targetState.destination, order)
                             if (fromIdx != toIdx) {
                                 val dir = if (toIdx > fromIdx) {
                                     AnimatedContentTransitionScope.SlideDirection.Left
@@ -529,8 +591,9 @@ private fun MainAdaptiveShell(
                             }
                         },
                         popExitTransition = {
-                            val fromIdx = routeTabIndex(initialState.destination)
-                            val toIdx = routeTabIndex(targetState.destination)
+                            val order = uiState.preferences.navTabOrder
+                            val fromIdx = routeTabIndex(initialState.destination, order)
+                            val toIdx = routeTabIndex(targetState.destination, order)
                             if (fromIdx != toIdx) {
                                 val dir = if (toIdx > fromIdx) {
                                     AnimatedContentTransitionScope.SlideDirection.Left
@@ -588,7 +651,8 @@ private fun MainAdaptiveShell(
                                 onSearchQueryChange = viewModel::updateSearchQuery,
                                 onFilterTypeChange = viewModel::updateLedgerFilter,
                                 onEditTransaction = { tx -> viewModel.openQuickEntry(editing = tx) },
-                                onDeleteTransaction = viewModel::deleteTransaction
+                                onDeleteTransaction = viewModel::deleteTransaction,
+                                onOpenSettings = { navigateToTab(SettingsRoute) }
                             )
                         }
                         composable<IncomeSourcesRoute> {
@@ -603,9 +667,16 @@ private fun MainAdaptiveShell(
                                 currencySymbol = uiState.preferences.currencySymbol,
                                 selectedMonthLabel = monthLabel,
                                 onSaveIncomeSource = viewModel::saveIncomeSource,
-                                onToggleActive = viewModel::toggleIncomeSourceActive,
                                 onDeleteIncomeSource = viewModel::deleteIncomeSource,
-                                onLogPayment = viewModel::logIncomeSourcePayment,
+                                onLogPayment = { source, amount, receivedAt, note, alsoLogToLedger ->
+                                    viewModel.logIncomeSourcePayment(
+                                        source = source,
+                                        amount = amount,
+                                        receivedAt = receivedAt,
+                                        note = note,
+                                        alsoLogToLedger = alsoLogToLedger
+                                    )
+                                },
                                 onDeletePayment = viewModel::deleteIncomeSourcePayment
                             )
                         }
@@ -617,7 +688,14 @@ private fun MainAdaptiveShell(
                                 totalIOweOthers = uiState.totalIOweOthers,
                                 currencySymbol = uiState.preferences.currencySymbol,
                                 onSaveDebt = viewModel::saveDebtOwed,
-                                onRecordPayment = viewModel::recordDebtPayment,
+                                onRecordPayment = { debt, amount, note, alsoLogToLedger ->
+                                    viewModel.recordDebtPayment(
+                                        debt = debt,
+                                        paymentAmount = amount,
+                                        note = note,
+                                        alsoLogToLedger = alsoLogToLedger
+                                    )
+                                },
                                 onReopenDebt = viewModel::reopenDebt,
                                 onDeleteDebt = viewModel::deleteDebtOwed
                             )
