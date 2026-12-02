@@ -92,22 +92,31 @@ import com.example.ui.components.ExpressiveMetricBentoTile
 import com.example.ui.components.ExpressiveScreenHeader
 import com.example.ui.components.InteractiveCategoryDonutChart
 import com.example.ui.components.MonthSelectorBar
+import com.example.ui.components.SafeToSpendPulseCard
 import com.example.ui.components.TransactionRowCard
 import com.example.ui.components.expressiveBounceClick
 import com.example.ui.components.rememberVoiceSpeechController
 import com.example.ui.theme.CornerExtraLargeDp
 import com.example.ui.theme.CornerExtraLargeIncreasedDp
+import com.example.ui.theme.CornerExtraLargeIncreasedTopShape
+import com.example.ui.theme.CornerExtraLargeShape
 import com.example.ui.theme.CornerLargeDp
 import com.example.ui.theme.CornerLargeIncreasedDp
+import com.example.ui.theme.CornerLargeIncreasedShape
+import com.example.ui.theme.CornerLargeShape
 import com.example.ui.theme.CornerMediumDp
 import com.example.ui.theme.CornerSmallDp
+import com.example.ui.theme.CornerSmallShape
 import com.example.ui.theme.ExpressiveBadgeBurst
 import com.example.ui.theme.ExpressiveBadgeClover
 import com.example.ui.theme.ExpressiveBadgeHexScallop
 import com.example.ui.theme.ExpressiveBadgeScallop
+import com.example.ui.theme.FinFlowEmphasizedType
+import com.example.ui.theme.FinFlowSpacing
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.theme.innerCornerRadius
+import com.example.ui.theme.innerCornerShape
 import com.example.ui.theme.resolvedAccentColor
 import com.example.ui.viewmodel.FinFlowUiState
 
@@ -170,14 +179,9 @@ fun DashboardScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp)
+                .widthIn(max = FinFlowSpacing.maxContentWidth)
                 .testTag("dashboard_screen"),
-            contentPadding = PaddingValues(
-                start = 18.dp,
-                end = 18.dp,
-                top = 12.dp,
-                bottom = 124.dp
-            ),
+            contentPadding = FinFlowSpacing.topLevelScreenPadding,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Expressive Editorial Header
@@ -352,6 +356,18 @@ fun DashboardScreen(
                             )
                         }
                     }
+                }
+            }
+
+            // Daily Safe-to-Spend & Monthly Pace Pulse Card
+            if (prefs.homeShowQuickMetrics || prefs.homeShowBalanceCard) {
+                item {
+                    SafeToSpendPulseCard(
+                        selectedMonth = uiState.selectedMonth,
+                        monthSummary = summary,
+                        recurringBills = uiState.recurringBills,
+                        currencySymbol = currency
+                    )
                 }
             }
 
@@ -1245,22 +1261,21 @@ private fun AddBalanceAdjustmentSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        shape = CornerExtraLargeIncreasedTopShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = FinFlowSpacing.xl)
                 .navigationBarsPadding()
-                .padding(bottom = 20.dp)
+                .padding(bottom = FinFlowSpacing.xl)
                 .testTag("add_balance_sheet"),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(FinFlowSpacing.md)
         ) {
             Text(
                 text = "Adjust Wallet Balance",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                style = FinFlowEmphasizedType.headlineSmall
             )
             Text(
                 text = "Inject starting cash or untracked funds directly into Current Balance without creating a formal income transaction.",
@@ -1287,7 +1302,7 @@ private fun AddBalanceAdjustmentSheet(
                 label = { Text("Amount ($currencySymbol)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                shape = RoundedCornerShape(16.dp),
+                shape = CornerLargeShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("add_balance_amount_input")
@@ -1299,7 +1314,7 @@ private fun AddBalanceAdjustmentSheet(
                 label = { Text("Reason (optional)") },
                 placeholder = { Text("e.g. Opening wallet cash, reconciliation") },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = CornerLargeShape,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -1309,7 +1324,7 @@ private fun AddBalanceAdjustmentSheet(
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = CornerLargeIncreasedShape,
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp)
@@ -1321,7 +1336,7 @@ private fun AddBalanceAdjustmentSheet(
                         onSave(signedDelta, note)
                     },
                     enabled = parsedAmount > 0.0,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = CornerLargeIncreasedShape,
                     modifier = Modifier
                         .weight(1.4f)
                         .height(52.dp)
@@ -1329,7 +1344,7 @@ private fun AddBalanceAdjustmentSheet(
                 ) {
                     Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Apply Adjustment", fontWeight = FontWeight.Bold)
+                    Text("Apply Adjustment", style = FinFlowEmphasizedType.labelLarge)
                 }
             }
         }
@@ -1349,23 +1364,23 @@ private fun MetricPillarTile(
 ) {
     val numericFont = LocalNumericFontFamily.current
     val outerRadius = CornerLargeIncreasedDp
-    val innerRadius = innerCornerRadius(outerRadius, 12.dp)
+    val innerShape = innerCornerShape(outerRadius, FinFlowSpacing.md)
     Surface(
-        shape = RoundedCornerShape(outerRadius),
+        shape = CornerLargeIncreasedShape,
         color = container,
         modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(outerRadius))
+            .heightIn(min = FinFlowSpacing.minTouchTarget)
+            .clip(CornerLargeIncreasedShape)
             .clickable(onClick = onClick)
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(FinFlowSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(FinFlowSpacing.sm)
         ) {
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .clip(RoundedCornerShape(innerRadius))
+                    .clip(innerShape)
                     .background(accent.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -1384,9 +1399,8 @@ private fun MetricPillarTile(
                 )
                 Text(
                     text = amount,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = numericFont,
-                        fontWeight = FontWeight.Bold
+                    style = FinFlowEmphasizedType.titleMedium.copy(
+                        fontFamily = numericFont
                     ),
                     color = onContainer,
                     maxLines = 1,
