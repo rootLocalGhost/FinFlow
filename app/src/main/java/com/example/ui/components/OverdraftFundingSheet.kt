@@ -72,7 +72,7 @@ fun OverdraftFundingBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        shape = com.example.ui.theme.CornerExtraLargeIncreasedTopShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         Column(

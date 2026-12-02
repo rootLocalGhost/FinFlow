@@ -316,6 +316,7 @@ fun BudgetLimitsModalSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = com.example.ui.theme.CornerExtraLargeIncreasedTopShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         Column(
