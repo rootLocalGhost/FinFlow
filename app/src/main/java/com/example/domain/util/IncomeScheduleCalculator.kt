@@ -65,14 +65,43 @@ object IncomeScheduleCalculator {
         val effectiveStart = startDay.coerceAtMost(maxDayInSelectedMonth)
         val effectiveEnd = endDay.coerceAtMost(maxDayInSelectedMonth)
 
-        val daysUntilNextWindow = computeDaysUntilNextWindow(
-            effectiveStart = startDay,
-            nowCal = nowCal,
-            hasReceivedCurrentCycle = cyclePayments.isNotEmpty() && curYear == year && curMonth == month
-        )
+        val daysUntilNextWindow = when (source.frequency) {
+            IncomeFrequency.WEEKLY -> computeDaysUntilPeriodicWindow(
+                periodDays = 7,
+                latestPaymentMillis = sourcePayments.firstOrNull()?.receivedAt,
+                nowCal = nowCal
+            )
+            IncomeFrequency.BIWEEKLY -> computeDaysUntilPeriodicWindow(
+                periodDays = 14,
+                latestPaymentMillis = sourcePayments.firstOrNull()?.receivedAt,
+                nowCal = nowCal
+            )
+            IncomeFrequency.MONTHLY, IncomeFrequency.CUSTOM -> computeDaysUntilNextWindow(
+                effectiveStart = startDay,
+                nowCal = nowCal,
+                hasReceivedCurrentCycle = cyclePayments.isNotEmpty() && curYear == year && curMonth == month
+            )
+        }
 
         val status = when {
             !source.isActive -> IncomeCycleStatus.PAUSED
+            source.frequency == IncomeFrequency.WEEKLY || source.frequency == IncomeFrequency.BIWEEKLY -> {
+                val periodDays = if (source.frequency == IncomeFrequency.WEEKLY) 7 else 14
+                val latest = cyclePayments.firstOrNull()
+                when {
+                    latest != null -> {
+                        val daysSince = daysBetweenMidnights(latest.receivedAt, nowMillis)
+                        if (year == curYear && month == curMonth && daysSince >= periodDays) {
+                            IncomeCycleStatus.IN_WINDOW
+                        } else {
+                            IncomeCycleStatus.RECEIVED_ON_TIME
+                        }
+                    }
+                    year < curYear || (year == curYear && month < curMonth) -> IncomeCycleStatus.OVERDUE
+                    year > curYear || (year == curYear && month > curMonth) -> IncomeCycleStatus.UPCOMING
+                    else -> IncomeCycleStatus.IN_WINDOW
+                }
+            }
             cyclePayments.isNotEmpty() -> {
                 val latestCal = Calendar.getInstance().apply { timeInMillis = cyclePayments.first().receivedAt }
                 val paidDay = latestCal.get(Calendar.DAY_OF_MONTH)
@@ -126,6 +155,50 @@ object IncomeScheduleCalculator {
             set(Calendar.MILLISECOND, 0)
         }
         val diffMillis = target.timeInMillis - todayMidnight.timeInMillis
-        return (diffMillis / (24L * 60L * 60L * 1000L)).toInt().coerceAtLeast(0)
+        return Math.round(diffMillis / (24.0 * 60.0 * 60.0 * 1000.0)).toInt().coerceAtLeast(0)
+    }
+
+    private fun computeDaysUntilPeriodicWindow(
+        periodDays: Int,
+        latestPaymentMillis: Long?,
+        nowCal: Calendar
+    ): Int {
+        if (latestPaymentMillis == null) return 0
+        val nextCal = Calendar.getInstance().apply {
+            timeInMillis = latestPaymentMillis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_YEAR, periodDays)
+        }
+        val todayMidnight = Calendar.getInstance().apply {
+            timeInMillis = nowCal.timeInMillis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val diffMillis = nextCal.timeInMillis - todayMidnight.timeInMillis
+        return Math.round(diffMillis / (24.0 * 60.0 * 60.0 * 1000.0)).toInt().coerceAtLeast(0)
+    }
+
+    private fun daysBetweenMidnights(fromMillis: Long, toMillis: Long): Int {
+        val fromCal = Calendar.getInstance().apply {
+            timeInMillis = fromMillis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val toCal = Calendar.getInstance().apply {
+            timeInMillis = toMillis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val diffMillis = toCal.timeInMillis - fromCal.timeInMillis
+        return Math.round(diffMillis / (24.0 * 60.0 * 60.0 * 1000.0)).toInt().coerceAtLeast(0)
     }
 }

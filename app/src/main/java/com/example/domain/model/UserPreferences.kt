@@ -166,60 +166,60 @@ enum class AccentPalette(
     val tertiaryHex: Long
 ) {
     EMERALD_MINT(
-        label = "Midnight Emerald",
-        subtitle = "Crisp deep emerald finance",
-        seedHex = 0xFF0B6E4F,
-        secondaryHex = 0xFF3E6355,
-        tertiaryHex = 0xFF2E6173
+        label = "Iris Pulse",
+        subtitle = "Expressive violet & roseberry",
+        seedHex = 0xFF6750A4,
+        secondaryHex = 0xFF625B71,
+        tertiaryHex = 0xFF7D5260
     ),
     OCEAN_SLATE(
-        label = "Cobalt Slate",
-        subtitle = "Sharp modern cobalt blue",
-        seedHex = 0xFF0B5D8E,
-        secondaryHex = 0xFF4B5E71,
-        tertiaryHex = 0xFF5D547D
+        label = "Cobalt Wave",
+        subtitle = "Electric cobalt & ocean teal",
+        seedHex = 0xFF1E64D8,
+        secondaryHex = 0xFF3E5F8A,
+        tertiaryHex = 0xFF00838F
     ),
     WARM_TERRACOTTA(
-        label = "Warm Terracotta",
-        subtitle = "Sunlit clay & ember",
-        seedHex = 0xFFB44B27,
-        secondaryHex = 0xFF77574B,
-        tertiaryHex = 0xFF6A5E2F
+        label = "Coral Ember",
+        subtitle = "Vibrant coral & warm apricot",
+        seedHex = 0xFFD94452,
+        secondaryHex = 0xFF8B5056,
+        tertiaryHex = 0xFFE07A2E
     ),
     ROYAL_PLUM(
-        label = "Royal Plum",
-        subtitle = "Velvet amethyst dusk",
-        seedHex = 0xFF6B3FA0,
-        secondaryHex = 0xFF645B70,
-        tertiaryHex = 0xFF7F525D
+        label = "Matcha Mint",
+        subtitle = "Fresh botanical mint & sapphire",
+        seedHex = 0xFF148F6B,
+        secondaryHex = 0xFF3F6658,
+        tertiaryHex = 0xFF2B6CB0
     ),
     NEON_CYBERPUNK(
-        label = "Neon Cyan",
-        subtitle = "Vibrant electric cyan & violet",
-        seedHex = 0xFF00B4D8,
-        secondaryHex = 0xFF7209B7,
-        tertiaryHex = 0xFF4CC9F0
+        label = "Nordic Teal",
+        subtitle = "Deep nordic teal & indigo",
+        seedHex = 0xFF0D9488,
+        secondaryHex = 0xFF3B6978,
+        tertiaryHex = 0xFF6366F1
     ),
     SUNSET_GOLD(
-        label = "Sunset Amber",
-        subtitle = "Warm honey amber & terracotta",
+        label = "Amber Sun",
+        subtitle = "Golden amber & deep pine",
         seedHex = 0xFFD97706,
-        secondaryHex = 0xFFB45309,
-        tertiaryHex = 0xFF78350F
+        secondaryHex = 0xFF92400E,
+        tertiaryHex = 0xFF0F766E
     ),
     ROSE_QUARTZ(
-        label = "Rose Quartz",
-        subtitle = "Soft blush rose & mauve",
-        seedHex = 0xFFE11D48,
-        secondaryHex = 0xFF9F1239,
-        tertiaryHex = 0xFFBE123C
+        label = "Rosewood",
+        subtitle = "Rich rosewood & orchid",
+        seedHex = 0xFFBE185D,
+        secondaryHex = 0xFF831843,
+        tertiaryHex = 0xFF7C3AED
     ),
     FOREST_SAGE(
-        label = "Forest Sage",
-        subtitle = "Calming pine & sage green",
-        seedHex = 0xFF15803D,
-        secondaryHex = 0xFF166534,
-        tertiaryHex = 0xFF14532D
+        label = "Obsidian Slate",
+        subtitle = "Crisp slate & sky blue",
+        seedHex = 0xFF334155,
+        secondaryHex = 0xFF475569,
+        tertiaryHex = 0xFF0284C7
     )
 }
 
