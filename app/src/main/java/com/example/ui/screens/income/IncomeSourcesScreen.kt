@@ -175,52 +175,62 @@ fun IncomeSourcesScreen(
                 )
             }
 
-            // Unified Expressive Animated Hero Card on top
+            // Compact Unified Expressive Animated Hero Card on top
             item {
                 ExpressiveHeroSummaryCard(
-                    title = "Expected Monthly Inflows",
+                    title = "Monthly Inflows",
                     primaryValue = Formatters.formatMoney(totalReceivedThisMonth, currencySymbol, true),
                     icon = Icons.Rounded.AccountBalanceWallet,
                     badgeText = "${summaries.count { it.source.isActive }} active",
                     subtitle = if (totalExpectedMonthly > 0.0) {
-                        "Received vs ${Formatters.formatMoney(totalExpectedMonthly, currencySymbol)} expected"
+                        "of ${Formatters.formatMoney(totalExpectedMonthly, currencySymbol)} expected"
                     } else null,
                     monthLabel = selectedMonthLabel,
+                    compact = true,
                     modifier = Modifier.testTag("income_sources_hero_card"),
                     extraContent = {
-                        if (totalExpectedMonthly > 0.0) {
-                            LinearProgressIndicator(
-                                progress = { animatedProgress },
-                                color = Color.White,
-                                trackColor = Color.White.copy(alpha = 0.25f),
-                                strokeCap = StrokeCap.Round,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(CircleShape)
-                            )
-                        }
-                        Button(
-                            onClick = {
-                                editingSource = null
-                                showSourceSheet = true
-                            },
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = readableOnWhite(MaterialTheme.colorScheme.primary)
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("add_income_source_button")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Add Income Source", fontWeight = FontWeight.Bold)
+                            if (totalExpectedMonthly > 0.0) {
+                                LinearProgressIndicator(
+                                    progress = { animatedProgress },
+                                    color = Color.White,
+                                    trackColor = Color.White.copy(alpha = 0.25f),
+                                    strokeCap = StrokeCap.Round,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(8.dp)
+                                        .clip(CircleShape)
+                                )
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                            Button(
+                                onClick = {
+                                    editingSource = null
+                                    showSourceSheet = true
+                                },
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White,
+                                    contentColor = readableOnWhite(MaterialTheme.colorScheme.primary)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 40.dp)
+                                    .testTag("add_income_source_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Add Source", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            }
                         }
                     }
                 )

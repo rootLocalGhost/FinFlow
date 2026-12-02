@@ -1047,6 +1047,7 @@ fun ExpressiveHeroSummaryCard(
     onPreviousMonth: (() -> Unit)? = null,
     onNextMonth: (() -> Unit)? = null,
     onJumpCurrentMonth: (() -> Unit)? = null,
+    compact: Boolean = false,
     preferences: UserPreferences = LocalUserPreferences.current,
     extraContent: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null
 ) {
@@ -1089,34 +1090,39 @@ fun ExpressiveHeroSummaryCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(if (compact) 16.dp else 20.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(
                         shape = CircleShape,
                         color = Color.White.copy(alpha = 0.2f),
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(if (compact) 30.dp else 34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(if (compact) 16.dp else 18.dp)
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White.copy(alpha = 0.92f)
+                        style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.92f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -1130,7 +1136,9 @@ fun ExpressiveHeroSummaryCard(
                             style = MaterialTheme.typography.labelMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
                 }
@@ -1138,7 +1146,7 @@ fun ExpressiveHeroSummaryCard(
 
             Text(
                 text = primaryValue,
-                style = MaterialTheme.typography.displaySmall.copy(
+                style = (if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall).copy(
                     fontFamily = numericFont,
                     fontWeight = FontWeight.Bold
                 ),
