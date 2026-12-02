@@ -7,8 +7,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -60,6 +60,7 @@ fun GeminiFloatingWidget(
     liveFinancialSnapshot: String,
     currencySymbol: String = "৳",
     isOpen: Boolean,
+    isTransparent: Boolean = false,
     onToggleOpen: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {}
@@ -104,12 +105,26 @@ fun GeminiFloatingWidget(
             ),
             modifier = Modifier.align(Alignment.TopStart)
         ) {
+            val pillContainerColor = if (isTransparent) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
+            } else {
+                MaterialTheme.colorScheme.primaryContainer
+            }
             Surface(
                 onClick = { onToggleOpen(true) },
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
+                color = pillContainerColor,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                shadowElevation = 8.dp,
+                shadowElevation = if (isTransparent) 2.dp else 8.dp,
+                border = BorderStroke(
+                    width = 1.5.dp,
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.tertiary
+                        )
+                    )
+                ),
                 modifier = Modifier
                     .offset { IntOffset(offsetX.value.roundToInt(), offsetY.value.roundToInt()) }
                     .pointerInput(maxX, maxY) {
@@ -121,16 +136,6 @@ fun GeminiFloatingWidget(
                             }
                         }
                     }
-                    .border(
-                        width = 1.5.dp,
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.tertiary
-                            )
-                        ),
-                        shape = CircleShape
-                    )
                     .testTag("gemini_floating_pill")
             ) {
                 Row(
