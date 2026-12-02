@@ -34,9 +34,9 @@ enum class GeminiModelTier(
     val tagline: String
 ) {
     FLASH(
-        modelId = "gemini-2.5-flash",
-        label = "Gemini 2.5 Flash",
-        tagline = "Fast responses & efficient receipt scanning"
+        modelId = "gemini-flash-lite-latest",
+        label = "Gemini Flash-Lite Latest",
+        tagline = "Ultra-fast responses & efficient receipt scanning"
     ),
     PRO(
         modelId = "gemini-2.5-pro",
@@ -54,6 +54,11 @@ data class GeminiModelOption(
 
 val DefaultGeminiModels: List<GeminiModelOption> = listOf(
     GeminiModelOption(
+        modelId = "gemini-flash-lite-latest",
+        displayName = "Gemini Flash-Lite Latest",
+        description = "Ultra-lightweight low-latency default model"
+    ),
+    GeminiModelOption(
         modelId = "gemini-2.5-flash",
         displayName = "Gemini 2.5 Flash",
         description = "Fast multimodal responses & tool calling"
@@ -62,11 +67,6 @@ val DefaultGeminiModels: List<GeminiModelOption> = listOf(
         modelId = "gemini-2.5-pro",
         displayName = "Gemini 2.5 Pro",
         description = "Deep financial reasoning & complex statement parsing"
-    ),
-    GeminiModelOption(
-        modelId = "gemini-2.5-flash-lite",
-        displayName = "Gemini 2.5 Flash-Lite",
-        description = "Ultra-lightweight low-latency model"
     )
 )
 
@@ -166,60 +166,60 @@ enum class AccentPalette(
     val tertiaryHex: Long
 ) {
     EMERALD_MINT(
-        label = "Iris Pulse",
-        subtitle = "Expressive violet & roseberry",
-        seedHex = 0xFF6750A4,
-        secondaryHex = 0xFF625B71,
-        tertiaryHex = 0xFF7D5260
+        label = "Aurora Jade",
+        subtitle = "Luminous jade, seafoam & cerulean",
+        seedHex = 0xFF059669,
+        secondaryHex = 0xFF0D9488,
+        tertiaryHex = 0xFF0284C7
     ),
     OCEAN_SLATE(
-        label = "Cobalt Wave",
-        subtitle = "Electric cobalt & ocean teal",
-        seedHex = 0xFF1E64D8,
-        secondaryHex = 0xFF3E5F8A,
-        tertiaryHex = 0xFF00838F
+        label = "Electric Cobalt",
+        subtitle = "Deep sapphire, indigo & cyan glow",
+        seedHex = 0xFF2563EB,
+        secondaryHex = 0xFF4F46E5,
+        tertiaryHex = 0xFF06B6D4
     ),
     WARM_TERRACOTTA(
-        label = "Coral Ember",
-        subtitle = "Vibrant coral & warm apricot",
-        seedHex = 0xFFD94452,
-        secondaryHex = 0xFF8B5056,
-        tertiaryHex = 0xFFE07A2E
+        label = "Sunset Vermilion",
+        subtitle = "Crimson coral, tangerine & plum",
+        seedHex = 0xFFE11D48,
+        secondaryHex = 0xFFF97316,
+        tertiaryHex = 0xFF9333EA
     ),
     ROYAL_PLUM(
-        label = "Matcha Mint",
-        subtitle = "Fresh botanical mint & sapphire",
-        seedHex = 0xFF148F6B,
-        secondaryHex = 0xFF3F6658,
-        tertiaryHex = 0xFF2B6CB0
+        label = "Velvet Amethyst",
+        subtitle = "Royal violet, orchid & rose",
+        seedHex = 0xFF7C3AED,
+        secondaryHex = 0xFFA855F7,
+        tertiaryHex = 0xFFEC4899
     ),
     NEON_CYBERPUNK(
-        label = "Nordic Teal",
-        subtitle = "Deep nordic teal & indigo",
-        seedHex = 0xFF0D9488,
-        secondaryHex = 0xFF3B6978,
+        label = "Cyber Lagoon",
+        subtitle = "Teal prism, emerald & electric indigo",
+        seedHex = 0xFF0891B2,
+        secondaryHex = 0xFF10B981,
         tertiaryHex = 0xFF6366F1
     ),
     SUNSET_GOLD(
-        label = "Amber Sun",
-        subtitle = "Golden amber & deep pine",
+        label = "Saffron Dusk",
+        subtitle = "Warm saffron, terracotta & deep pine",
         seedHex = 0xFFD97706,
-        secondaryHex = 0xFF92400E,
+        secondaryHex = 0xFFDC2626,
         tertiaryHex = 0xFF0F766E
     ),
     ROSE_QUARTZ(
-        label = "Rosewood",
-        subtitle = "Rich rosewood & orchid",
-        seedHex = 0xFFBE185D,
-        secondaryHex = 0xFF831843,
-        tertiaryHex = 0xFF7C3AED
+        label = "Blossom Berry",
+        subtitle = "Vibrant magenta, amethyst & coral",
+        seedHex = 0xFFDB2777,
+        secondaryHex = 0xFF9333EA,
+        tertiaryHex = 0xFFF43F5E
     ),
     FOREST_SAGE(
-        label = "Obsidian Slate",
-        subtitle = "Crisp slate & sky blue",
-        seedHex = 0xFF334155,
-        secondaryHex = 0xFF475569,
-        tertiaryHex = 0xFF0284C7
+        label = "Midnight Graphite",
+        subtitle = "Architectural slate, sky & mint",
+        seedHex = 0xFF1E293B,
+        secondaryHex = 0xFF0EA5E9,
+        tertiaryHex = 0xFF14B8A6
     )
 }
 
@@ -324,7 +324,7 @@ data class UserPreferences(
     val customPrimaryHex: Long = 0xFF0B6E4F,
     val customSecondaryHex: Long = 0xFF3E6355,
     val customTertiaryHex: Long = 0xFF2E6173,
-    val harmonizeCategoryColors: Boolean = false,
+    val harmonizeCategoryColors: Boolean = true,
     val geminiModelTier: GeminiModelTier = GeminiModelTier.FLASH,
     val selectedGeminiModelId: String = GeminiModelTier.FLASH.modelId,
     val cachedGeminiModels: List<GeminiModelOption> = DefaultGeminiModels,
@@ -334,6 +334,7 @@ data class UserPreferences(
     val aiAutoExecuteTools: Boolean = false,
     val voiceAutoSend: Boolean = false,
     val showFloatingGeminiPill: Boolean = true,
+    val floatingGeminiPillTransparent: Boolean = false,
     val navTabOrder: List<NavTabId> = NavTabId.entries,
     val hiddenNavTabs: Set<NavTabId> = emptySet(),
     val currencySymbol: String = "৳",

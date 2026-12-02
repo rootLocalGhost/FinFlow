@@ -62,6 +62,7 @@ class PreferencesDataStore(private val context: Context) {
         val AI_AUTO_EXECUTE_TOOLS = booleanPreferencesKey("ai_auto_execute_tools")
         val VOICE_AUTO_SEND = booleanPreferencesKey("voice_auto_send")
         val SHOW_FLOATING_GEMINI_PILL = booleanPreferencesKey("show_floating_gemini_pill")
+        val FLOATING_GEMINI_PILL_TRANSPARENT = booleanPreferencesKey("floating_gemini_pill_transparent")
         val NAV_TAB_ORDER = stringPreferencesKey("nav_tab_order")
         val HIDDEN_NAV_TABS = stringSetPreferencesKey("hidden_nav_tabs")
         val CURRENCY_SYMBOL = stringPreferencesKey("currency_symbol")
@@ -149,7 +150,7 @@ class PreferencesDataStore(private val context: Context) {
             customPrimaryHex = prefs[Keys.CUSTOM_PRIMARY_HEX] ?: 0xFF0B6E4F,
             customSecondaryHex = prefs[Keys.CUSTOM_SECONDARY_HEX] ?: 0xFF3E6355,
             customTertiaryHex = prefs[Keys.CUSTOM_TERTIARY_HEX] ?: 0xFF2E6173,
-            harmonizeCategoryColors = prefs[Keys.HARMONIZE_CATEGORY_COLORS] ?: false,
+            harmonizeCategoryColors = prefs[Keys.HARMONIZE_CATEGORY_COLORS] ?: true,
             geminiModelTier = legacyTier,
             selectedGeminiModelId = selectedModelId,
             cachedGeminiModels = cachedModels,
@@ -159,6 +160,7 @@ class PreferencesDataStore(private val context: Context) {
             aiAutoExecuteTools = prefs[Keys.AI_AUTO_EXECUTE_TOOLS] ?: false,
             voiceAutoSend = prefs[Keys.VOICE_AUTO_SEND] ?: false,
             showFloatingGeminiPill = prefs[Keys.SHOW_FLOATING_GEMINI_PILL] ?: true,
+            floatingGeminiPillTransparent = prefs[Keys.FLOATING_GEMINI_PILL_TRANSPARENT] ?: false,
             navTabOrder = parseNavTabOrder(prefs[Keys.NAV_TAB_ORDER]),
             hiddenNavTabs = prefs[Keys.HIDDEN_NAV_TABS]
                 ?.mapNotNull { runCatching { NavTabId.valueOf(it) }.getOrNull() }
@@ -394,6 +396,10 @@ class PreferencesDataStore(private val context: Context) {
 
     suspend fun setShowFloatingGeminiPill(enabled: Boolean) {
         context.finFlowDataStore.edit { it[Keys.SHOW_FLOATING_GEMINI_PILL] = enabled }
+    }
+
+    suspend fun setFloatingGeminiPillTransparent(enabled: Boolean) {
+        context.finFlowDataStore.edit { it[Keys.FLOATING_GEMINI_PILL_TRANSPARENT] = enabled }
     }
 
     suspend fun setNavTabOrder(order: List<NavTabId>) {
