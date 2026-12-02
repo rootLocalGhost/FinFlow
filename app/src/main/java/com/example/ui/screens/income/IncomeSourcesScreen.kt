@@ -11,7 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -91,10 +90,16 @@ import com.example.domain.model.IncomeSource
 import com.example.domain.model.IncomeSourceStatusSummary
 import com.example.domain.util.Formatters
 import com.example.domain.util.IncomeScheduleCalculator
-import com.example.ui.components.ExpressiveAnimatedCardSurface
 import com.example.ui.components.ExpressiveConnectedButtonGroup
+import com.example.ui.components.ExpressiveHeroSummaryCard
+import com.example.ui.components.ExpressiveMetricBentoTile
+import com.example.ui.components.ExpressiveScreenHeader
+import com.example.ui.theme.ExpressiveBadgeBurst
+import com.example.ui.theme.ExpressiveBadgeClover
+import com.example.ui.theme.ExpressiveBadgeScallop
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
+import com.example.ui.theme.readableOnWhite
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -115,13 +120,11 @@ fun IncomeSourcesScreen(
         note: String,
         isActive: Boolean
     ) -> Unit,
-    onToggleActive: (IncomeSource) -> Unit,
     onDeleteIncomeSource: (IncomeSource) -> Unit,
-    onLogPayment: (source: IncomeSource, amount: Double, receivedAt: Long, note: String) -> Unit,
+    onLogPayment: (source: IncomeSource, amount: Double, receivedAt: Long, note: String, alsoLogToLedger: Boolean) -> Unit,
     onDeletePayment: (paymentId: Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val numericFont = LocalNumericFontFamily.current
     val financeColors = LocalFinanceColors.current
 
     var selectedFilterIndex by remember { mutableIntStateOf(0) } // 0 = All, 1 = Active, 2 = Paused
@@ -166,91 +169,37 @@ fun IncomeSourcesScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "Income Sources",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Flexible payout windows & actual deposit tracking ($selectedMonthLabel)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                ExpressiveScreenHeader(
+                    title = "Income",
+                    subtitle = "$selectedMonthLabel · ${activeSummaries.size} active sources"
+                )
             }
 
-            // Single Expressive Animated Hero Card
+            // Unified Expressive Animated Hero Card on top
             item {
-                ExpressiveAnimatedCardSurface(
-                    shape = RoundedCornerShape(28.dp),
-                    gradientColors = listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.secondary
-                    ),
-                    modifier = Modifier.testTag("income_sources_hero_card")
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Expected Monthly Inflows",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White.copy(alpha = 0.9f)
-                            )
-                            Surface(
-                                shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.2f)
-                            ) {
-                                Text(
-                                    text = "${summaries.count { it.source.isActive }} active",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = Formatters.formatMoney(totalReceivedThisMonth, currencySymbol, true),
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontFamily = numericFont,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
+                ExpressiveHeroSummaryCard(
+                    title = "Expected Monthly Inflows",
+                    primaryValue = Formatters.formatMoney(totalReceivedThisMonth, currencySymbol, true),
+                    icon = Icons.Rounded.AccountBalanceWallet,
+                    badgeText = "${summaries.count { it.source.isActive }} active",
+                    subtitle = if (totalExpectedMonthly > 0.0) {
+                        "Received vs ${Formatters.formatMoney(totalExpectedMonthly, currencySymbol)} expected"
+                    } else null,
+                    monthLabel = selectedMonthLabel,
+                    modifier = Modifier.testTag("income_sources_hero_card"),
+                    extraContent = {
                         if (totalExpectedMonthly > 0.0) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                LinearProgressIndicator(
-                                    progress = { animatedProgress },
-                                    color = Color.White,
-                                    trackColor = Color.White.copy(alpha = 0.25f),
-                                    strokeCap = StrokeCap.Round,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(8.dp)
-                                        .clip(CircleShape)
-                                )
-                                Text(
-                                    text = "Received vs ${Formatters.formatMoney(totalExpectedMonthly, currencySymbol)} expected across active sources",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White.copy(alpha = 0.85f)
-                                )
-                            }
+                            LinearProgressIndicator(
+                                progress = { animatedProgress },
+                                color = Color.White,
+                                trackColor = Color.White.copy(alpha = 0.25f),
+                                strokeCap = StrokeCap.Round,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(CircleShape)
+                            )
                         }
-
                         Button(
                             onClick = {
                                 editingSource = null
@@ -259,7 +208,7 @@ fun IncomeSourcesScreen(
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color.White,
-                                contentColor = MaterialTheme.colorScheme.primary
+                                contentColor = readableOnWhite(MaterialTheme.colorScheme.primary)
                             ),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
@@ -274,21 +223,64 @@ fun IncomeSourcesScreen(
                             Text("Add Income Source", fontWeight = FontWeight.Bold)
                         }
                     }
-                }
+                )
             }
 
             if (summaries.isNotEmpty()) {
                 item {
-                    ExpressiveConnectedButtonGroup(
-                        options = listOf(
-                            "All (${summaries.size})",
-                            "Active (${activeSummaries.size})",
-                            "Paused (${pausedSummaries.size})"
-                        ),
-                        selectedIndex = selectedFilterIndex,
-                        onSelect = { selectedFilterIndex = it },
-                        tagPrefix = "income_filter"
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ExpressiveMetricBentoTile(
+                            label = "All",
+                            value = Formatters.formatCompactMoney(totalExpectedMonthly, currencySymbol),
+                            subtitle = "${summaries.size} sources",
+                            icon = Icons.Rounded.Schedule,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            accentColor = MaterialTheme.colorScheme.secondary,
+                            badgeShape = ExpressiveBadgeScallop,
+                            selected = selectedFilterIndex == 0,
+                            compact = true,
+                            onClick = { selectedFilterIndex = 0 },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("income_filter_0")
+                        )
+                        ExpressiveMetricBentoTile(
+                            label = "Active",
+                            value = Formatters.formatCompactMoney(totalReceivedThisMonth, currencySymbol),
+                            subtitle = "${activeSummaries.size} streams",
+                            icon = Icons.Rounded.Payments,
+                            containerColor = financeColors.incomeContainer,
+                            contentColor = financeColors.onIncomeContainer,
+                            accentColor = financeColors.income,
+                            badgeShape = ExpressiveBadgeBurst,
+                            selected = selectedFilterIndex == 1,
+                            compact = true,
+                            onClick = { selectedFilterIndex = 1 },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("income_filter_1")
+                        )
+                        ExpressiveMetricBentoTile(
+                            label = "Paused",
+                            value = "${pausedSummaries.size}",
+                            subtitle = "on hold",
+                            icon = Icons.Rounded.PauseCircleOutline,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            badgeShape = ExpressiveBadgeClover,
+                            selected = selectedFilterIndex == 2,
+                            compact = true,
+                            onClick = { selectedFilterIndex = 2 },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("income_filter_2")
+                        )
+                    }
                 }
             }
 
@@ -356,7 +348,6 @@ fun IncomeSourcesScreen(
                             showSourceSheet = true
                         },
                         onLogPayment = { loggingSource = summary.source },
-                        onToggleActive = { onToggleActive(summary.source) },
                         onDelete = { onDeleteIncomeSource(summary.source) },
                         onDeletePayment = onDeletePayment,
                         modifier = Modifier.animateItem(
@@ -395,15 +386,15 @@ fun IncomeSourcesScreen(
             source = target,
             currencySymbol = currencySymbol,
             onDismiss = { loggingSource = null },
-            onConfirm = { amount, receivedAt, note ->
-                onLogPayment(target, amount, receivedAt, note)
+            onConfirm = { amount, receivedAt, note, alsoLogToLedger ->
+                onLogPayment(target, amount, receivedAt, note, alsoLogToLedger)
                 loggingSource = null
             }
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun IncomeSourceCard(
     summary: IncomeSourceStatusSummary,
@@ -413,7 +404,6 @@ private fun IncomeSourceCard(
     onIncomeContainer: Color,
     onEdit: () -> Unit,
     onLogPayment: () -> Unit,
-    onToggleActive: () -> Unit,
     onDelete: () -> Unit,
     onDeletePayment: (Long) -> Unit,
     modifier: Modifier = Modifier
@@ -692,7 +682,7 @@ private fun IncomeSourceCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddEditIncomeSourceSheet(
     editing: IncomeSource?,
@@ -897,7 +887,7 @@ private fun LogIncomePaymentSheet(
     source: IncomeSource,
     currencySymbol: String,
     onDismiss: () -> Unit,
-    onConfirm: (amount: Double, receivedAt: Long, note: String) -> Unit
+    onConfirm: (amount: Double, receivedAt: Long, note: String, alsoLogToLedger: Boolean) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var amountText by remember(source) {
@@ -906,6 +896,7 @@ private fun LogIncomePaymentSheet(
     }
     var receivedAt by remember(source) { mutableLongStateOf(System.currentTimeMillis()) }
     var note by remember(source) { mutableStateOf("") }
+    var alsoLogToLedger by remember(source) { mutableStateOf(true) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     val parsedAmount = amountText.toDoubleOrNull() ?: 0.0
@@ -999,6 +990,32 @@ private fun LogIncomePaymentSheet(
             )
 
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { alsoLogToLedger = !alsoLogToLedger },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = "Add to main ledger & balance",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = "Creates an Income transaction automatically",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = alsoLogToLedger,
+                    onCheckedChange = { alsoLogToLedger = it }
+                )
+            }
+
+            Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -1012,7 +1029,7 @@ private fun LogIncomePaymentSheet(
                     Text("Cancel")
                 }
                 Button(
-                    onClick = { onConfirm(parsedAmount, receivedAt, note) },
+                    onClick = { onConfirm(parsedAmount, receivedAt, note, alsoLogToLedger) },
                     enabled = parsedAmount > 0.0,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier

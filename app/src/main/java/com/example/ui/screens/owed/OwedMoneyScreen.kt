@@ -62,6 +62,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -88,10 +89,16 @@ import com.example.domain.model.DebtOwed
 import com.example.domain.model.DebtPayment
 import com.example.domain.util.CalculatorEngine
 import com.example.domain.util.Formatters
-import com.example.ui.components.ExpressiveAnimatedCardSurface
 import com.example.ui.components.ExpressiveConnectedButtonGroup
+import com.example.ui.components.ExpressiveHeroSummaryCard
+import com.example.ui.components.ExpressiveMetricBentoTile
+import com.example.ui.components.ExpressiveScreenHeader
+import com.example.ui.theme.ExpressiveBadgeBurst
+import com.example.ui.theme.ExpressiveBadgeClover
+import com.example.ui.theme.ExpressiveBadgeScallop
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
+import com.example.ui.theme.readableOnWhite
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -110,7 +117,7 @@ fun OwedMoneyScreen(
         note: String,
         dueDate: Long?
     ) -> Unit,
-    onRecordPayment: (DebtOwed, Double, String) -> Unit,
+    onRecordPayment: (DebtOwed, Double, String, Boolean) -> Unit,
     onReopenDebt: (DebtOwed) -> Unit,
     onDeleteDebt: (DebtOwed) -> Unit,
     modifier: Modifier = Modifier
@@ -155,127 +162,28 @@ fun OwedMoneyScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "Debts & IOUs",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Track partial payments, repayment history & receivables",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                ExpressiveScreenHeader(
+                    title = "Debts & IOUs",
+                    subtitle = "${owedToMeList.size + iOweList.size} active · ${settledDebts.size} settled"
+                )
             }
 
-            // Single Expressive Animated Hero Card
+            // Unified Expressive Animated Hero Card on top
             item {
-                ExpressiveAnimatedCardSurface(
-                    shape = RoundedCornerShape(28.dp),
-                    gradientColors = listOf(
-                        MaterialTheme.colorScheme.tertiary,
-                        MaterialTheme.colorScheme.primary
-                    ),
-                    modifier = Modifier.testTag("owed_hero_card")
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Net Debt Position",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White.copy(alpha = 0.9f)
-                            )
-                            Surface(
-                                shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.2f)
-                            ) {
-                                val totalActive = owedToMeList.size + iOweList.size
-                                Text(
-                                    text = "$totalActive active",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-
-                        val formattedNet = when {
-                            netBalance > 0.0 -> "+${Formatters.formatMoney(netBalance, currencySymbol, true)}"
-                            netBalance < 0.0 -> "-${Formatters.formatMoney(-netBalance, currencySymbol, true)}"
-                            else -> Formatters.formatMoney(0.0, currencySymbol, true)
-                        }
-                        Text(
-                            text = formattedNet,
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontFamily = numericFont,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("total_owed_amount_text")
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // Optical nested radius: 28dp outer - 20dp padding = 8dp (12dp on M3 scale)
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color.White.copy(alpha = 0.16f),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                    Text(
-                                        text = "Owed to Me",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White.copy(alpha = 0.85f)
-                                    )
-                                    Text(
-                                        text = Formatters.formatCompactMoney(totalOwedToMe, currencySymbol),
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontFamily = numericFont,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = Color.White
-                                    )
-                                }
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color.White.copy(alpha = 0.16f),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                    Text(
-                                        text = "I Owe",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White.copy(alpha = 0.85f)
-                                    )
-                                    Text(
-                                        text = Formatters.formatCompactMoney(totalIOweOthers, currencySymbol),
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontFamily = numericFont,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = Color.White
-                                    )
-                                }
-                            }
-                        }
-
+                val formattedNet = when {
+                    netBalance > 0.0 -> "+${Formatters.formatMoney(netBalance, currencySymbol, true)}"
+                    netBalance < 0.0 -> "-${Formatters.formatMoney(-netBalance, currencySymbol, true)}"
+                    else -> Formatters.formatMoney(0.0, currencySymbol, true)
+                }
+                val totalActive = owedToMeList.size + iOweList.size
+                ExpressiveHeroSummaryCard(
+                    title = "Net Debt Position",
+                    primaryValue = formattedNet,
+                    icon = Icons.Rounded.Payments,
+                    badgeText = "$totalActive active",
+                    subtitle = "Receivables ${Formatters.formatCompactMoney(totalOwedToMe, currencySymbol)} · Payables ${Formatters.formatCompactMoney(totalIOweOthers, currencySymbol)}",
+                    modifier = Modifier.testTag("owed_hero_card"),
+                    extraContent = {
                         Button(
                             onClick = {
                                 editingDebt = null
@@ -284,7 +192,7 @@ fun OwedMoneyScreen(
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color.White,
-                                contentColor = MaterialTheme.colorScheme.primary
+                                contentColor = readableOnWhite(MaterialTheme.colorScheme.primary)
                             ),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
@@ -302,26 +210,64 @@ fun OwedMoneyScreen(
                             )
                         }
                     }
-                }
+                )
             }
 
-            // Expressive Connected ButtonGroup Filter
+            // 3-up Compact ExpressiveMetricBentoTile Toggles below Hero Card
             item {
-                ExpressiveConnectedButtonGroup(
-                    options = listOf(
-                        "Owed to Me (${owedToMeList.size})",
-                        "I Owe (${iOweList.size})",
-                        "Settled (${settledDebts.size})"
-                    ),
-                    selectedIndex = selectedTabIndex,
-                    onSelect = { selectedTabIndex = it },
-                    activeContainerColors = listOf(
-                        financeColors.income,
-                        financeColors.expense,
-                        MaterialTheme.colorScheme.primary
-                    ),
-                    tagPrefix = "owed_filter"
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ExpressiveMetricBentoTile(
+                        label = "Owed to Me",
+                        value = Formatters.formatCompactMoney(totalOwedToMe, currencySymbol),
+                        subtitle = "${owedToMeList.size} people",
+                        icon = Icons.Rounded.Payments,
+                        containerColor = financeColors.incomeContainer,
+                        contentColor = financeColors.onIncomeContainer,
+                        accentColor = financeColors.income,
+                        badgeShape = ExpressiveBadgeScallop,
+                        selected = selectedTabIndex == 0,
+                        compact = true,
+                        onClick = { selectedTabIndex = 0 },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("owed_filter_0")
+                    )
+                    ExpressiveMetricBentoTile(
+                        label = "I Owe",
+                        value = Formatters.formatCompactMoney(totalIOweOthers, currencySymbol),
+                        subtitle = "${iOweList.size} people",
+                        icon = Icons.Rounded.Person,
+                        containerColor = financeColors.expenseContainer,
+                        contentColor = financeColors.onExpenseContainer,
+                        accentColor = financeColors.expense,
+                        badgeShape = ExpressiveBadgeClover,
+                        selected = selectedTabIndex == 1,
+                        compact = true,
+                        onClick = { selectedTabIndex = 1 },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("owed_filter_1")
+                    )
+                    ExpressiveMetricBentoTile(
+                        label = "Settled",
+                        value = "${settledDebts.size}",
+                        subtitle = "completed",
+                        icon = Icons.Rounded.CheckCircle,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        accentColor = MaterialTheme.colorScheme.secondary,
+                        badgeShape = ExpressiveBadgeBurst,
+                        selected = selectedTabIndex == 2,
+                        compact = true,
+                        onClick = { selectedTabIndex = 2 },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("owed_filter_2")
+                    )
+                }
             }
 
             if (displayed.isEmpty()) {
@@ -430,8 +376,8 @@ fun OwedMoneyScreen(
             debt = target,
             currencySymbol = currencySymbol,
             onDismiss = { payingDebt = null },
-            onConfirm = { amount, note ->
-                onRecordPayment(target, amount, note)
+            onConfirm = { amount, note, alsoLogToLedger ->
+                onRecordPayment(target, amount, note, alsoLogToLedger)
                 payingDebt = null
             }
         )
@@ -995,7 +941,7 @@ private fun RecordPaymentBottomSheet(
     debt: DebtOwed,
     currencySymbol: String,
     onDismiss: () -> Unit,
-    onConfirm: (amount: Double, note: String) -> Unit
+    onConfirm: (amount: Double, note: String, alsoLogToLedger: Boolean) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isReceivable = debt.direction == DebtDirection.OWED_BY_OTHERS
@@ -1003,6 +949,7 @@ private fun RecordPaymentBottomSheet(
         mutableStateOf(CalculatorEngine.formatResult(debt.remainingAmount))
     }
     var paymentNote by remember(debt) { mutableStateOf("") }
+    var alsoLogToLedger by remember(debt) { mutableStateOf(true) }
     val parsed = paymentInput.toDoubleOrNull() ?: 0.0
 
     ModalBottomSheet(
@@ -1074,6 +1021,32 @@ private fun RecordPaymentBottomSheet(
             )
 
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { alsoLogToLedger = !alsoLogToLedger },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = "Add to main ledger & balance",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = if (isReceivable) "Creates an Income entry when collected" else "Creates an Expense entry when repaid",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = alsoLogToLedger,
+                    onCheckedChange = { alsoLogToLedger = it }
+                )
+            }
+
+            Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -1086,7 +1059,7 @@ private fun RecordPaymentBottomSheet(
                 ) { Text("Cancel") }
 
                 Button(
-                    onClick = { onConfirm(parsed, paymentNote) },
+                    onClick = { onConfirm(parsed, paymentNote, alsoLogToLedger) },
                     enabled = parsed > 0.0,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier

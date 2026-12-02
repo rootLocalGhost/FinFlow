@@ -78,8 +78,8 @@ import com.example.domain.model.RecurringBillWithCategory
 import com.example.domain.model.TransactionType
 import com.example.domain.util.Formatters
 import com.example.ui.components.CategoryIconMapper
-import com.example.ui.components.ExpressiveAnimatedCardSurface
 import com.example.ui.components.ExpressiveConnectedButtonGroup
+import com.example.ui.components.ExpressiveHeroSummaryCard
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.theme.resolvedAccentColor
@@ -207,59 +207,16 @@ fun RecurringBillsScreen(
                 }
             }
 
-            // Monthly Committed Animated Hero Card
+            // Unified Monthly Committed Animated Hero Card
             item {
-                ExpressiveAnimatedCardSurface(
-                    shape = RoundedCornerShape(28.dp),
-                    gradientColors = listOf(
-                        MaterialTheme.colorScheme.tertiary,
-                        MaterialTheme.colorScheme.primary
-                    ),
+                ExpressiveHeroSummaryCard(
+                    title = "Monthly Committed",
+                    primaryValue = Formatters.formatMoney(monthlyCommitted, currencySymbol),
+                    icon = Icons.Rounded.EventRepeat,
+                    badgeText = "${activeBills.size} active",
+                    subtitle = "$autoEnabledCount auto-logging",
                     modifier = Modifier.testTag("recurring_bills_summary_card")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "Monthly Committed",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Color.White.copy(alpha = 0.85f)
-                            )
-                            Text(
-                                text = Formatters.formatMoney(monthlyCommitted, currencySymbol),
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontFamily = numericFont,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = Color.White
-                            )
-                            Text(
-                                text = "${activeBills.size} active · $autoEnabledCount auto-logging",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.85f)
-                            )
-                        }
-                        Surface(
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.18f),
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.EventRepeat,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-                    }
-                }
+                )
             }
 
             if (bills.isNotEmpty()) {
