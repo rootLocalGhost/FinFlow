@@ -1338,6 +1338,10 @@ class FinFlowViewModel(
         preferencesDataStore.setShowFloatingGeminiPill(enabled)
     }
 
+    fun setFloatingGeminiPillTransparent(enabled: Boolean) = viewModelScope.launch {
+        preferencesDataStore.setFloatingGeminiPillTransparent(enabled)
+    }
+
     fun setNavTabOrder(order: List<NavTabId>) = viewModelScope.launch {
         preferencesDataStore.setNavTabOrder(order)
     }

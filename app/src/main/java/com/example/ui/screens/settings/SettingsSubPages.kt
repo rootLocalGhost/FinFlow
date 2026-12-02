@@ -600,7 +600,27 @@ fun AiSettingsScreen(
                     Icon(Icons.Rounded.Refresh, contentDescription = "Refresh models")
                 }
             }
-            preferences.cachedGeminiModels.forEach { model ->
+            var modelSearchQuery by remember { mutableStateOf("") }
+            OutlinedTextField(
+                value = modelSearchQuery,
+                onValueChange = { modelSearchQuery = it },
+                placeholder = { Text("Search Gemini models...") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            val filteredModels = remember(preferences.cachedGeminiModels, modelSearchQuery) {
+                val q = modelSearchQuery.trim()
+                if (q.isEmpty()) {
+                    preferences.cachedGeminiModels
+                } else {
+                    preferences.cachedGeminiModels.filter {
+                        it.displayName.contains(q, ignoreCase = true) ||
+                            it.modelId.contains(q, ignoreCase = true)
+                    }
+                }
+            }
+            filteredModels.forEach { model ->
                 val selected = preferences.effectiveGeminiModelId == model.modelId
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -646,6 +666,7 @@ fun AiSettingsScreen(
 fun NavigationSettingsScreen(
     preferences: UserPreferences,
     onSetShowFloatingGeminiPill: (Boolean) -> Unit,
+    onSetFloatingGeminiPillTransparent: (Boolean) -> Unit,
     onSetNavTabOrder: (List<NavTabId>) -> Unit,
     onSetNavTabVisible: (NavTabId, Boolean) -> Unit,
     onSetBalanceCardAnimation: (BalanceCardAnimation) -> Unit,
@@ -659,6 +680,12 @@ fun NavigationSettingsScreen(
             subtitle = "Draggable quick assistant overlay",
             checked = preferences.showFloatingGeminiPill,
             onCheckedChange = onSetShowFloatingGeminiPill
+        )
+        SettingsSwitchRow(
+            title = "Transparent Gemini Pill",
+            subtitle = "Translucent glass-style floating AI pill",
+            checked = preferences.floatingGeminiPillTransparent,
+            onCheckedChange = onSetFloatingGeminiPillTransparent
         )
 
         SettingsGroupCard(title = "Bottom Bar Tabs") {

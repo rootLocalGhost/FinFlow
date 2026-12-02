@@ -785,6 +785,7 @@ private fun MainAdaptiveShell(
                             NavigationSettingsScreen(
                                 preferences = uiState.preferences,
                                 onSetShowFloatingGeminiPill = viewModel::setShowFloatingGeminiPill,
+                                onSetFloatingGeminiPillTransparent = viewModel::setFloatingGeminiPillTransparent,
                                 onSetNavTabOrder = viewModel::setNavTabOrder,
                                 onSetNavTabVisible = viewModel::setNavTabVisible,
                                 onSetBalanceCardAnimation = viewModel::setBalanceCardAnimation,
@@ -896,6 +897,7 @@ private fun MainAdaptiveShell(
                         liveFinancialSnapshot = uiState.buildFinancialContextSnapshot(),
                         currencySymbol = uiState.preferences.currencySymbol,
                         isOpen = isGeminiChatOpen,
+                        isTransparent = uiState.preferences.floatingGeminiPillTransparent,
                         onToggleOpen = { isGeminiChatOpen = it },
                         onOpenSettings = { navigateToTab(SettingsRoute) }
                     )
