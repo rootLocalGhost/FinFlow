@@ -52,29 +52,24 @@ private data class WhatsNewHighlight(
 
 private val WhatsNewItems = listOf(
     WhatsNewHighlight(
-        icon = Icons.Rounded.CheckCircle,
-        title = "Smart Bank-Account Overdraft Protection",
-        description = "Whenever an expense, savings transfer, bill, or debt repayment would push your balance negative, FinFlow asks where the funds came from—draw from Savings, log cash income, record borrowed money, or skip."
+        icon = Icons.Rounded.AutoAwesome,
+        title = "Redesigned FinFlow Coach & Full Tooling",
+        description = "A sleek new AI studio header, Gemini Flash-Lite Latest default, searchable model picker, fixed Auto-Execute Tools, plus full Recurring Bill, Debt, Income, and Category management."
     ),
     WhatsNewHighlight(
         icon = Icons.Rounded.Brush,
-        title = "Swipeable Month Cards & 3-Up Bento Toggles",
-        description = "Swipe left or right directly on your Balance and Hero cards to switch months, and filter Ledger, Income, Debts, and Analytics with compact 3-up Bento metric toggles."
+        title = "v3.0 Launch, Onboarding & Signature Palettes",
+        description = "Brand-new kinetic 3.0 launch animation, currency-agnostic onboarding with tri-color palette previews, 8 curated palettes, and Harmonize Charts enabled by default."
     ),
     WhatsNewHighlight(
-        icon = Icons.Rounded.AutoAwesome,
-        title = "Linked Income & Debt Ledger Sync",
-        description = "Logging an Income Source payout or Debt payment now automatically updates your main ledger and spendable balance (toggleable anytime)."
+        icon = Icons.Rounded.CheckCircle,
+        title = "Compact Income Card & Floating Pill Polish",
+        description = "Tighter Monthly Inflows card with zero badge wrapping, zero-gap floating Gemini pill border, and a new Transparent Pill toggle in Home & Nav."
     ),
     WhatsNewHighlight(
         icon = Icons.Rounded.Insights,
-        title = "Redesigned Control Center Settings",
-        description = "A cleaner FinFlow Settings experience with a live Workspace & Vault status card, horizontal Quick Controls strip, and categorized setting groups."
-    ),
-    WhatsNewHighlight(
-        icon = Icons.Rounded.DocumentScanner,
-        title = "WCAG Contrast, Performance & Security Polish",
-        description = "Auto-adjusted text contrast across all palettes and gradients, 30s biometric background re-lock, Weekly/Biweekly income schedules, and faster off-main-thread ledger math."
+        title = "Bank-Account Overdraft & Swipeable Months",
+        description = "Swipe Balance and Hero cards left/right to switch months, filter with 3-up Bento toggles, and resolve negative balances from Savings, Income, or Debts."
     )
 )
 
