@@ -54,6 +54,7 @@ import com.example.ui.theme.CornerLargeIncreasedDp
 import com.example.ui.theme.ExpressiveBadgeBurst
 import com.example.ui.theme.ExpressiveBadgeClover
 import com.example.ui.theme.ExpressiveBadgeScallop
+import com.example.ui.theme.FinFlowSpacing
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.viewmodel.FinFlowUiState
@@ -86,15 +87,10 @@ fun TransactionsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp)
+                .widthIn(max = FinFlowSpacing.maxContentWidth)
                 .testTag("transactions_screen"),
-            contentPadding = PaddingValues(
-                start = 18.dp,
-                end = 18.dp,
-                top = 12.dp,
-                bottom = 112.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = FinFlowSpacing.topLevelScreenPadding,
+            verticalArrangement = Arrangement.spacedBy(FinFlowSpacing.md)
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

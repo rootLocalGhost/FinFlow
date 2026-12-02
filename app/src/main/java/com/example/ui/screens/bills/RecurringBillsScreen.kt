@@ -140,14 +140,9 @@ fun RecurringBillsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp)
+                .widthIn(max = com.example.ui.theme.FinFlowSpacing.maxContentWidth)
                 .testTag("recurring_bills_screen"),
-            contentPadding = PaddingValues(
-                start = 18.dp,
-                end = 18.dp,
-                top = 12.dp,
-                bottom = 124.dp
-            ),
+            contentPadding = com.example.ui.theme.FinFlowSpacing.topLevelScreenPadding,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {

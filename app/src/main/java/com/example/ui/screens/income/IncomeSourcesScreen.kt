@@ -158,14 +158,9 @@ fun IncomeSourcesScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp)
+                .widthIn(max = com.example.ui.theme.FinFlowSpacing.maxContentWidth)
                 .testTag("income_sources_screen"),
-            contentPadding = PaddingValues(
-                start = 18.dp,
-                end = 18.dp,
-                top = 12.dp,
-                bottom = 124.dp
-            ),
+            contentPadding = com.example.ui.theme.FinFlowSpacing.topLevelScreenPadding,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
@@ -218,9 +213,9 @@ fun IncomeSourcesScreen(
                                     containerColor = Color.White,
                                     contentColor = readableOnWhite(MaterialTheme.colorScheme.primary)
                                 ),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                                 modifier = Modifier
-                                    .heightIn(min = 40.dp)
+                                    .heightIn(min = com.example.ui.theme.FinFlowSpacing.minTouchTarget)
                                     .testTag("add_income_source_button")
                             ) {
                                 Icon(

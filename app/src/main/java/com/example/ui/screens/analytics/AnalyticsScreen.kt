@@ -151,15 +151,10 @@ fun AnalyticsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp)
+                .widthIn(max = com.example.ui.theme.FinFlowSpacing.maxContentWidth)
                 .testTag("analytics_screen"),
-            contentPadding = PaddingValues(
-                start = 18.dp,
-                end = 18.dp,
-                top = 12.dp,
-                bottom = 112.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = com.example.ui.theme.FinFlowSpacing.topLevelScreenPadding,
+            verticalArrangement = Arrangement.spacedBy(com.example.ui.theme.FinFlowSpacing.sectionGap)
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
