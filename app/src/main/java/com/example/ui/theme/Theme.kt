@@ -59,8 +59,8 @@ fun FinFlowTheme(
 
     val financeColors = when {
         preferences.harmonizeCategoryColors -> harmonizedFinanceColors(finalColorScheme)
-        darkTheme -> DarkFinanceColors
-        else -> LightFinanceColors
+        darkTheme -> DarkFinanceColors.ensureReadableOnSurface(finalColorScheme)
+        else -> LightFinanceColors.ensureReadableOnSurface(finalColorScheme)
     }
     val typography = buildFinFlowTypography(preferences.fontStyle, preferences.fontWeightOffset)
     val emphasizedTypography = typography.toEmphasizedTypography(preferences.fontWeightOffset)

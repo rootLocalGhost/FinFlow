@@ -18,6 +18,29 @@ import com.example.R
 import com.example.domain.model.AppFontStyle
 
 @OptIn(ExperimentalTextApi::class)
+private fun variableFontFamily(resId: Int, weightOffset: Int = 0): FontFamily {
+    val weights = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        FontFamily(
+            weights.map { base ->
+                val adjusted = (base.weight + weightOffset).coerceIn(100, 900)
+                Font(
+                    resId = resId,
+                    weight = base,
+                    variationSettings = FontVariation.Settings(
+                        FontVariation.weight(adjusted)
+                    )
+                )
+            }
+        )
+    } else {
+        FontFamily(
+            weights.map { base -> Font(resId = resId, weight = base) }
+        )
+    }
+}
+
+@OptIn(ExperimentalTextApi::class)
 fun googleSansFlexFamily(weightOffset: Int = 0): FontFamily {
     val weights = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -71,21 +94,18 @@ fun fontFamilyForStyle(
             val flex = googleSansFlexFamily(fontWeightOffset)
             Triple(flex, flex, flex)
         }
-        AppFontStyle.SPACE_GROTESK -> Triple(
-            SpaceGroteskFamily,
-            SpaceGroteskFamily,
-            SpaceGroteskFamily
-        )
-        AppFontStyle.MODERN_SANS -> Triple(
-            PlusJakartaSansFamily,
-            PlusJakartaSansFamily,
-            PlusJakartaSansFamily
-        )
-        AppFontStyle.ROUNDED_EXPRESSIVE -> Triple(
-            NunitoFamily,
-            NunitoFamily,
-            NunitoFamily
-        )
+        AppFontStyle.SPACE_GROTESK -> {
+            val fam = variableFontFamily(R.font.space_grotesk, fontWeightOffset)
+            Triple(fam, fam, fam)
+        }
+        AppFontStyle.MODERN_SANS -> {
+            val fam = variableFontFamily(R.font.plus_jakarta_sans, fontWeightOffset)
+            Triple(fam, fam, fam)
+        }
+        AppFontStyle.ROUNDED_EXPRESSIVE -> {
+            val fam = variableFontFamily(R.font.nunito, fontWeightOffset)
+            Triple(fam, fam, fam)
+        }
         AppFontStyle.SYSTEM_DEFAULT -> Triple(
             FontFamily.Default,
             FontFamily.Default,

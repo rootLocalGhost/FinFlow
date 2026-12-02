@@ -71,6 +71,27 @@ val LocalFinanceColors = staticCompositionLocalOf { LightFinanceColors }
 val LocalHarmonizeCategoryColors = staticCompositionLocalOf { false }
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
+fun FinanceSemanticColors.ensureReadableOnSurface(colorScheme: ColorScheme): FinanceSemanticColors {
+    val safeIncome = ensureContrast(ensureContrast(income, colorScheme.surface, 4.5), colorScheme.surfaceContainerLow, 4.5)
+    val safeExpense = ensureContrast(ensureContrast(expense, colorScheme.surface, 4.5), colorScheme.surfaceContainerLow, 4.5)
+    val safeSavings = ensureContrast(ensureContrast(savings, colorScheme.surface, 4.5), colorScheme.surfaceContainerLow, 4.5)
+    val safeWarning = ensureContrast(ensureContrast(warning, colorScheme.surface, 4.5), colorScheme.surfaceContainerLow, 4.5)
+    return copy(
+        income = safeIncome,
+        onIncome = ensureContrast(onIncome, safeIncome, 4.5),
+        onIncomeContainer = ensureContrast(onIncomeContainer, incomeContainer, 4.5),
+        expense = safeExpense,
+        onExpense = ensureContrast(onExpense, safeExpense, 4.5),
+        onExpenseContainer = ensureContrast(onExpenseContainer, expenseContainer, 4.5),
+        savings = safeSavings,
+        onSavings = ensureContrast(onSavings, safeSavings, 4.5),
+        onSavingsContainer = ensureContrast(onSavingsContainer, savingsContainer, 4.5),
+        warning = safeWarning
+    )
+}
+
+fun readableOnWhite(color: Color): Color = ensureContrast(color, Color.White, 4.5)
+
 fun harmonizedFinanceColors(colorScheme: ColorScheme): FinanceSemanticColors =
     FinanceSemanticColors(
         income = colorScheme.primary,
@@ -85,8 +106,8 @@ fun harmonizedFinanceColors(colorScheme: ColorScheme): FinanceSemanticColors =
         onSavings = ensureContrast(colorScheme.onSecondary, colorScheme.secondary, 4.5),
         savingsContainer = colorScheme.secondaryContainer,
         onSavingsContainer = ensureContrast(colorScheme.onSecondaryContainer, colorScheme.secondaryContainer, 4.5),
-        warning = ensureContrast(colorScheme.secondary, colorScheme.surface, 4.5)
-    )
+        warning = colorScheme.secondary
+    ).ensureReadableOnSurface(colorScheme)
 
 private fun blendArgb(colorA: Int, colorB: Int, ratio: Float): Int {
     val t = ratio.coerceIn(0f, 1f)
@@ -294,16 +315,19 @@ internal fun ensureContrast(
  * Enforces WCAG 2.1 contrast across all foreground/background semantic pairs in a [ColorScheme].
  */
 fun ColorScheme.ensureAccessibleContrast(darkTheme: Boolean): ColorScheme {
-    val safeOnSurface = ensureContrast(
-        ensureContrast(onSurface, surface, 4.5),
-        surfaceContainer,
-        4.5
-    )
-    val safeOnSurfaceVariant = ensureContrast(
-        ensureContrast(onSurfaceVariant, surface, 4.5),
-        surfaceContainerHighest,
-        4.5
-    )
+    var safeOnSurface = ensureContrast(onSurface, surface, 4.5)
+    safeOnSurface = ensureContrast(safeOnSurface, surfaceContainerLow, 4.5)
+    safeOnSurface = ensureContrast(safeOnSurface, surfaceContainer, 4.5)
+    safeOnSurface = ensureContrast(safeOnSurface, surfaceContainerHigh, 4.5)
+    safeOnSurface = ensureContrast(safeOnSurface, surfaceContainerHighest, 4.5)
+
+    var safeOnSurfaceVariant = ensureContrast(onSurfaceVariant, surface, 4.5)
+    safeOnSurfaceVariant = ensureContrast(safeOnSurfaceVariant, surfaceContainerLow, 4.5)
+    safeOnSurfaceVariant = ensureContrast(safeOnSurfaceVariant, surfaceContainer, 4.5)
+    safeOnSurfaceVariant = ensureContrast(safeOnSurfaceVariant, surfaceContainerHigh, 4.5)
+    safeOnSurfaceVariant = ensureContrast(safeOnSurfaceVariant, surfaceContainerHighest, 4.5)
+    safeOnSurfaceVariant = ensureContrast(safeOnSurfaceVariant, surfaceVariant, 4.5)
+
     return copy(
         onPrimary = ensureContrast(onPrimary, primary, 4.5),
         onPrimaryContainer = ensureContrast(onPrimaryContainer, primaryContainer, 4.5),
@@ -641,18 +665,12 @@ private val PlumDarkScheme = darkColorScheme(
 )
 
 fun paletteColorScheme(palette: AccentPalette, darkTheme: Boolean): ColorScheme {
-    return when (palette) {
-        AccentPalette.EMERALD_MINT -> if (darkTheme) EmeraldDarkScheme else EmeraldLightScheme
-        AccentPalette.OCEAN_SLATE -> if (darkTheme) OceanDarkScheme else OceanLightScheme
-        AccentPalette.WARM_TERRACOTTA -> if (darkTheme) TerracottaDarkScheme else TerracottaLightScheme
-        AccentPalette.ROYAL_PLUM -> if (darkTheme) PlumDarkScheme else PlumLightScheme
-        else -> customSeedColorScheme(
-            primarySeedHex = palette.seedHex,
-            secondarySeedHex = palette.secondaryHex,
-            tertiarySeedHex = palette.tertiaryHex,
-            darkTheme = darkTheme
-        )
-    }
+    return customSeedColorScheme(
+        primarySeedHex = palette.seedHex,
+        secondarySeedHex = palette.secondaryHex,
+        tertiarySeedHex = palette.tertiaryHex,
+        darkTheme = darkTheme
+    )
 }
 
 fun customSeedColorScheme(
