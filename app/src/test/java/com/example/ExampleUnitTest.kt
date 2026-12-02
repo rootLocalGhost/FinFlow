@@ -364,7 +364,7 @@ class ExampleUnitTest {
     fun byokGeminiKeyVault_masksKeyPreviewAndProvidesModelIds() {
         assertEquals("AIza••••••••WXYZ", TinkGeminiKeyVault.buildMaskedPreview("AIzaSyDummyKey123456WXYZ"))
         assertEquals("••••ab", TinkGeminiKeyVault.buildMaskedPreview("1234ab"))
-        assertEquals("gemini-2.5-flash", GeminiModelTier.FLASH.modelId)
+        assertEquals("gemini-flash-lite-latest", GeminiModelTier.FLASH.modelId)
         assertEquals("gemini-2.5-pro", GeminiModelTier.PRO.modelId)
     }
 
