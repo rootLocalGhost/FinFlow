@@ -1,0 +1,7 @@
+Initial v1.0.0 open-source release of FinFlow:
+- Material 3 Expressive UI with 8 curated palettes, Dynamic Color, AMOLED mode, and Balance Card Studio
+- Offline-first Room ledger with built-in calculator entry, calendar timeline, and transaction splitting
+- Savings goals, recurring bills, income windows, debts/receivables, and overdraft resolution
+- Interactive 6-month cash flow and category distribution analytics
+- Biometric lock, JSON & validated SQLite backups, and Jetpack Glance home widget
+- Optional BYOK Gemini AI Coach encrypted with Android Keystore + Tink

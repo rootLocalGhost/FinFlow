@@ -1,0 +1,12 @@
+FinFlow is a privacy-first, offline-capable personal finance and cash-flow manager built with Jetpack Compose and Material 3 Expressive design.
+
+KEY FEATURES
+* Local-First Ledger: Track income, expenses, and savings in a fast Room SQLite database with zero ads, zero trackers, and zero cloud lock-in.
+* Built-in Calculator Entry: Evaluate math expressions directly inside the Quick Log sheet when entering amounts, or split transactions across categories.
+* Interactive Analytics: Explore 6-month cash-flow trends, category spending donut charts, daily spend averages, and savings rates.
+* Savings Goals & Overdraft Protection: Set targets, track contributions, and resolve negative balances cleanly from savings, income, or debts.
+* Recurring Bills, Income & Debts: Manage recurring bills with auto-logging, monitor expected income windows, and track money owed to or by you.
+* Material 3 Expressive Personalization: Choose Dynamic Color (Android 12+), 8 curated tri-color palettes, 5 palette styles, AMOLED black, 5 font styles, and 9 animated Balance Card themes.
+* Optional BYOK AI Coach: Connect your own Gemini API key (encrypted locally via Android Keystore + Google Tink AEAD) for receipt scanning, CSV/PDF statement parsing, and conversational ledger assistance. The app is 100% functional offline without an API key.
+* Biometric Lock & Portable Backups: Protect the app with fingerprint/face authentication and export or restore your data via JSON or validated SQLite backups.
+* Home Screen Widget & Smart Reminders: Glance balance widget and customizable reminder schedules with quiet hours.
