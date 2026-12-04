@@ -119,7 +119,7 @@ jobs:
 
       - name: Create GitHub Release
         if: github.event_name == 'push' || inputs.create_github_release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.release_tag }}
           name: FinFlow ${{ steps.meta.outputs.release_tag }}
