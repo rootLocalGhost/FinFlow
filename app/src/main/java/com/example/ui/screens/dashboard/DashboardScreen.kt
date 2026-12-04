@@ -81,6 +81,7 @@ import com.example.domain.model.Category
 import com.example.domain.model.DebtDirection
 import com.example.domain.model.MonthlyCashFlowPoint
 import com.example.domain.model.PayoffTimingRecommendation
+import com.example.domain.model.SavingsGoal
 import com.example.domain.model.Transaction
 import com.example.domain.model.TransactionType
 import com.example.domain.util.Formatters
@@ -93,6 +94,7 @@ import com.example.ui.components.ExpressiveScreenHeader
 import com.example.ui.components.InteractiveCategoryDonutChart
 import com.example.ui.components.MonthSelectorBar
 import com.example.ui.components.SafeToSpendPulseCard
+import com.example.ui.components.SavingsGoalsCard
 import com.example.ui.components.TransactionRowCard
 import com.example.ui.components.expressiveBounceClick
 import com.example.ui.components.rememberVoiceSpeechController
@@ -140,6 +142,9 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit,
     onViewAllTransactions: () -> Unit,
     onViewAnalytics: () -> Unit,
+    onUpsertSavingsGoal: (SavingsGoal) -> Unit = {},
+    onContributeSavingsGoal: (goalId: Long, amount: Double, alsoLogSavingsTx: Boolean) -> Unit = { _, _, _ -> },
+    onDeleteSavingsGoal: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val prefs = uiState.preferences
@@ -369,6 +374,17 @@ fun DashboardScreen(
                         currencySymbol = currency
                     )
                 }
+            }
+
+            // Savings Goals / Envelopes
+            item {
+                SavingsGoalsCard(
+                    goals = prefs.savingsGoals,
+                    currencySymbol = currency,
+                    onUpsertGoal = onUpsertSavingsGoal,
+                    onContributeGoal = onContributeSavingsGoal,
+                    onDeleteGoal = onDeleteSavingsGoal
+                )
             }
 
             // Smart Financial Advisory & Debt Payoff Card
