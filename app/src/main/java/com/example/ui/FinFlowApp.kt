@@ -629,7 +629,10 @@ private fun MainAdaptiveShell(
                                 onOpenRecurringBills = { navController.navigate(RecurringBillsRoute) },
                                 onOpenSettings = { navigateToTab(SettingsRoute) },
                                 onViewAllTransactions = { navigateToTab(TransactionsRoute) },
-                                onViewAnalytics = { navController.navigate(AnalyticsRoute) }
+                                onViewAnalytics = { navController.navigate(AnalyticsRoute) },
+                                onUpsertSavingsGoal = viewModel::upsertSavingsGoal,
+                                onContributeSavingsGoal = viewModel::contributeToSavingsGoal,
+                                onDeleteSavingsGoal = viewModel::deleteSavingsGoal
                             )
                         }
                         composable<AnalyticsRoute> {
@@ -652,6 +655,14 @@ private fun MainAdaptiveShell(
                                 onFilterTypeChange = viewModel::updateLedgerFilter,
                                 onEditTransaction = { tx -> viewModel.openQuickEntry(editing = tx) },
                                 onDeleteTransaction = viewModel::deleteTransaction,
+                                onSplitTransaction = { personName, splitAmount, note ->
+                                    viewModel.saveDebtOwed(
+                                        personName = personName,
+                                        totalAmount = splitAmount,
+                                        direction = DebtDirection.OWED_BY_OTHERS,
+                                        note = note
+                                    )
+                                },
                                 onOpenSettings = { navigateToTab(SettingsRoute) }
                             )
                         }
