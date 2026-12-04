@@ -35,7 +35,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,11 +49,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.Transaction
 import com.example.domain.model.TransactionType
+import com.example.domain.model.TransactionWithCategory
 import com.example.domain.util.Formatters
+import com.example.ui.components.CalendarTimelineCard
+import com.example.ui.components.ExpressiveConnectedButtonGroup
 import com.example.ui.components.ExpressiveHeroSummaryCard
 import com.example.ui.components.ExpressiveMetricBentoTile
 import com.example.ui.components.ExpressiveScreenHeader
+import com.example.ui.components.TransactionDetailSplitSheet
 import com.example.ui.components.TransactionRowCard
+import java.util.Calendar
 import com.example.ui.theme.CornerExtraLargeDp
 import com.example.ui.theme.CornerLargeIncreasedDp
 import com.example.ui.theme.ExpressiveBadgeBurst
@@ -70,14 +80,33 @@ fun TransactionsScreen(
     onFilterTypeChange: (TransactionType?) -> Unit,
     onEditTransaction: (Transaction) -> Unit,
     onDeleteTransaction: (Transaction) -> Unit,
+    onSplitTransaction: (personName: String, splitAmount: Double, note: String) -> Unit = { _, _, _ -> },
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val currency = uiState.preferences.currencySymbol
     val filtered = uiState.filteredLedgerTransactions
+    var viewModeIndex by rememberSaveable { mutableIntStateOf(0) } // 0 = List, 1 = Calendar
+    var selectedCalendarDay by remember(uiState.selectedMonth) { mutableStateOf<Int?>(null) }
+    var selectedDetailItem by remember { mutableStateOf<TransactionWithCategory?>(null) }
 
-    val groupedByDay = remember(filtered) {
-        filtered.groupBy { Formatters.formatDayHeader(it.transaction.timestamp) }
+    val dayFiltered = remember(filtered, viewModeIndex, selectedCalendarDay, uiState.selectedMonth) {
+        val targetDay = if (viewModeIndex == 1) selectedCalendarDay else null
+        if (targetDay == null) {
+            filtered
+        } else {
+            val cal = Calendar.getInstance()
+            filtered.filter { item ->
+                cal.timeInMillis = item.transaction.timestamp
+                cal.get(Calendar.YEAR) == uiState.selectedMonth.year &&
+                    cal.get(Calendar.MONTH) == uiState.selectedMonth.month &&
+                    cal.get(Calendar.DAY_OF_MONTH) == targetDay
+            }
+        }
+    }
+
+    val groupedByDay = remember(dayFiltered) {
+        dayFiltered.groupBy { Formatters.formatDayHeader(it.transaction.timestamp) }
     }
 
     Box(
@@ -238,6 +267,26 @@ fun TransactionsScreen(
                                 .testTag("ledger_search_input")
                         )
                     }
+
+                    ExpressiveConnectedButtonGroup(
+                        options = listOf("List", "Calendar"),
+                        selectedIndex = viewModeIndex,
+                        onSelect = { viewModeIndex = it },
+                        tagPrefix = "ledger_view_mode"
+                    )
+                }
+            }
+
+            if (viewModeIndex == 1) {
+                item {
+                    CalendarTimelineCard(
+                        selectedMonth = uiState.selectedMonth,
+                        transactions = filtered,
+                        recurringBills = uiState.recurringBills,
+                        selectedDayOfMonth = selectedCalendarDay,
+                        onSelectDay = { selectedCalendarDay = it },
+                        currencySymbol = currency
+                    )
                 }
             }
 
@@ -304,7 +353,7 @@ fun TransactionsScreen(
                         TransactionRowCard(
                             item = item,
                             currencySymbol = currency,
-                            onClick = { onEditTransaction(item.transaction) },
+                            onClick = { selectedDetailItem = item },
                             onDelete = { onDeleteTransaction(item.transaction) },
                             modifier = Modifier.animateItem(
                                 fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
@@ -315,5 +364,22 @@ fun TransactionsScreen(
                 }
             }
         }
+    }
+
+    selectedDetailItem?.let { detailItem ->
+        val monthTotalForType = when (detailItem.transaction.type) {
+            TransactionType.INCOME -> uiState.monthSummary.totalIncome
+            TransactionType.EXPENSE -> uiState.monthSummary.totalExpense
+            TransactionType.SAVINGS -> uiState.monthSummary.totalSavings
+        }
+        TransactionDetailSplitSheet(
+            item = detailItem,
+            monthTotalForType = monthTotalForType,
+            currencySymbol = currency,
+            onDismiss = { selectedDetailItem = null },
+            onEdit = onEditTransaction,
+            onDelete = onDeleteTransaction,
+            onSplitAsDebt = onSplitTransaction
+        )
     }
 }
