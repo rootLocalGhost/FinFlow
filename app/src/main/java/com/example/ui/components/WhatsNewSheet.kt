@@ -58,8 +58,8 @@ private val WhatsNewItems = listOf(
     ),
     WhatsNewHighlight(
         icon = Icons.Rounded.Brush,
-        title = "v3.0 Launch, Onboarding & Signature Palettes",
-        description = "Brand-new kinetic 3.0 launch animation, currency-agnostic onboarding with tri-color palette previews, 8 curated palettes, and Harmonize Charts enabled by default."
+        title = "v1.0 Launch, Onboarding & Signature Palettes",
+        description = "Brand-new kinetic 1.0 launch animation, currency-agnostic onboarding with tri-color palette previews, 8 curated palettes, and Harmonize Charts enabled by default."
     ),
     WhatsNewHighlight(
         icon = Icons.Rounded.CheckCircle,

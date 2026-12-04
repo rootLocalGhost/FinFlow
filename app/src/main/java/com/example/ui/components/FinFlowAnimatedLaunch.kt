@@ -50,7 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * FinFlow v3.0.0 Material 3 Expressive kinetic launch experience.
+ * FinFlow v1.0.0 Material 3 Expressive kinetic launch experience.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -189,7 +189,7 @@ fun FinFlowAnimatedLaunchScreen(
                         color = colorScheme.primary
                     ) {
                         Text(
-                            text = "3.0",
+                            text = "1.0",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = colorScheme.onPrimary,
