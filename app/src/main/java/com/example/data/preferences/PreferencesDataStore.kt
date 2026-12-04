@@ -23,6 +23,7 @@ import com.example.domain.model.GeminiModelTier
 import com.example.domain.model.HomeSection
 import com.example.domain.model.NavTabId
 import com.example.domain.model.PaletteStyle
+import com.example.domain.model.SavingsGoal
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
@@ -79,6 +80,7 @@ class PreferencesDataStore(private val context: Context) {
         val CUSTOM_NOTIFICATION_CONFIG = stringPreferencesKey("custom_notification_config")
         val ALERTED_BUDGET_MILESTONES = stringSetPreferencesKey("alerted_budget_milestones")
         val LAST_SEEN_VERSION_CODE = intPreferencesKey("last_seen_version_code")
+        val SAVINGS_GOALS = stringPreferencesKey("savings_goals")
         val BALANCE_CARD_ANIMATION = stringPreferencesKey("balance_card_animation")
         val BALANCE_CARD_GRADIENT_PRESET = stringPreferencesKey("balance_card_gradient_preset")
         val BALANCE_CARD_COLOR1_HEX = longPreferencesKey("balance_card_color1_hex")
@@ -124,6 +126,13 @@ class PreferencesDataStore(private val context: Context) {
                     json.decodeFromString(ListSerializer(GeminiModelOption.serializer()), raw)
                 }.getOrNull()
             }?.takeIf { it.isNotEmpty() } ?: DefaultGeminiModels
+
+        val savingsGoals = prefs[Keys.SAVINGS_GOALS]
+            ?.let { raw ->
+                runCatching {
+                    json.decodeFromString(ListSerializer(SavingsGoal.serializer()), raw)
+                }.getOrNull()
+            } ?: emptyList()
 
         val legacyTier = prefs[Keys.GEMINI_MODEL_TIER]
             ?.let { runCatching { GeminiModelTier.valueOf(it) }.getOrNull() }
@@ -198,7 +207,8 @@ class PreferencesDataStore(private val context: Context) {
             homeShowDebtsSummary = prefs[Keys.HOME_SHOW_DEBTS_SUMMARY] ?: true,
             homeShowSpendingChart = prefs[Keys.HOME_SHOW_SPENDING_CHART] ?: true,
             homeShowCashFlowTrend = prefs[Keys.HOME_SHOW_CASH_FLOW_TREND] ?: true,
-            homeShowRecentActivity = prefs[Keys.HOME_SHOW_RECENT_ACTIVITY] ?: true
+            homeShowRecentActivity = prefs[Keys.HOME_SHOW_RECENT_ACTIVITY] ?: true,
+            savingsGoals = savingsGoals
         )
     }
 
@@ -470,6 +480,13 @@ class PreferencesDataStore(private val context: Context) {
         val encoded = json.encodeToString(CustomNotificationConfig.serializer(), config)
         context.finFlowDataStore.edit {
             it[Keys.CUSTOM_NOTIFICATION_CONFIG] = encoded
+        }
+    }
+
+    suspend fun setSavingsGoals(goals: List<SavingsGoal>) {
+        val encoded = json.encodeToString(ListSerializer(SavingsGoal.serializer()), goals)
+        context.finFlowDataStore.edit {
+            it[Keys.SAVINGS_GOALS] = encoded
         }
     }
 
