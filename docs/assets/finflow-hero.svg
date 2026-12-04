@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="FinFlow Material 3 Expressive Hero Banner">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#062E24" />
+      <stop offset="52%" stop-color="#094232" />
+      <stop offset="100%" stop-color="#0E4B5A" />
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B6E4F" />
+      <stop offset="55%" stop-color="#0D7A6E" />
+      <stop offset="100%" stop-color="#1E5F74" />
+    </linearGradient>
+    <linearGradient id="iconBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#094232" />
+      <stop offset="100%" stop-color="#12634B" />
+    </linearGradient>
+    <radialGradient id="orbPrimary" cx="20%" cy="20%" r="60%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="orbTertiary" cx="85%" cy="80%" r="55%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Expressive Tonal Container -->
+  <rect x="0" y="0" width="1200" height="420" rx="40" fill="url(#bgGrad)" />
+  <rect x="0" y="0" width="1200" height="420" rx="40" fill="url(#orbPrimary)" />
+  <rect x="0" y="0" width="1200" height="420" rx="40" fill="url(#orbTertiary)" />
+
+  <!-- Decorative Expressive Shapes -->
+  <circle cx="1050" cy="88" r="110" fill="#A7F3D0" fill-opacity="0.06" />
+  <rect x="920" y="250" width="210" height="120" rx="34" transform="rotate(-12 1025 310)" fill="#7DD3FC" fill-opacity="0.07" />
+  <circle cx="132" cy="360" r="85" fill="#6EE7B7" fill-opacity="0.05" />
+
+  <!-- Squircle Adaptive Launcher Emblem -->
+  <g transform="translate(88, 126)">
+    <rect x="0" y="0" width="168" height="168" rx="48" fill="url(#iconBg)" stroke="#A7F3D0" stroke-opacity="0.28" stroke-width="2.5" />
+    <g transform="translate(30, 30)">
+      <!-- Bold FinFlow Spine & Top Ascending Wave -->
+      <path fill="#A7F3D0" d="M32,74 C32,77.3 34.7,80 38,80 C41.3,80 44,77.3 44,74 L44,40 L70,40 C73.3,40 76,37.3 76,34 C76,30.7 73.3,28 70,28 L40,28 C35.6,28 32,31.6 32,36 Z" />
+      <!-- Middle Cash-Flow Bar -->
+      <path fill="#7DD3FC" d="M48,52 C48,49.2 50.2,47 53,47 L65,47 C67.8,47 70,49.2 70,52 C70,54.8 67.8,57 65,57 L53,57 C50.2,57 48,54.8 48,52 Z" />
+      <!-- Apex Wealth Coin Node -->
+      <path fill="#A7F3D0" d="M63,64 A7,7 0 1,0 63,78 A7,7 0 1,0 63,64 Z" />
+    </g>
+  </g>
+
+  <!-- Title & M3 Expressive Version Pill -->
+  <text x="296" y="176" fill="#ECFDF5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="68" font-weight="800" letter-spacing="-1.5">FinFlow</text>
+
+  <rect x="556" y="130" width="102" height="38" rx="19" fill="#A7F3D0" />
+  <text x="607" y="155" text-anchor="middle" fill="#043A28" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="800">v1.0.0</text>
+
+  <!-- Subtitle -->
+  <text x="296" y="224" fill="#D1FAE5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="24" font-weight="500">
+    Privacy-First Personal Finance &amp; Cash-Flow Companion
+  </text>
+
+  <!-- Expressive Feature Pills -->
+  <g transform="translate(296, 254)" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="600">
+    <rect x="0" y="0" width="186" height="36" rx="18" fill="#FFFFFF" fill-opacity="0.12" stroke="#A7F3D0" stroke-opacity="0.3" />
+    <text x="93" y="23" text-anchor="middle" fill="#ECFDF5">Material 3 Expressive</text>
+
+    <rect x="198" y="0" width="144" height="36" rx="18" fill="#FFFFFF" fill-opacity="0.12" stroke="#7DD3FC" stroke-opacity="0.3" />
+    <text x="270" y="23" text-anchor="middle" fill="#E0F2FE">100% Local-First</text>
+
+    <rect x="354" y="0" width="150" height="36" rx="18" fill="#FFFFFF" fill-opacity="0.12" stroke="#A7F3D0" stroke-opacity="0.3" />
+    <text x="429" y="23" text-anchor="middle" fill="#ECFDF5">Tink Keystore Vault</text>
+  </g>
+
+  <!-- Expressive Preview Mini-Wallet Card -->
+  <g transform="translate(866, 98)">
+    <rect x="0" y="0" width="256" height="224" rx="30" fill="url(#cardGrad)" stroke="#A7F3D0" stroke-opacity="0.32" stroke-width="1.5" />
+    <text x="24" y="38" fill="#D1FAE5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="600" letter-spacing="0.6">CURRENT BALANCE</text>
+    <text x="24" y="80" fill="#FFFFFF" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="34" font-weight="800">$4,825.00</text>
+
+    <rect x="24" y="102" width="112" height="26" rx="13" fill="#FFFFFF" fill-opacity="0.18" />
+    <text x="80" y="120" text-anchor="middle" fill="#ECFDF5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700">28% Saved</text>
+
+    <!-- Mini Expressive Metric Bars -->
+    <rect x="24" y="152" width="62" height="46" rx="14" fill="#FFFFFF" fill-opacity="0.14" />
+    <text x="55" y="172" text-anchor="middle" fill="#A7F3D0" font-family="system-ui, sans-serif" font-size="11" font-weight="700">IN</text>
+    <text x="55" y="188" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="12" font-weight="700">6.5k</text>
+
+    <rect x="97" y="152" width="62" height="46" rx="14" fill="#FFFFFF" fill-opacity="0.14" />
+    <text x="128" y="172" text-anchor="middle" fill="#FCA5A5" font-family="system-ui, sans-serif" font-size="11" font-weight="700">OUT</text>
+    <text x="128" y="188" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="12" font-weight="700">1.7k</text>
+
+    <rect x="170" y="152" width="62" height="46" rx="14" fill="#FFFFFF" fill-opacity="0.14" />
+    <text x="201" y="172" text-anchor="middle" fill="#7DD3FC" font-family="system-ui, sans-serif" font-size="11" font-weight="700">SAVE</text>
+    <text x="201" y="188" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="12" font-weight="700">1.8k</text>
+  </g>
+</svg>
