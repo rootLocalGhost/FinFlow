@@ -314,6 +314,20 @@ val DefaultCurrencyOptions = listOf(
     CurrencyOption(symbol = "C$", code = "CAD", name = "Canadian Dollar")
 )
 
+@Serializable
+data class SavingsGoal(
+    val id: Long,
+    val title: String,
+    val targetAmount: Double,
+    val currentAmount: Double = 0.0,
+    val iconKey: String = "savings",
+    val targetDateLabel: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+) {
+    val progress: Float
+        get() = if (targetAmount > 0.0) (currentAmount / targetAmount).toFloat().coerceIn(0f, 1f) else 0f
+}
+
 data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val amoledBlack: Boolean = false,
@@ -365,7 +379,8 @@ data class UserPreferences(
     val homeShowDebtsSummary: Boolean = true,
     val homeShowSpendingChart: Boolean = true,
     val homeShowCashFlowTrend: Boolean = true,
-    val homeShowRecentActivity: Boolean = true
+    val homeShowRecentActivity: Boolean = true,
+    val savingsGoals: List<SavingsGoal> = emptyList()
 ) {
     val effectiveGeminiModelId: String
         get() = selectedGeminiModelId.trim().ifEmpty { geminiModelTier.modelId }
