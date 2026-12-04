@@ -1,47 +1,75 @@
+# ==============================================================================
+# FinFlow Android Repository .gitignore
+# ==============================================================================
+
 # Gradle & Kotlin
 .gradle/
 .kotlin/
+**/build/
 build/
-*/build/
+out/
 gradle/gradle-daemon-jvm.properties
 gradle-app.setting
 *.gradle.kts.sp
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
 
-# Android Studio / IntelliJ IDEA
+# Android Studio / IntelliJ IDEA / VS Code
 *.iml
 .idea/
 .navigation/
 captures/
 .externalNativeBuild/
 .cxx/
+obj/
 .project
 .settings/
 .classpath
+.vscode/
 *.hprof
 
-# Local configuration & secrets
+# Local Configuration, Keys & Signing Secrets
 local.properties
+signing.properties
+keystore.properties
+secrets.properties
 .env
 .env.*
 !.env.example
 *.jks
 *.keystore
+*.pepk
+*.pem
+*.p12
+*.pfx
+*.key
 debug.keystore
 google-services.json
 GoogleService-Info.plist
-*.pepk
 
-# Build outputs & native
+# Build & Release Artifacts
 *.apk
 *.aab
 *.ap_
 *.dex
 *.class
 *.flat
+*.aar
 app/release/
+dist/
+SHA256SUMS.txt
 
-# OS & miscellaneous
+# Test Coverage & Lint Outputs
+*.exec
+*.ec
+jacoco/
+lint/reports/
+lint/intermediates/
+
+# OS & Editor Temporary Files
 .DS_Store
+.AppleDouble
+.LSOverride
 Thumbs.db
 Desktop.ini
 ehthumbs.db
@@ -49,9 +77,10 @@ ehthumbs.db
 *.swp
 *.swo
 *.tmp
+*.bak
+*.orig
+*.rej
 *.log
 
-# IDE / Agent artifacts
+# IDE / Agent Artifacts
 .artifacts/
-lint/reports/
-lint/intermediates/
