@@ -37,6 +37,7 @@ import com.example.domain.model.NavTabId
 import com.example.domain.model.PaletteStyle
 import com.example.domain.model.RecurringBill
 import com.example.domain.model.RecurringBillWithCategory
+import com.example.domain.model.SavingsGoal
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.Transaction
 import com.example.domain.model.TransactionType
@@ -819,6 +820,68 @@ class FinFlowViewModel(
         viewModelScope.launch {
             repository.deleteCategoryBudget(categoryId)
             _events.emit(UiEvent.ShowMessage("Budget limit removed"))
+        }
+    }
+
+    // Savings Goals / Envelopes
+    fun upsertSavingsGoal(goal: SavingsGoal) {
+        val cleanTitle = goal.title.trim()
+        if (cleanTitle.isEmpty() || goal.targetAmount <= 0.0) return
+        viewModelScope.launch {
+            val current = uiState.value.preferences.savingsGoals
+            val exists = current.any { it.id == goal.id }
+            val updated = if (exists) {
+                current.map { if (it.id == goal.id) goal.copy(title = cleanTitle) else it }
+            } else {
+                val nextId = if (goal.id != 0L) goal.id else System.currentTimeMillis()
+                current + goal.copy(id = nextId, title = cleanTitle)
+            }
+            preferencesDataStore.setSavingsGoals(updated)
+            _events.emit(UiEvent.ShowMessage(if (exists) "Updated ${cleanTitle}" else "Created goal ${cleanTitle}"))
+        }
+    }
+
+    fun contributeToSavingsGoal(
+        goalId: Long,
+        amount: Double,
+        alsoLogSavingsTx: Boolean = true
+    ) {
+        if (amount <= 0.0) return
+        viewModelScope.launch {
+            val current = uiState.value.preferences.savingsGoals
+            val targetGoal = current.firstOrNull { it.id == goalId } ?: return@launch
+            val updated = current.map {
+                if (it.id == goalId) it.copy(currentAmount = (it.currentAmount + amount).coerceAtLeast(0.0))
+                else it
+            }
+            preferencesDataStore.setSavingsGoals(updated)
+            if (alsoLogSavingsTx) {
+                val savingsCat = uiState.value.categories.firstOrNull { it.type == TransactionType.SAVINGS }
+                    ?: uiState.value.categories.firstOrNull()
+                if (savingsCat != null) {
+                    repository.saveTransaction(
+                        Transaction(
+                            amount = amount,
+                            type = TransactionType.SAVINGS,
+                            categoryId = savingsCat.id,
+                            note = "Goal: ${targetGoal.title}",
+                            timestamp = System.currentTimeMillis()
+                        )
+                    )
+                }
+            }
+            _events.emit(UiEvent.ShowMessage("Added to ${targetGoal.title}"))
+        }
+    }
+
+    fun deleteSavingsGoal(goalId: Long) {
+        viewModelScope.launch {
+            val current = uiState.value.preferences.savingsGoals
+            val removed = current.firstOrNull { it.id == goalId }
+            preferencesDataStore.setSavingsGoals(current.filterNot { it.id == goalId })
+            if (removed != null) {
+                _events.emit(UiEvent.ShowMessage("Removed ${removed.title}"))
+            }
         }
     }
 
