@@ -191,7 +191,7 @@ class PreferencesDataStore(private val context: Context) {
             lastSeenVersionCode = prefs[Keys.LAST_SEEN_VERSION_CODE] ?: 0,
             balanceCardAnimation = prefs[Keys.BALANCE_CARD_ANIMATION]
                 ?.let { runCatching { BalanceCardAnimation.valueOf(it) }.getOrNull() }
-                ?: BalanceCardAnimation.MESH_AURORA,
+                ?: BalanceCardAnimation.COOKIE_9,
             balanceCardGradientPreset = prefs[Keys.BALANCE_CARD_GRADIENT_PRESET]
                 ?.let { runCatching { BalanceCardGradientPreset.valueOf(it) }.getOrNull() }
                 ?: BalanceCardGradientPreset.THEME_PRIMARY,

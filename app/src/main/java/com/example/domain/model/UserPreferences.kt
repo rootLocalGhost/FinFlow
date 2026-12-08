@@ -75,15 +75,14 @@ enum class BalanceCardAnimation(
     val label: String,
     val subtitle: String
 ) {
-    NONE("Clean Satin", "Crisp satin gradient finish"),
-    MESH_AURORA("Aurora Mesh", "Flowing silk ribbons & color aurora"),
-    BREATHING_GLOW("Prism Wave", "Expanding luminous ripples & prism sweep"),
-    INTERACTIVE_PARALLAX("3D Holo Tilt", "Depth contours & holographic sheen"),
-    COUNTER_ROLL("Kinetic Flow", "Rolling balance counter & light beams"),
-    LIQUID_WAVES("Liquid Waves", "Flowing multi-layer ocean waves"),
-    PLASMA_ORBS("Plasma Orbs", "Orbiting luminous gradient spheres"),
-    STARFIELD_SPARKLE("Starfield Glow", "Twinkling constellations & nebula"),
-    GEOMETRIC_PULSE("Geo Pulse", "Expanding expressive rings & facets")
+    COOKIE_9("9-Sided Cookie", "Playful scalloped silhouette"),
+    SOFT_BURST("Soft Burst", "Radiant expressive burst"),
+    CLOVER_4("4-Leaf Clover", "Organic rounded clover"),
+    FLOWER("Flower", "Symmetrical floral bloom"),
+    SUNNY("Sunny", "Warm multi-ray sunburst"),
+    PUFFY("Puffy", "Soft billowing cloud"),
+    GEM("Gem", "Faceted expressive jewel"),
+    COOKIE_6("6-Sided Cookie", "Bold hexagonal scallop")
 }
 
 enum class HomeSection(val title: String, val subtitle: String) {
@@ -365,7 +364,7 @@ data class UserPreferences(
     val customNotificationConfig: CustomNotificationConfig = CustomNotificationConfig(),
     val alertedBudgetMilestones: Set<String> = emptySet(),
     val lastSeenVersionCode: Int = 0,
-    val balanceCardAnimation: BalanceCardAnimation = BalanceCardAnimation.MESH_AURORA,
+    val balanceCardAnimation: BalanceCardAnimation = BalanceCardAnimation.COOKIE_9,
     val balanceCardGradientPreset: BalanceCardGradientPreset = BalanceCardGradientPreset.THEME_PRIMARY,
     val balanceCardColor1Hex: Long = 0xFF0B6E4F,
     val balanceCardColor2Hex: Long = 0xFF0B5D8E,

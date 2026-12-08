@@ -137,7 +137,7 @@ data class BackupPreferencesDto(
     val geminiModelTier: GeminiModelTier = GeminiModelTier.FLASH,
     val selectedGeminiModelId: String = GeminiModelTier.FLASH.modelId,
     val customNotificationConfig: CustomNotificationConfig? = null,
-    val balanceCardAnimation: BalanceCardAnimation = BalanceCardAnimation.MESH_AURORA,
+    val balanceCardAnimation: BalanceCardAnimation = BalanceCardAnimation.COOKIE_9,
     val balanceCardGradientPreset: BalanceCardGradientPreset = BalanceCardGradientPreset.THEME_PRIMARY,
     val balanceCardColor1Hex: Long = 0xFF0B6E4F,
     val balanceCardColor2Hex: Long = 0xFF0B5D8E,
