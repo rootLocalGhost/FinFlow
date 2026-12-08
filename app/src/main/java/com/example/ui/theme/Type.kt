@@ -62,6 +62,10 @@ fun googleSansFlexFamily(weightOffset: Int = 0): FontFamily {
     }
 }
 
+val GoogleSansRoundedFamily = FontFamily(
+    Font(R.font.google_sans_rounded)
+)
+
 val SpaceGroteskFamily = FontFamily(
     Font(R.font.space_grotesk, FontWeight.Normal),
     Font(R.font.space_grotesk, FontWeight.Medium),
@@ -91,8 +95,7 @@ fun fontFamilyForStyle(
 ): Triple<FontFamily, FontFamily, FontFamily> {
     return when (style) {
         AppFontStyle.GOOGLE_SANS_FLEX -> {
-            val flex = googleSansFlexFamily(fontWeightOffset)
-            Triple(flex, flex, flex)
+            Triple(GoogleSansRoundedFamily, GoogleSansRoundedFamily, GoogleSansRoundedFamily)
         }
         AppFontStyle.SPACE_GROTESK -> {
             val fam = variableFontFamily(R.font.space_grotesk, fontWeightOffset)

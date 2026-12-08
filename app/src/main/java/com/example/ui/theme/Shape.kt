@@ -2,16 +2,22 @@ package com.example.ui.theme
 
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.toPath
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -105,8 +111,61 @@ class ExpressiveScallopShape(
     }
 }
 
-/** Decorative icon badge shapes — use only for icon badges, never text-heavy containers. */
-val ExpressiveBadgeScallop = ExpressiveScallopShape(lobes = 10, depthFraction = 0.085f)
-val ExpressiveBadgeClover = ExpressiveScallopShape(lobes = 4, depthFraction = 0.14f)
-val ExpressiveBadgeBurst = ExpressiveScallopShape(lobes = 12, depthFraction = 0.10f)
-val ExpressiveBadgeHexScallop = ExpressiveScallopShape(lobes = 6, depthFraction = 0.075f)
+/**
+ * Converts a Material 3 Expressive [RoundedPolygon] (normalized 0..1 space) into a Compose [Shape]
+ * that can be used anywhere, including default parameter values.
+ */
+private class RoundedPolygonShape(private val polygon: RoundedPolygon) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
+        val composePath = polygon.toPath().asComposePath()
+        val matrix = Matrix().apply {
+            scale(size.width, size.height)
+        }
+        composePath.transform(matrix)
+        return Outline.Generic(composePath)
+    }
+}
+
+/**
+ * Official Material 3 Expressive decorative shapes from [MaterialShapes] —
+ * reserved strictly for icon badges, avatar masks, and data-point markers,
+ * never on text-heavy containers.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+val ExpressiveBadgeScallop: Shape = RoundedPolygonShape(MaterialShapes.Cookie9Sided)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+val ExpressiveBadgeClover: Shape = RoundedPolygonShape(MaterialShapes.Clover4Leaf)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+val ExpressiveBadgeBurst: Shape = RoundedPolygonShape(MaterialShapes.SoftBurst)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+val ExpressiveBadgeHexScallop: Shape = RoundedPolygonShape(MaterialShapes.Cookie6Sided)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+val ExpressiveBadgeFlower: Shape = RoundedPolygonShape(MaterialShapes.Flower)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+val ExpressiveBadgeSunny: Shape = RoundedPolygonShape(MaterialShapes.Sunny)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+val ExpressiveBadgeGem: Shape = RoundedPolygonShape(MaterialShapes.Gem)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+val ExpressiveBadgePuffy: Shape = RoundedPolygonShape(MaterialShapes.Puffy)
+
+fun com.example.domain.model.BalanceCardAnimation.toExpressiveShape(): Shape = when (this) {
+    com.example.domain.model.BalanceCardAnimation.COOKIE_9 -> ExpressiveBadgeScallop
+    com.example.domain.model.BalanceCardAnimation.SOFT_BURST -> ExpressiveBadgeBurst
+    com.example.domain.model.BalanceCardAnimation.CLOVER_4 -> ExpressiveBadgeClover
+    com.example.domain.model.BalanceCardAnimation.FLOWER -> ExpressiveBadgeFlower
+    com.example.domain.model.BalanceCardAnimation.SUNNY -> ExpressiveBadgeSunny
+    com.example.domain.model.BalanceCardAnimation.PUFFY -> ExpressiveBadgePuffy
+    com.example.domain.model.BalanceCardAnimation.GEM -> ExpressiveBadgeGem
+    com.example.domain.model.BalanceCardAnimation.COOKIE_6 -> ExpressiveBadgeHexScallop
+}

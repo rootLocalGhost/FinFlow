@@ -15,17 +15,17 @@ object FinFlowSpacing {
     val sm = 8.dp
     val md = 12.dp
     val lg = 16.dp
-    val screenHorizontal = 18.dp
+    val screenHorizontal = 20.dp
     val xl = 20.dp
     val xxl = 24.dp
     val xxxl = 32.dp
 
-    val screenTop = 12.dp
-    val screenBottomWithNav = 124.dp
-    val screenBottomSubPage = 100.dp
-    val sectionGap = 16.dp
-    val cardPadding = 16.dp
-    val cardPaddingLarge = 20.dp
+    val screenTop = 16.dp
+    val screenBottomWithNav = 128.dp
+    val screenBottomSubPage = 104.dp
+    val sectionGap = 20.dp
+    val cardPadding = 18.dp
+    val cardPaddingLarge = 22.dp
     val maxContentWidth = 720.dp
     val minTouchTarget = 48.dp
 
