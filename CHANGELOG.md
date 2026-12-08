@@ -4,6 +4,21 @@ All notable changes to **FinFlow** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-09
+
+### Redesigned
+- Complete Material 3 Expressive redesign with `MaterialShapes` backgrounds, spatial/effects spring motion physics, and wider spacing.
+- Redesigned Balance & Hero Summary cards with pure tonal surfaces and animated `MaterialShapes` silhouettes selectable in Settings (replacing legacy glass/gradient/mesh animations).
+- Animated `MaterialShapes` backgrounds on smaller Bento metric cards across Dashboard, Ledger, Income, Debts, Analytics, and Settings.
+- Redesigned Onboarding with kinetic `MaterialShapes` stages and removed the static hero image.
+- Redesigned FinFlow Coach empty state with an animated emblem and 2×2 Expressive Bento grid, plus a 2-column Bento grid in Settings.
+- New lime-green adaptive launcher icon and monochrome themed icon, plus theme-matched animated launch choreography.
+
+### Added
+- Native `ExpressiveMarkdownText` renderer for AI responses and Smart Advisory (headings, code blocks with copy, tables, blockquotes, lists, and inline formatting).
+- Unified `ExpressiveButton`, `ExpressiveTonalButton`, `ExpressiveOutlinedButton`, `ExpressiveSwitch`, and `ExpressiveDropdownMenu` controls, plus `LinearWavyProgressIndicator`.
+- Set `GoogleSansRounded` as the default app font.
+
 ## [1.0.0] - 2026-12-04
 
 ### Added

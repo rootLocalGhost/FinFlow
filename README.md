@@ -6,7 +6,7 @@
 
 <p>
   <a href="https://github.com/rootLocalGhost/FinFlow/releases">
-    <img src="https://img.shields.io/badge/Version-v1.0.0-0B6E4F?style=for-the-badge&labelColor=062E24" alt="Version v1.0.0" />
+    <img src="https://img.shields.io/badge/Version-v1.5.0-0B6E4F?style=for-the-badge&labelColor=062E24" alt="Version v1.5.0" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-0D9488?style=for-the-badge&labelColor=062E24" alt="PolyForm Noncommercial 1.0.0 License" />

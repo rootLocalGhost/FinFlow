@@ -1,0 +1,7 @@
+v1.5.0 Material 3 Expressive Redesign:
+- New lime-green launcher logo & dynamic-theme animated launch screen
+- GoogleSansRounded default typography
+- Pure tonal Balance & Hero cards with pickable animated MaterialShapes backgrounds
+- Animated Bento metric cards, wavy progress indicators, and unified expressive controls
+- Native Markdown renderer for FinFlow Coach AI responses
+- Redesigned Onboarding, FinFlow Coach, Dashboard quick actions, and Settings Bento hub
