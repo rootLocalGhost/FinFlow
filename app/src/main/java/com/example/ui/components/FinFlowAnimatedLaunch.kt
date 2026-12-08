@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,8 +29,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -42,15 +39,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.ExpressiveBadgeBurst
+import com.example.ui.theme.ExpressiveBadgeClover
+import com.example.ui.theme.ExpressiveBadgeScallop
+import com.example.ui.theme.FinFlowEmphasizedType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * FinFlow v1.0.0 Material 3 Expressive kinetic launch experience.
+ * FinFlow Material 3 Expressive kinetic launch experience.
+ * Automatically adapts to the device's dynamic theme colors and never displays a static logo.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -65,39 +65,52 @@ fun FinFlowAnimatedLaunchScreen(
     val defaultSpatial = motionScheme.defaultSpatialSpec<Float>()
     val fastSpatial = motionScheme.fastSpatialSpec<Float>()
 
-    val burstScale = remember { Animatable(0.3f) }
-    val burstRotation = remember { Animatable(-28f) }
-    val emblemScale = remember { Animatable(0.55f) }
+    val outerBurstScale = remember { Animatable(0.25f) }
+    val outerBurstRot = remember { Animatable(-48f) }
+    val cloverScale = remember { Animatable(0.4f) }
+    val cloverRot = remember { Animatable(32f) }
+    val emblemScale = remember { Animatable(0.45f) }
     val spineReveal = remember { Animatable(0f) }
     val midBarReveal = remember { Animatable(0f) }
-    val coinPop = remember { Animatable(0f) }
+    val sparkPop = remember { Animatable(0f) }
     val textReveal = remember { Animatable(0f) }
     val animChoreographyDone = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
         val jobs = listOf(
-            launch { burstScale.animateTo(1f, animationSpec = defaultSpatial) },
-            launch { burstRotation.animateTo(0f, animationSpec = slowEffects) },
-            launch { emblemScale.animateTo(1f, animationSpec = defaultSpatial) },
+            launch { outerBurstScale.animateTo(1f, animationSpec = defaultSpatial) },
+            launch { outerBurstRot.animateTo(0f, animationSpec = slowEffects) },
             launch {
-                delay(35)
+                delay(25)
+                cloverScale.animateTo(1f, animationSpec = defaultSpatial)
+            },
+            launch {
+                delay(25)
+                cloverRot.animateTo(0f, animationSpec = slowEffects)
+            },
+            launch {
+                delay(40)
+                emblemScale.animateTo(1f, animationSpec = defaultSpatial)
+            },
+            launch {
+                delay(70)
                 spineReveal.animateTo(1f, animationSpec = defaultSpatial)
             },
             launch {
-                delay(95)
+                delay(120)
                 midBarReveal.animateTo(1f, animationSpec = defaultSpatial)
             },
             launch {
-                delay(150)
-                coinPop.animateTo(1f, animationSpec = fastSpatial)
+                delay(165)
+                sparkPop.animateTo(1f, animationSpec = fastSpatial)
             },
             launch {
-                delay(140)
+                delay(150)
                 textReveal.animateTo(1f, animationSpec = defaultEffects)
             }
         )
         jobs.forEach { it.join() }
-        delay(50)
+        delay(80)
         animChoreographyDone.snapTo(1f)
     }
 
@@ -108,19 +121,11 @@ fun FinFlowAnimatedLaunchScreen(
     }
 
     val colorScheme = MaterialTheme.colorScheme
-    val bgBrush = Brush.radialGradient(
-        colors = listOf(
-            colorScheme.primaryContainer.copy(alpha = 0.50f * textReveal.value.coerceAtLeast(0.2f)),
-            colorScheme.tertiaryContainer.copy(alpha = 0.22f * textReveal.value.coerceAtLeast(0.2f)),
-            colorScheme.background
-        )
-    )
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colorScheme.background)
-            .background(bgBrush)
+            .background(colorScheme.surface)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -136,88 +141,79 @@ fun FinFlowAnimatedLaunchScreen(
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(168.dp)
+                modifier = Modifier.size(196.dp)
             ) {
+                // Outer animated M3 Expressive SoftBurst halo
                 Box(
                     modifier = Modifier
-                        .size(152.dp)
+                        .size(184.dp)
                         .graphicsLayer {
-                            scaleX = burstScale.value
-                            scaleY = burstScale.value
-                            rotationZ = burstRotation.value
-                            alpha = 0.36f
+                            scaleX = outerBurstScale.value
+                            scaleY = outerBurstScale.value
+                            rotationZ = outerBurstRot.value
                         }
                         .clip(ExpressiveBadgeBurst)
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(colorScheme.primaryContainer, colorScheme.tertiaryContainer)
-                            )
-                        )
+                        .background(colorScheme.primaryContainer.copy(alpha = 0.55f))
                 )
 
+                // Middle counter-rotating M3 Expressive Clover4Leaf layer
+                Box(
+                    modifier = Modifier
+                        .size(144.dp)
+                        .graphicsLayer {
+                            scaleX = cloverScale.value
+                            scaleY = cloverScale.value
+                            rotationZ = cloverRot.value
+                        }
+                        .clip(ExpressiveBadgeClover)
+                        .background(colorScheme.tertiaryContainer.copy(alpha = 0.7f))
+                )
+
+                // Inner dynamic-theme-matched animated FinFlow mark
                 FinFlowAnimatedLogoMark(
                     size = 112.dp,
                     badgeScale = emblemScale.value,
-                    orbitProgress = burstScale.value,
+                    orbitProgress = outerBurstScale.value,
                     spineReveal = spineReveal.value,
                     midBarReveal = midBarReveal.value,
-                    coinPop = coinPop.value
+                    coinPop = sparkPop.value
                 )
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.graphicsLayer {
                     alpha = textReveal.value
-                    translationY = (1f - textReveal.value) * 18f
+                    translationY = (1f - textReveal.value) * 20f
                 }
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
                         text = "FinFlow",
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = colorScheme.onBackground
+                        style = FinFlowEmphasizedType.displaySmall,
+                        color = colorScheme.onSurface
                     )
                     Surface(
                         shape = CircleShape,
-                        color = colorScheme.primary
-                    ) {
-                        Text(
-                            text = "1.0",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = colorScheme.surfaceContainerHigh
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        color = colorScheme.primaryContainer
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(7.dp)
-                                .background(colorScheme.primary, CircleShape)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Intelligent Personal Banking",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = colorScheme.onSurfaceVariant
-                        )
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(ExpressiveBadgeScallop)
+                                    .background(colorScheme.primary)
+                            )
+                        }
                     }
                 }
             }
@@ -226,7 +222,7 @@ fun FinFlowAnimatedLaunchScreen(
 }
 
 /**
- * Dynamic-color-matched animated FinFlow geometric emblem mirroring the adaptive launcher icon.
+ * Dynamic-color-matched animated FinFlow geometric emblem mirroring the new launcher & splash logo.
  */
 @Composable
 fun FinFlowAnimatedLogoMark(
@@ -239,86 +235,114 @@ fun FinFlowAnimatedLogoMark(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val containerStart = colorScheme.primary
-    val containerEnd = colorScheme.tertiary
+    val containerColor = colorScheme.primary
     val fgPrimary = colorScheme.onPrimary
     val fgSecondary = colorScheme.primaryContainer
     val orbitColor = colorScheme.primary.copy(alpha = 0.32f)
 
-    Canvas(modifier = modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val unit = w / 108f
-
-        val strokePx = 3.2f * unit
-        val inset = 4.5f * unit
-        drawArc(
-            color = orbitColor,
-            startAngle = -90f,
-            sweepAngle = 315f * orbitProgress.coerceIn(0f, 1.15f),
-            useCenter = false,
-            topLeft = Offset(inset, inset),
-            size = Size(w - inset * 2f, h - inset * 2f),
-            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.size(size)
+    ) {
+        // Expressive scalloped container matching Material 3 Expressive shapes
+        Box(
+            modifier = Modifier
+                .size(size * 0.84f)
+                .graphicsLayer {
+                    val s = badgeScale.coerceAtLeast(0.01f)
+                    scaleX = s
+                    scaleY = s
+                }
+                .clip(ExpressiveBadgeScallop)
+                .background(containerColor)
         )
 
-        scale(
-            scaleX = badgeScale.coerceAtLeast(0.01f),
-            scaleY = badgeScale.coerceAtLeast(0.01f),
-            pivot = Offset(w / 2f, h / 2f)
-        ) {
-            val badgeMargin = 13f * unit
-            val badgeSize = w - badgeMargin * 2f
-            drawRoundRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(containerStart, containerEnd),
-                    start = Offset(badgeMargin, badgeMargin),
-                    end = Offset(w - badgeMargin, h - badgeMargin)
-                ),
-                topLeft = Offset(badgeMargin, badgeMargin),
-                size = Size(badgeSize, badgeSize),
-                cornerRadius = CornerRadius(24f * unit, 24f * unit)
+        Canvas(modifier = Modifier.size(size)) {
+            val w = this.size.width
+            val h = this.size.height
+            val unit = w / 108f
+
+            val strokePx = 3f * unit
+            val inset = 3.5f * unit
+            drawArc(
+                color = orbitColor,
+                startAngle = -90f,
+                sweepAngle = 300f * orbitProgress.coerceIn(0f, 1.15f),
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = Size(w - inset * 2f, h - inset * 2f),
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
 
-            val spineS = spineReveal.coerceIn(0.01f, 1.15f)
             scale(
-                scaleX = spineS,
-                scaleY = spineS,
-                pivot = Offset(44f * unit, 54f * unit)
+                scaleX = badgeScale.coerceAtLeast(0.01f),
+                scaleY = badgeScale.coerceAtLeast(0.01f),
+                pivot = Offset(w / 2f, h / 2f)
             ) {
-                val spinePath = Path().apply {
-                    moveTo(32f * unit, 74f * unit)
-                    cubicTo(32f * unit, 77.3f * unit, 34.7f * unit, 80f * unit, 38f * unit, 80f * unit)
-                    cubicTo(41.3f * unit, 80f * unit, 44f * unit, 77.3f * unit, 44f * unit, 74f * unit)
-                    lineTo(44f * unit, 40f * unit)
-                    lineTo(70f * unit, 40f * unit)
-                    cubicTo(73.3f * unit, 40f * unit, 76f * unit, 37.3f * unit, 76f * unit, 34f * unit)
-                    cubicTo(76f * unit, 30.7f * unit, 73.3f * unit, 28f * unit, 70f * unit, 28f * unit)
-                    lineTo(40f * unit, 28f * unit)
-                    cubicTo(35.6f * unit, 28f * unit, 32f * unit, 31.6f * unit, 32f * unit, 36f * unit)
-                    close()
+                val spineS = spineReveal.coerceIn(0.01f, 1.15f)
+                scale(
+                    scaleX = spineS,
+                    scaleY = spineS,
+                    pivot = Offset(49f * unit, 54f * unit)
+                ) {
+                    val spinePath = Path().apply {
+                        moveTo(35f * unit, 71f * unit)
+                        cubicTo(35f * unit, 74.8f * unit, 38.1f * unit, 78f * unit, 42f * unit, 78f * unit)
+                        cubicTo(45.9f * unit, 78f * unit, 49f * unit, 74.8f * unit, 49f * unit, 71f * unit)
+                        lineTo(49f * unit, 47f * unit)
+                        cubicTo(49f * unit, 44.8f * unit, 50.8f * unit, 43f * unit, 53f * unit, 43f * unit)
+                        lineTo(70f * unit, 43f * unit)
+                        cubicTo(73.9f * unit, 43f * unit, 77f * unit, 39.9f * unit, 77f * unit, 36f * unit)
+                        cubicTo(77f * unit, 32.1f * unit, 73.9f * unit, 29f * unit, 70f * unit, 29f * unit)
+                        lineTo(46f * unit, 29f * unit)
+                        cubicTo(39.9f * unit, 29f * unit, 35f * unit, 33.9f * unit, 35f * unit, 40f * unit)
+                        close()
+                    }
+                    drawPath(path = spinePath, color = fgPrimary)
                 }
-                drawPath(path = spinePath, color = fgPrimary)
-            }
 
-            val midOffsetX = (1f - midBarReveal) * (-14f * unit)
-            val midAlpha = midBarReveal.coerceIn(0f, 1f)
-            translate(left = midOffsetX) {
-                drawRoundRect(
-                    color = fgSecondary.copy(alpha = midAlpha),
-                    topLeft = Offset(48f * unit, 47f * unit),
-                    size = Size(22f * unit, 10f * unit),
-                    cornerRadius = CornerRadius(5f * unit, 5f * unit)
-                )
-            }
+                val midOffsetX = (1f - midBarReveal) * (-12f * unit)
+                val midAlpha = midBarReveal.coerceIn(0f, 1f)
+                translate(left = midOffsetX) {
+                    drawRoundRect(
+                        color = fgSecondary.copy(alpha = midAlpha),
+                        topLeft = Offset(51f * unit, 49f * unit),
+                        size = Size(23f * unit, 11f * unit),
+                        cornerRadius = CornerRadius(5.5f * unit, 5.5f * unit)
+                    )
+                }
 
-            val coinScale = coinPop.coerceIn(0f, 1.25f)
-            if (coinScale > 0.02f) {
-                drawCircle(
-                    color = fgPrimary,
-                    radius = 7f * unit * coinScale,
-                    center = Offset(63f * unit, 71f * unit)
-                )
+                val sparkScale = coinPop.coerceIn(0f, 1.25f)
+                if (sparkScale > 0.02f) {
+                    rotate(
+                        degrees = (1f - coinPop.coerceIn(0f, 1f)) * -45f,
+                        pivot = Offset(65f * unit, 71f * unit)
+                    ) {
+                        scale(
+                            scaleX = sparkScale,
+                            scaleY = sparkScale,
+                            pivot = Offset(65f * unit, 71f * unit)
+                        ) {
+                            val sparkPath = Path().apply {
+                                moveTo(65f * unit, 63.5f * unit)
+                                cubicTo(67.2f * unit, 63.5f * unit, 67.8f * unit, 64.1f * unit, 67.8f * unit, 66.3f * unit)
+                                cubicTo(67.8f * unit, 67.5f * unit, 68.5f * unit, 68.2f * unit, 69.7f * unit, 68.2f * unit)
+                                cubicTo(71.9f * unit, 68.2f * unit, 72.5f * unit, 68.8f * unit, 72.5f * unit, 71f * unit)
+                                cubicTo(72.5f * unit, 73.2f * unit, 71.9f * unit, 73.8f * unit, 69.7f * unit, 73.8f * unit)
+                                cubicTo(68.5f * unit, 73.8f * unit, 67.8f * unit, 74.5f * unit, 67.8f * unit, 75.7f * unit)
+                                cubicTo(67.8f * unit, 77.9f * unit, 67.2f * unit, 78.5f * unit, 65f * unit, 78.5f * unit)
+                                cubicTo(62.8f * unit, 78.5f * unit, 62.2f * unit, 77.9f * unit, 62.2f * unit, 75.7f * unit)
+                                cubicTo(62.2f * unit, 74.5f * unit, 61.5f * unit, 73.8f * unit, 60.3f * unit, 73.8f * unit)
+                                cubicTo(58.1f * unit, 73.8f * unit, 57.5f * unit, 73.2f * unit, 57.5f * unit, 71f * unit)
+                                cubicTo(57.5f * unit, 68.8f * unit, 58.1f * unit, 68.2f * unit, 60.3f * unit, 68.2f * unit)
+                                cubicTo(61.5f * unit, 68.2f * unit, 62.2f * unit, 67.5f * unit, 62.2f * unit, 66.3f * unit)
+                                cubicTo(62.2f * unit, 64.1f * unit, 62.8f * unit, 63.5f * unit, 65f * unit, 63.5f * unit)
+                                close()
+                            }
+                            drawPath(path = sparkPath, color = fgPrimary)
+                        }
+                    }
+                }
             }
         }
     }
