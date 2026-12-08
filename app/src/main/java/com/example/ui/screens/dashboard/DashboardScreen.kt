@@ -89,8 +89,10 @@ import com.example.ui.components.CashFlowTrendCanvasChart
 import com.example.ui.components.DashboardBudgetLimitsCard
 import com.example.ui.components.ExpressiveBalanceCard
 import com.example.ui.components.ExpressiveConnectedButtonGroup
+import com.example.ui.components.ExpressiveMarkdownText
 import com.example.ui.components.ExpressiveMetricBentoTile
 import com.example.ui.components.ExpressiveScreenHeader
+import com.example.ui.components.ExpressiveTonalButton
 import com.example.ui.components.InteractiveCategoryDonutChart
 import com.example.ui.components.MonthSelectorBar
 import com.example.ui.components.SafeToSpendPulseCard
@@ -187,7 +189,7 @@ fun DashboardScreen(
                 .widthIn(max = FinFlowSpacing.maxContentWidth)
                 .testTag("dashboard_screen"),
             contentPadding = FinFlowSpacing.topLevelScreenPadding,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(FinFlowSpacing.sectionGap)
         ) {
             // Expressive Editorial Header
             item {
@@ -289,6 +291,54 @@ fun DashboardScreen(
                 }
             }
 
+            // Expressive Quick Action Strip
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ExpressiveTonalButton(
+                        onClick = { onQuickAddType(TransactionType.EXPENSE) },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowUpward,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Expense", style = FinFlowEmphasizedType.labelMedium, maxLines = 1)
+                    }
+                    ExpressiveTonalButton(
+                        onClick = { onQuickAddType(TransactionType.INCOME) },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowDownward,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Income", style = FinFlowEmphasizedType.labelMedium, maxLines = 1)
+                    }
+                    ExpressiveTonalButton(
+                        onClick = onViewAnalytics,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Insights,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Stats", style = FinFlowEmphasizedType.labelMedium, maxLines = 1)
+                    }
+                }
+            }
+
             // 2x2 Expressive Bento Metric Grid: Income / Expense / Savings / Debts
             if (prefs.homeShowQuickMetrics) {
                 item {
@@ -300,7 +350,6 @@ fun DashboardScreen(
                             ExpressiveMetricBentoTile(
                                 label = stringResource(R.string.income_label),
                                 value = Formatters.formatCompactMoney(summary.totalIncome, currency),
-                                subtitle = "Tap to log",
                                 icon = Icons.Rounded.ArrowDownward,
                                 containerColor = financeColors.incomeContainer,
                                 contentColor = financeColors.onIncomeContainer,
@@ -314,7 +363,6 @@ fun DashboardScreen(
                             ExpressiveMetricBentoTile(
                                 label = stringResource(R.string.expense_label),
                                 value = Formatters.formatCompactMoney(summary.totalExpense, currency),
-                                subtitle = "Tap to log",
                                 icon = Icons.Rounded.ArrowUpward,
                                 containerColor = financeColors.expenseContainer,
                                 contentColor = financeColors.onExpenseContainer,
@@ -400,8 +448,8 @@ fun DashboardScreen(
                             .testTag("dashboard_advisory_card")
                     ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(FinFlowSpacing.cardPaddingLarge),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -410,13 +458,13 @@ fun DashboardScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(advisoryInnerRadius))
+                                        .size(40.dp)
+                                        .clip(ExpressiveBadgeBurst)
                                         .background(MaterialTheme.colorScheme.primaryContainer),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -429,25 +477,25 @@ fun DashboardScreen(
                                 }
                                 Column {
                                     Text(
-                                        text = "Smart Advisory & Payoff Plan",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
+                                        text = "Smart Advisory",
+                                        style = FinFlowEmphasizedType.titleMedium
                                     )
                                     Text(
                                         text = advisory.spendingHeadline,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
 
                             if (uiState.hasGeminiKey) {
-                                FilledTonalButton(
+                                ExpressiveTonalButton(
                                     onClick = onRefreshAiAdvisory,
                                     enabled = !advisory.isAiLoading,
-                                    shape = CircleShape,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                     modifier = Modifier.testTag("refresh_gemini_advisory_button")
                                 ) {
                                     if (advisory.isAiLoading) {
@@ -459,14 +507,13 @@ fun DashboardScreen(
                                             modifier = Modifier.size(15.dp)
                                         )
                                     }
-                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text("Gemini", style = MaterialTheme.typography.labelMedium)
                                 }
                             } else if (!hasTransactions) {
-                                FilledTonalButton(
+                                ExpressiveTonalButton(
                                     onClick = onOpenSettings,
-                                    shape = CircleShape,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                     modifier = Modifier.testTag("advisory_add_gemini_key_button")
                                 ) {
                                     Icon(
@@ -474,17 +521,21 @@ fun DashboardScreen(
                                         contentDescription = null,
                                         modifier = Modifier.size(15.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text("Add Key", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }
 
-                        Text(
-                            text = advisory.spendingGuidance,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (advisory.aiEnhancedInsight.isNullOrBlank()) {
+                            Text(
+                                text = advisory.spendingGuidance,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
 
                         if (advisory.debtRecommendations.isNotEmpty()) {
                             val topRecs = advisory.debtRecommendations.take(3)
@@ -570,23 +621,41 @@ fun DashboardScreen(
                         if (!advisory.aiEnhancedInsight.isNullOrBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(advisoryInnerRadius),
-                                color = MaterialTheme.colorScheme.primaryContainer,
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        text = "Gemini Action Plan",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = advisory.aiEnhancedInsight,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .clip(ExpressiveBadgeScallop)
+                                                .background(MaterialTheme.colorScheme.primary)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "Gemini Action Plan",
+                                            style = FinFlowEmphasizedType.labelMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                    ExpressiveMarkdownText(
+                                        markdown = advisory.aiEnhancedInsight,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        baseTextStyle = MaterialTheme.typography.bodySmall
                                     )
                                 }
                             }

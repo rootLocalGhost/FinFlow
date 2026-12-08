@@ -54,7 +54,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -94,6 +94,7 @@ import com.example.ui.components.ExpressiveConnectedButtonGroup
 import com.example.ui.components.ExpressiveHeroSummaryCard
 import com.example.ui.components.ExpressiveMetricBentoTile
 import com.example.ui.components.ExpressiveScreenHeader
+import com.example.ui.components.ExpressiveSwitch
 import com.example.ui.theme.ExpressiveBadgeBurst
 import com.example.ui.theme.ExpressiveBadgeClover
 import com.example.ui.theme.ExpressiveBadgeScallop
@@ -161,12 +162,12 @@ fun IncomeSourcesScreen(
                 .widthIn(max = com.example.ui.theme.FinFlowSpacing.maxContentWidth)
                 .testTag("income_sources_screen"),
             contentPadding = com.example.ui.theme.FinFlowSpacing.topLevelScreenPadding,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(com.example.ui.theme.FinFlowSpacing.sectionGap)
         ) {
             item {
                 ExpressiveScreenHeader(
                     title = "Income",
-                    subtitle = "$selectedMonthLabel · ${activeSummaries.size} active sources"
+                    subtitle = "$selectedMonthLabel · ${activeSummaries.size} active"
                 )
             }
 
@@ -178,7 +179,7 @@ fun IncomeSourcesScreen(
                     icon = Icons.Rounded.AccountBalanceWallet,
                     badgeText = "${summaries.count { it.source.isActive }} active",
                     subtitle = if (totalExpectedMonthly > 0.0) {
-                        "of ${Formatters.formatMoney(totalExpectedMonthly, currencySymbol)} expected"
+                        "of ${Formatters.formatCompactMoney(totalExpectedMonthly, currencySymbol)} expected"
                     } else null,
                     monthLabel = selectedMonthLabel,
                     compact = true,
@@ -190,33 +191,24 @@ fun IncomeSourcesScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             if (totalExpectedMonthly > 0.0) {
-                                LinearProgressIndicator(
+                                LinearWavyProgressIndicator(
                                     progress = { animatedProgress },
-                                    color = Color.White,
-                                    trackColor = Color.White.copy(alpha = 0.25f),
-                                    strokeCap = StrokeCap.Round,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(8.dp)
-                                        .clip(CircleShape)
+                                        .height(10.dp)
                                 )
                             } else {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
-                            Button(
+                            com.example.ui.components.ExpressiveButton(
                                 onClick = {
                                     editingSource = null
                                     showSourceSheet = true
                                 },
-                                shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.White,
-                                    contentColor = readableOnWhite(MaterialTheme.colorScheme.primary)
-                                ),
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                                modifier = Modifier
-                                    .heightIn(min = com.example.ui.theme.FinFlowSpacing.minTouchTarget)
-                                    .testTag("add_income_source_button")
+                                modifier = Modifier.testTag("add_income_source_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
@@ -849,7 +841,7 @@ private fun AddEditIncomeSourceSheet(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium
                     )
-                    Switch(checked = isActive, onCheckedChange = { isActive = it })
+                    ExpressiveSwitch(checked = isActive, onCheckedChange = { isActive = it })
                 }
             }
 
@@ -1014,7 +1006,7 @@ private fun LogIncomePaymentSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(
+                ExpressiveSwitch(
                     checked = alsoLogToLedger,
                     onCheckedChange = { alsoLogToLedger = it }
                 )

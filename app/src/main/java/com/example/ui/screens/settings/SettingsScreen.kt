@@ -61,11 +61,15 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.domain.model.UserPreferences
 import com.example.ui.components.ExpressiveAnimatedCardSurface
+import com.example.ui.components.ExpressiveBentoCard
 import com.example.ui.components.ExpressiveScreenHeader
 import com.example.ui.theme.ExpressiveBadgeBurst
 import com.example.ui.theme.ExpressiveBadgeClover
+import com.example.ui.theme.ExpressiveBadgeFlower
+import com.example.ui.theme.ExpressiveBadgeGem
 import com.example.ui.theme.ExpressiveBadgeHexScallop
 import com.example.ui.theme.ExpressiveBadgeScallop
+import com.example.ui.theme.ExpressiveBadgeSunny
 
 @Composable
 fun SettingsScreen(
@@ -150,14 +154,14 @@ fun SettingsScreen(
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(38.dp)
+                                        .size(42.dp)
                                         .clip(ExpressiveBadgeBurst)
-                                        .background(Color.White.copy(alpha = 0.22f))
+                                        .background(MaterialTheme.colorScheme.primary)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Tune,
                                         contentDescription = null,
-                                        tint = Color.White,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -166,12 +170,12 @@ fun SettingsScreen(
                                         text = "Workspace & Vault",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Text(
                                         text = "${preferences.currencyCode} (${preferences.currencySymbol}) · ${preferences.themeMode.label}",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.86f)
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
                                     )
                                 }
                             }
@@ -243,99 +247,126 @@ fun SettingsScreen(
                 }
             }
 
-            // Section 1: Money & Automation
+            // 2-Column Expressive Bento Grid for Settings Hubs
             item {
-                SettingsGroupCard(
-                    sectionTitle = "Money & Automation",
-                    rows = listOf(
-                        SettingsRowSpec(
-                            title = "Budgets & Category Limits",
-                            subtitle = if (preferences.monthlyBudgetsEnabled) {
-                                "$activeBudgetCount monthly caps active"
-                            } else {
-                                "Monthly limits paused"
-                            },
-                            icon = Icons.Rounded.Savings,
-                            badgeShape = ExpressiveBadgeScallop,
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            onClick = onOpenBudgetSettings
-                        ),
-                        SettingsRowSpec(
-                            title = "Recurring Bills & Auto-Log",
-                            subtitle = "$activeRecurringBillsCount active schedules",
-                            icon = Icons.Rounded.EventRepeat,
-                            badgeShape = ExpressiveBadgeBurst,
-                            accentColor = MaterialTheme.colorScheme.secondary,
-                            onClick = onOpenRecurringBills
-                        ),
-                        SettingsRowSpec(
-                            title = "Smart Reminders & Quiet Hours",
-                            subtitle = if (preferences.remindersEnabled) "Active" else "Paused",
-                            icon = Icons.Rounded.NotificationsActive,
-                            badgeShape = ExpressiveBadgeClover,
-                            accentColor = MaterialTheme.colorScheme.tertiary,
-                            onClick = onOpenCustomNotifications
-                        )
-                    )
-                )
-            }
-
-            // Section 2: Intelligence & Workspace
-            item {
-                SettingsGroupCard(
-                    sectionTitle = "Intelligence & Workspace",
-                    rows = listOf(
-                        SettingsRowSpec(
-                            title = "Gemini AI & BYOK Key",
-                            subtitle = if (hasGeminiKey) "Connected · ${preferences.effectiveGeminiModelId}" else "Add personal API key",
-                            icon = Icons.Rounded.AutoAwesome,
-                            badgeShape = ExpressiveBadgeHexScallop,
-                            accentColor = MaterialTheme.colorScheme.tertiary,
-                            onClick = onOpenAiSettings
-                        ),
-                        SettingsRowSpec(
-                            title = "Home Cards & Navigation",
-                            subtitle = "Tab order, visibility & balance card studio",
-                            icon = Icons.Rounded.DashboardCustomize,
-                            badgeShape = ExpressiveBadgeScallop,
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            onClick = onOpenNavigationSettings
-                        )
-                    )
-                )
-            }
-
-            // Section 3: Visuals, Display & Vault
-            item {
-                SettingsGroupCard(
-                    sectionTitle = "Visuals, Display & Vault",
-                    rows = listOf(
-                        SettingsRowSpec(
-                            title = "Appearance & Color Palette",
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ExpressiveBentoCard(
+                            title = "Appearance",
                             subtitle = "${preferences.themeMode.label} · ${preferences.paletteStyle.label}",
                             icon = Icons.Rounded.Palette,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             badgeShape = ExpressiveBadgeBurst,
-                            accentColor = MaterialTheme.colorScheme.secondary,
-                            onClick = onOpenAppearanceSettings
-                        ),
-                        SettingsRowSpec(
-                            title = "Display & Typography",
+                            onClick = onOpenAppearanceSettings,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_card_appearance_&_color_palette")
+                        )
+                        ExpressiveBentoCard(
+                            title = "Card & Nav",
+                            subtitle = preferences.balanceCardAnimation.label,
+                            icon = Icons.Rounded.DashboardCustomize,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            badgeShape = ExpressiveBadgeScallop,
+                            onClick = onOpenNavigationSettings,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_card_home_cards_&_navigation")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ExpressiveBentoCard(
+                            title = "Gemini AI",
+                            subtitle = if (hasGeminiKey) "Connected" else "Setup key",
+                            icon = Icons.Rounded.AutoAwesome,
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            badgeShape = ExpressiveBadgeFlower,
+                            onClick = onOpenAiSettings,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_card_gemini_ai_&_byok_key")
+                        )
+                        ExpressiveBentoCard(
+                            title = "Budgets",
+                            subtitle = if (preferences.monthlyBudgetsEnabled) "$activeBudgetCount active" else "Paused",
+                            icon = Icons.Rounded.Savings,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            badgeShape = ExpressiveBadgeClover,
+                            onClick = onOpenBudgetSettings,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_card_budgets_&_category_limits")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ExpressiveBentoCard(
+                            title = "Bills",
+                            subtitle = "$activeRecurringBillsCount schedules",
+                            icon = Icons.Rounded.EventRepeat,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            badgeShape = ExpressiveBadgeSunny,
+                            onClick = onOpenRecurringBills,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_card_recurring_bills_&_auto-log")
+                        )
+                        ExpressiveBentoCard(
+                            title = "Reminders",
+                            subtitle = if (preferences.remindersEnabled) "Active" else "Paused",
+                            icon = Icons.Rounded.NotificationsActive,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            badgeShape = ExpressiveBadgeHexScallop,
+                            onClick = onOpenCustomNotifications,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_card_smart_reminders_&_quiet_hours")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ExpressiveBentoCard(
+                            title = "Display",
                             subtitle = "${if (preferences.unlockHighRefreshRate) "120Hz" else "Auto"} · ${preferences.fontStyle.label}",
                             icon = Icons.Rounded.Speed,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             badgeShape = ExpressiveBadgeClover,
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            onClick = onOpenDisplaySettings
-                        ),
-                        SettingsRowSpec(
-                            title = "Data, Backup & Security",
-                            subtitle = if (preferences.biometricLockEnabled) "Biometric lock enabled · JSON & SQLite" else "JSON & SQLite backup · Currency",
-                            icon = Icons.Rounded.Storage,
-                            badgeShape = ExpressiveBadgeHexScallop,
-                            accentColor = MaterialTheme.colorScheme.tertiary,
-                            onClick = onOpenDataSecurity
+                            onClick = onOpenDisplaySettings,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_card_display_&_typography")
                         )
-                    )
-                )
+                        ExpressiveBentoCard(
+                            title = "Vault & Data",
+                            subtitle = if (preferences.biometricLockEnabled) "Locked" else "Backup & PIN",
+                            icon = Icons.Rounded.Storage,
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            badgeShape = ExpressiveBadgeGem,
+                            onClick = onOpenDataSecurity,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_card_data,_backup_&_security")
+                        )
+                    }
+                }
             }
         }
     }
@@ -350,7 +381,7 @@ private fun StatusPillBadge(
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = Color.White.copy(alpha = 0.2f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
         modifier = Modifier.heightIn(min = com.example.ui.theme.FinFlowSpacing.minTouchTarget)
     ) {
         Row(
@@ -361,14 +392,14 @@ private fun StatusPillBadge(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(14.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

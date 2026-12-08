@@ -56,7 +56,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -93,6 +93,7 @@ import com.example.ui.components.ExpressiveConnectedButtonGroup
 import com.example.ui.components.ExpressiveHeroSummaryCard
 import com.example.ui.components.ExpressiveMetricBentoTile
 import com.example.ui.components.ExpressiveScreenHeader
+import com.example.ui.components.ExpressiveSwitch
 import com.example.ui.theme.ExpressiveBadgeBurst
 import com.example.ui.theme.ExpressiveBadgeClover
 import com.example.ui.theme.ExpressiveBadgeScallop
@@ -154,7 +155,7 @@ fun OwedMoneyScreen(
                 .widthIn(max = com.example.ui.theme.FinFlowSpacing.maxContentWidth)
                 .testTag("owed_money_screen"),
             contentPadding = com.example.ui.theme.FinFlowSpacing.topLevelScreenPadding,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(com.example.ui.theme.FinFlowSpacing.sectionGap)
         ) {
             item {
                 ExpressiveScreenHeader(
@@ -176,22 +177,14 @@ fun OwedMoneyScreen(
                     primaryValue = formattedNet,
                     icon = Icons.Rounded.Payments,
                     badgeText = "$totalActive active",
-                    subtitle = "Receivables ${Formatters.formatCompactMoney(totalOwedToMe, currencySymbol)} · Payables ${Formatters.formatCompactMoney(totalIOweOthers, currencySymbol)}",
                     modifier = Modifier.testTag("owed_hero_card"),
                     extraContent = {
-                        Button(
+                        com.example.ui.components.ExpressiveButton(
                             onClick = {
                                 editingDebt = null
                                 showAddEditSheet = true
                             },
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = readableOnWhite(MaterialTheme.colorScheme.primary)
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("add_person_owed_button")
+                            modifier = Modifier.testTag("add_person_owed_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
@@ -574,15 +567,13 @@ private fun DebtOwedItemCard(
 
             if (debt.paidAmount > 0.0) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LinearProgressIndicator(
+                    LinearWavyProgressIndicator(
                         progress = { animatedProgress },
                         color = if (debt.isSettled) financeColors.income else accentColor,
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        strokeCap = StrokeCap.Round,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(CircleShape)
+                            .height(8.dp)
                     )
                     Text(
                         text = "${if (isReceivable) "Received" else "Repaid"} ${Formatters.formatMoney(debt.paidAmount, currencySymbol)} of ${Formatters.formatMoney(debt.totalAmount, currencySymbol)}",
@@ -1035,7 +1026,7 @@ private fun RecordPaymentBottomSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(
+                ExpressiveSwitch(
                     checked = alsoLogToLedger,
                     onCheckedChange = { alsoLogToLedger = it }
                 )

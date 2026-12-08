@@ -80,6 +80,7 @@ import com.example.domain.util.Formatters
 import com.example.ui.components.CategoryIconMapper
 import com.example.ui.components.ExpressiveConnectedButtonGroup
 import com.example.ui.components.ExpressiveHeroSummaryCard
+import com.example.ui.components.ExpressiveSwitch
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.LocalNumericFontFamily
 import com.example.ui.theme.resolvedAccentColor
@@ -529,7 +530,7 @@ fun RecurringBillsScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Switch(
+                                    ExpressiveSwitch(
                                         checked = bill.isActive,
                                         onCheckedChange = { onToggleActive(bill) },
                                         modifier = Modifier.testTag("bill_active_switch_${bill.id}")
@@ -545,7 +546,7 @@ fun RecurringBillsScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Switch(
+                                    ExpressiveSwitch(
                                         checked = bill.autoLogEnabled,
                                         onCheckedChange = { onToggleAutoLog(bill) },
                                         enabled = bill.isActive,
@@ -760,7 +761,7 @@ private fun RecurringBillEditorDialog(
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f)
                     )
-                    Switch(
+                    ExpressiveSwitch(
                         checked = autoLog,
                         onCheckedChange = { autoLog = it },
                         modifier = Modifier.testTag("bill_dialog_autolog_switch")

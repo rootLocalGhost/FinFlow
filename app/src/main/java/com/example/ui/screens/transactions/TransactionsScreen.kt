@@ -119,7 +119,7 @@ fun TransactionsScreen(
                 .widthIn(max = FinFlowSpacing.maxContentWidth)
                 .testTag("transactions_screen"),
             contentPadding = FinFlowSpacing.topLevelScreenPadding,
-            verticalArrangement = Arrangement.spacedBy(FinFlowSpacing.md)
+            verticalArrangement = Arrangement.spacedBy(FinFlowSpacing.sectionGap)
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -147,14 +147,12 @@ fun TransactionsScreen(
 
                     val carryText = if (uiState.monthSummary.openingBalance != 0.0) {
                         "Carried ${Formatters.formatCompactMoney(uiState.monthSummary.openingBalance, currency, showSign = true)}"
-                    } else {
-                        "Spent ${Formatters.formatCompactMoney(uiState.monthSummary.totalExpense, currency)}"
-                    }
+                    } else null
                     ExpressiveHeroSummaryCard(
                         title = "Account Balance",
                         primaryValue = Formatters.formatMoney(uiState.monthSummary.netBalance, currency),
                         icon = Icons.Rounded.AccountBalanceWallet,
-                        badgeText = "${filtered.size} entries",
+                        badgeText = "${filtered.size}",
                         subtitle = carryText,
                         monthLabel = Formatters.formatMonthYear(uiState.selectedMonth.year, uiState.selectedMonth.month),
                         onPreviousMonth = onPreviousMonth,
@@ -166,12 +164,12 @@ fun TransactionsScreen(
                     val summary = uiState.monthSummary
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         ExpressiveMetricBentoTile(
                             label = "Expenses",
                             value = Formatters.formatCompactMoney(summary.totalExpense, currency),
-                            subtitle = if (uiState.ledgerFilterType == TransactionType.EXPENSE) "Filtered" else "Tap to filter",
+                            subtitle = if (uiState.ledgerFilterType == TransactionType.EXPENSE) "Filtered" else null,
                             icon = Icons.Rounded.ArrowUpward,
                             containerColor = financeColors.expenseContainer,
                             contentColor = financeColors.onExpenseContainer,
@@ -191,7 +189,7 @@ fun TransactionsScreen(
                         ExpressiveMetricBentoTile(
                             label = "Income",
                             value = Formatters.formatCompactMoney(summary.totalIncome, currency),
-                            subtitle = if (uiState.ledgerFilterType == TransactionType.INCOME) "Filtered" else "Tap to filter",
+                            subtitle = if (uiState.ledgerFilterType == TransactionType.INCOME) "Filtered" else null,
                             icon = Icons.Rounded.ArrowDownward,
                             containerColor = financeColors.incomeContainer,
                             contentColor = financeColors.onIncomeContainer,

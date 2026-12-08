@@ -39,11 +39,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
+import com.example.ui.components.ExpressiveSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -155,7 +155,7 @@ fun CustomNotificationsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Switch(
+                            ExpressiveSwitch(
                                 checked = remindersEnabled,
                                 onCheckedChange = onSetRemindersEnabled
                             )
@@ -181,7 +181,7 @@ fun CustomNotificationsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Switch(
+                            ExpressiveSwitch(
                                 checked = config.customSchedulesEnabled,
                                 onCheckedChange = {
                                     onUpdateConfig(config.copy(customSchedulesEnabled = it))
@@ -259,7 +259,7 @@ fun CustomNotificationsScreen(
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Switch(
+                                ExpressiveSwitch(
                                     checked = sched.enabled,
                                     onCheckedChange = { checked ->
                                         val updated = config.schedules.map {

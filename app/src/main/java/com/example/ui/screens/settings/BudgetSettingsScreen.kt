@@ -27,11 +27,11 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import com.example.ui.components.ExpressiveSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -182,7 +182,7 @@ fun BudgetSettingsScreen(
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        Switch(
+                        ExpressiveSwitch(
                             checked = budgetsEnabled,
                             onCheckedChange = onToggleBudgetsEnabled,
                             modifier = Modifier.testTag("budget_settings_enabled_switch")
@@ -225,15 +225,13 @@ fun BudgetSettingsScreen(
                                     color = barColor
                                 )
                             }
-                            LinearProgressIndicator(
+                            LinearWavyProgressIndicator(
                                 progress = { animatedAggregateProgress },
                                 color = barColor,
                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                strokeCap = StrokeCap.Round,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(50))
+                                    .height(10.dp)
                             )
                         }
                     }
@@ -337,15 +335,13 @@ fun BudgetSettingsScreen(
                         }
 
                         if (budget != null) {
-                            LinearProgressIndicator(
+                            LinearWavyProgressIndicator(
                                 progress = { progress },
                                 color = barColor,
                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                strokeCap = StrokeCap.Round,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(50))
+                                    .height(8.dp)
                             )
                         }
                     }

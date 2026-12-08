@@ -92,12 +92,14 @@ import com.example.domain.model.ThemeMode
 import com.example.domain.model.UserPreferences
 import com.example.security.BiometricHelper
 import com.example.ui.components.ExpressiveBalanceCard
+import com.example.ui.components.ExpressiveSwitch
 import com.example.ui.theme.CornerExtraLargeShape
 import com.example.ui.theme.CornerLargeIncreasedShape
 import com.example.ui.theme.FinFlowEmphasizedType
 import com.example.ui.theme.FinFlowSpacing
 import com.example.ui.theme.applyPaletteStyle
 import com.example.ui.theme.fontFamilyForStyle
+import com.example.ui.theme.toExpressiveShape
 import com.example.ui.viewmodel.GeminiTestState
 import kotlin.math.roundToInt
 
@@ -198,7 +200,7 @@ private fun SettingsSwitchRow(
                     )
                 }
             }
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+            ExpressiveSwitch(checked = checked, onCheckedChange = onCheckedChange)
         }
     }
 }
@@ -726,7 +728,7 @@ fun NavigationSettingsScreen(
                         ) {
                             Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down", modifier = Modifier.size(18.dp))
                         }
-                        Switch(
+                        ExpressiveSwitch(
                             checked = visible,
                             enabled = tab != NavTabId.DASHBOARD,
                             onCheckedChange = { onSetNavTabVisible(tab, it) }
@@ -736,7 +738,7 @@ fun NavigationSettingsScreen(
             }
         }
 
-        SettingsGroupCard(title = "Card Animation & Gradient") {
+        SettingsGroupCard(title = "Card Background Shape") {
             ExpressiveBalanceCard(
                 netBalance = 48250.0,
                 balanceAdjustments = 0.0,
@@ -747,36 +749,39 @@ fun NavigationSettingsScreen(
                 onAddBalanceClick = {},
                 isCompactPreview = true
             )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(BalanceCardAnimation.entries) { anim ->
-                    val selected = preferences.balanceCardAnimation == anim
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(BalanceCardAnimation.entries) { shapeOption ->
+                    val selected = preferences.balanceCardAnimation == shapeOption
+                    val shapePreview = shapeOption.toExpressiveShape()
                     Surface(
-                        shape = CircleShape,
-                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.clip(CircleShape).clickable { onSetBalanceCardAnimation(anim) }
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { onSetBalanceCardAnimation(shapeOption) }
                     ) {
-                        Text(
-                            text = anim.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                        )
-                    }
-                }
-            }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(BalanceCardGradientPreset.entries) { preset ->
-                    val selected = preferences.balanceCardGradientPreset == preset
-                    Surface(
-                        shape = CircleShape,
-                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.clip(CircleShape).clickable { onSetBalanceCardGradientPreset(preset) }
-                    ) {
-                        Text(
-                            text = preset.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(shapePreview)
+                                    .background(
+                                        if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                                    )
+                            )
+                            Text(
+                                text = shapeOption.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
             }
@@ -801,7 +806,7 @@ fun NavigationSettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(section.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Switch(checked = checked, onCheckedChange = { onSetHomeSectionVisible(section, it) })
+                    ExpressiveSwitch(checked = checked, onCheckedChange = { onSetHomeSectionVisible(section, it) })
                 }
             }
         }
