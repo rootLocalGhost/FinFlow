@@ -3,8 +3,14 @@ package com.example.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,7 +26,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,11 +40,30 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.Shape
 import com.example.ui.theme.CornerExtraLargeDp
+import com.example.ui.theme.CornerExtraLargeShape
 import com.example.ui.theme.CornerLargeDp
 import com.example.ui.theme.CornerLargeIncreasedDp
+import com.example.ui.theme.CornerLargeShape
 import com.example.ui.theme.CornerMediumDp
+import com.example.ui.theme.CornerSmallDp
 import com.example.ui.theme.ExpressiveBadgeScallop
 import com.example.ui.theme.FinFlowEmphasizedType
 import com.example.ui.theme.FinFlowSpacing
@@ -596,7 +623,26 @@ fun ExpressiveBentoCard(
         animationSpec = motionScheme.fastSpatialSpec(),
         label = "bento_scale"
     )
-    val cardPadding = 16.dp
+    val cardPadding = 18.dp
+    val infinite = rememberInfiniteTransition(label = "bento_bg_motion")
+    val bgRot by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 28000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "bento_bg_rot"
+    )
+    val bgBreathe by infinite.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.07f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bento_bg_breathe"
+    )
 
     Surface(
         onClick = onClick,
@@ -613,14 +659,32 @@ fun ExpressiveBentoCard(
             }
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Signature M3 Expressive decorative corner watermark
+            // Animated M3 Expressive shape watermark
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .offset(x = 20.dp, y = 20.dp)
-                    .size(96.dp)
+                    .offset(x = 22.dp, y = 22.dp)
+                    .size(104.dp)
+                    .graphicsLayer {
+                        rotationZ = bgRot
+                        scaleX = bgBreathe
+                        scaleY = bgBreathe
+                    }
                     .clip(badgeShape)
-                    .background(contentColor.copy(alpha = 0.08f))
+                    .background(contentColor.copy(alpha = 0.09f))
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 12.dp, y = (-14).dp)
+                    .size(44.dp)
+                    .graphicsLayer {
+                        rotationZ = -bgRot * 0.7f
+                        scaleX = 2f - bgBreathe
+                        scaleY = 2f - bgBreathe
+                    }
+                    .clip(badgeShape)
+                    .background(contentColor.copy(alpha = 0.06f))
             )
 
             Column(
@@ -751,6 +815,25 @@ fun ExpressiveMetricBentoTile(
         animationSpec = motionScheme.fastSpatialSpec(),
         label = "metric_bento_scale"
     )
+    val infinite = rememberInfiniteTransition(label = "metric_bg_motion")
+    val bgRot by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 26000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "metric_bg_rot"
+    )
+    val bgBreathe by infinite.animateFloat(
+        initialValue = 0.93f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3400),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "metric_bg_breathe"
+    )
 
     Surface(
         onClick = onClick,
@@ -786,12 +869,30 @@ fun ExpressiveMetricBentoTile(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .offset(
-                        x = if (compact) 14.dp else 18.dp,
-                        y = if (compact) 14.dp else 18.dp
+                        x = if (compact) 16.dp else 20.dp,
+                        y = if (compact) 16.dp else 20.dp
                     )
-                    .size(if (compact) 56.dp else 84.dp)
+                    .size(if (compact) 64.dp else 94.dp)
+                    .graphicsLayer {
+                        rotationZ = bgRot
+                        scaleX = bgBreathe
+                        scaleY = bgBreathe
+                    }
                     .clip(badgeShape)
-                    .background(accentColor.copy(alpha = if (selected) 0.22f else 0.14f))
+                    .background(accentColor.copy(alpha = if (selected) 0.24f else 0.15f))
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 12.dp, y = (-12).dp)
+                    .size(if (compact) 32.dp else 44.dp)
+                    .graphicsLayer {
+                        rotationZ = -bgRot * 0.65f
+                        scaleX = 2f - bgBreathe
+                        scaleY = 2f - bgBreathe
+                    }
+                    .clip(badgeShape)
+                    .background(accentColor.copy(alpha = 0.08f))
             )
 
             Column(
@@ -898,4 +999,316 @@ fun Modifier.expressiveBounceClick(
             enabled = enabled,
             onClick = onClick
         )
+}
+
+/**
+ * Material 3 Expressive filled button with spatial spring press-morph (`28dp` pill -> `14dp` squircle).
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ExpressiveButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+    content: @Composable RowScope.() -> Unit
+) {
+    val motionScheme = MaterialTheme.motionScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (isPressed) 14.dp else 28.dp,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "exp_btn_corner"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "exp_btn_scale"
+    )
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(corner),
+        colors = colors,
+        contentPadding = contentPadding,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        content = content
+    )
+}
+
+/**
+ * Material 3 Expressive tonal button with spatial spring press-morph.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ExpressiveTonalButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+    content: @Composable RowScope.() -> Unit
+) {
+    val motionScheme = MaterialTheme.motionScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (isPressed) 14.dp else 28.dp,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "exp_tonal_corner"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "exp_tonal_scale"
+    )
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(corner),
+        colors = colors,
+        contentPadding = contentPadding,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        content = content
+    )
+}
+
+/**
+ * Material 3 Expressive outlined button with spatial spring press-morph.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ExpressiveOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+    content: @Composable RowScope.() -> Unit
+) {
+    val motionScheme = MaterialTheme.motionScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (isPressed) 14.dp else 28.dp,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "exp_outlined_corner"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "exp_outlined_scale"
+    )
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(corner),
+        colors = colors,
+        contentPadding = contentPadding,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        content = content
+    )
+}
+
+/**
+ * Material 3 Expressive Switch with animated check/close thumb icon.
+ */
+@Composable
+fun ExpressiveSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        thumbContent = {
+            Icon(
+                imageVector = if (checked) Icons.Rounded.Check else Icons.Rounded.Close,
+                contentDescription = null,
+                modifier = Modifier.size(SwitchDefaults.IconSize)
+            )
+        },
+        modifier = modifier
+    )
+}
+
+/**
+ * Material 3 Expressive DropdownMenu with 24dp container corners and tonal surfaceContainerHigh.
+ */
+@Composable
+fun ExpressiveDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 4.dp,
+        shadowElevation = 6.dp,
+        modifier = modifier.widthIn(min = 196.dp),
+        content = content
+    )
+}
+
+/**
+ * Material 3 Expressive DropdownMenuItem with optional expressive shape badge and selected checkmark.
+ */
+@Composable
+fun ExpressiveDropdownMenuItem(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
+    selected: Boolean = false,
+    badgeShape: Shape = ExpressiveBadgeScallop,
+    enabled: Boolean = true
+) {
+    val bgColor = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+    } else {
+        Color.Transparent
+    }
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = text,
+                style = if (selected) FinFlowEmphasizedType.labelLarge else MaterialTheme.typography.bodyMedium,
+                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        leadingIcon = if (leadingIcon != null) {
+            {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(badgeShape)
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
+                ) {
+                    Icon(
+                        imageVector = leadingIcon,
+                        contentDescription = null,
+                        tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        } else null,
+        trailingIcon = if (selected) {
+            {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        } else null,
+        onClick = onClick,
+        enabled = enabled,
+        colors = MenuDefaults.itemColors(
+            textColor = MaterialTheme.colorScheme.onSurface
+        ),
+        modifier = modifier
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .clip(CornerLargeShape)
+            .background(bgColor)
+    )
+}
+
+/**
+ * Material 3 Expressive pill selector trigger for dropdown menus.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ExpressiveDropdownTrigger(
+    label: String,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null
+) {
+    val motionScheme = MaterialTheme.motionScheme
+    val corner by animateDpAsState(
+        targetValue = if (expanded) 14.dp else 24.dp,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "dropdown_trigger_corner"
+    )
+    val iconRot by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "dropdown_chevron_rot"
+    )
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(corner),
+        color = if (expanded) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = if (expanded) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (expanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        ),
+        modifier = modifier.heightIn(min = 48.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = FinFlowEmphasizedType.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(18.dp)
+                    .graphicsLayer { rotationZ = iconRot }
+            )
+        }
+    }
 }

@@ -604,14 +604,12 @@ private fun ContributeGoalSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(checked = alsoLogTx, onCheckedChange = { alsoLogTx = it })
+                ExpressiveSwitch(checked = alsoLogTx, onCheckedChange = { alsoLogTx = it })
             }
 
-            Button(
+            ExpressiveButton(
                 onClick = { onContribute(parsedAmount, alsoLogTx) },
                 enabled = parsedAmount > 0.0,
-                shape = CornerLargeIncreasedShape,
-                colors = ButtonDefaults.buttonColors(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
