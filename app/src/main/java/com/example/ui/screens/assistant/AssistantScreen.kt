@@ -8,6 +8,12 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,22 +48,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
@@ -115,10 +127,24 @@ import java.io.File
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import com.example.ui.components.ExpressiveAnimatedCardSurface
+import com.example.ui.components.ExpressiveBentoCard
+import com.example.ui.components.ExpressiveButton
+import com.example.ui.components.ExpressiveConnectedButtonGroup
+import com.example.ui.components.ExpressiveDropdownMenu
+import com.example.ui.components.ExpressiveDropdownMenuItem
+import com.example.ui.components.ExpressiveMarkdownText
+import com.example.ui.components.ExpressiveOutlinedButton
 import com.example.ui.theme.ExpressiveBadgeBurst
+import com.example.ui.theme.ExpressiveBadgeClover
+import com.example.ui.theme.ExpressiveBadgeFlower
+import com.example.ui.theme.ExpressiveBadgeHexScallop
 import com.example.ui.theme.ExpressiveBadgeScallop
+import com.example.ui.theme.FinFlowEmphasizedType
 
 private data class PromptCategory(
     val label: String,
@@ -758,13 +784,14 @@ fun AssistantScreen(
                                     )
                                 }
 
-                                DropdownMenu(
+                                ExpressiveDropdownMenu(
                                     expanded = showAttachMenu,
                                     onDismissRequest = { showAttachMenu = false }
                                 ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.coach_attach_camera)) },
-                                        leadingIcon = { Icon(Icons.Rounded.PhotoCamera, contentDescription = null) },
+                                    ExpressiveDropdownMenuItem(
+                                        text = stringResource(R.string.coach_attach_camera),
+                                        leadingIcon = Icons.Rounded.PhotoCamera,
+                                        badgeShape = ExpressiveBadgeScallop,
                                         onClick = {
                                             showAttachMenu = false
                                             val uri = MultimodalMediaHelper.createTempCameraCaptureUri(context)
@@ -772,9 +799,10 @@ fun AssistantScreen(
                                             cameraCaptureLauncher.launch(uri)
                                         }
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.coach_attach_gallery)) },
-                                        leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
+                                    ExpressiveDropdownMenuItem(
+                                        text = stringResource(R.string.coach_attach_gallery),
+                                        leadingIcon = Icons.Rounded.Image,
+                                        badgeShape = ExpressiveBadgeClover,
                                         onClick = {
                                             showAttachMenu = false
                                             galleryPickerLauncher.launch(
@@ -782,9 +810,10 @@ fun AssistantScreen(
                                             )
                                         }
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.coach_attach_audio_record)) },
-                                        leadingIcon = { Icon(Icons.Rounded.GraphicEq, contentDescription = null) },
+                                    ExpressiveDropdownMenuItem(
+                                        text = stringResource(R.string.coach_attach_audio_record),
+                                        leadingIcon = Icons.Rounded.GraphicEq,
+                                        badgeShape = ExpressiveBadgeBurst,
                                         onClick = {
                                             showAttachMenu = false
                                             val hasMic = ContextCompat.checkSelfPermission(
@@ -798,17 +827,19 @@ fun AssistantScreen(
                                             }
                                         }
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.coach_attach_audio_file)) },
-                                        leadingIcon = { Icon(Icons.Rounded.AudioFile, contentDescription = null) },
+                                    ExpressiveDropdownMenuItem(
+                                        text = stringResource(R.string.coach_attach_audio_file),
+                                        leadingIcon = Icons.Rounded.AudioFile,
+                                        badgeShape = ExpressiveBadgeFlower,
                                         onClick = {
                                             showAttachMenu = false
                                             audioFilePickerLauncher.launch(arrayOf("audio/*"))
                                         }
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.coach_attach_document)) },
-                                        leadingIcon = { Icon(Icons.Rounded.Description, contentDescription = null) },
+                                    ExpressiveDropdownMenuItem(
+                                        text = stringResource(R.string.coach_attach_document),
+                                        leadingIcon = Icons.Rounded.Description,
+                                        badgeShape = ExpressiveBadgeHexScallop,
                                         onClick = {
                                             showAttachMenu = false
                                             documentPickerLauncher.launch(
@@ -938,114 +969,176 @@ fun AssistantScreen(
                     .padding(horizontal = 16.dp)
             ) {
                 if (isInitialEmptyState) {
+                    val infinite = rememberInfiniteTransition(label = "coach_emblem_anim")
+                    val emblemRot by infinite.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 360f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 24000, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart
+                        ),
+                        label = "coach_emblem_rot"
+                    )
+                    val emblemBreathe by infinite.animateFloat(
+                        initialValue = 0.94f,
+                        targetValue = 1.07f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 3200),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "coach_emblem_breathe"
+                    )
+
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                            .padding(vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        ExpressiveAnimatedCardSurface(
-                            shape = RoundedCornerShape(28.dp),
-                            modifier = Modifier.fillMaxWidth()
+                        // Sculptural Centered M3 Expressive Emblem & Editorial Headline
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.size(96.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(ExpressiveBadgeBurst)
-                                            .background(Color.White.copy(alpha = 0.22f))
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "FinFlow Coach Studio",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                        Text(
-                                            text = "Live ledger, receipts, voice & bank statements",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color.White.copy(alpha = 0.88f)
-                                        )
-                                    }
-                                }
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    listOf("Voice Log", "Receipt Scan", "PDF/CSV Import", "Budget & Debt Tools").forEach { cap ->
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = Color.White.copy(alpha = 0.18f)
-                                        ) {
-                                            Text(
-                                                text = cap,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = Color.White,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(vertical = 2.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            items(ChatPromptCategories.size) { idx ->
-                                val cat = ChatPromptCategories[idx]
-                                val selected = idx == selectedPromptCatIdx
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerLow
-                                    },
-                                    border = if (!selected) {
-                                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                                    } else null,
+                                Box(
                                     modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable { selectedPromptCatIdx = idx }
+                                        .size(96.dp)
+                                        .graphicsLayer {
+                                            rotationZ = emblemRot
+                                            scaleX = emblemBreathe
+                                            scaleY = emblemBreathe
+                                        }
+                                        .clip(ExpressiveBadgeBurst)
+                                        .background(MaterialTheme.colorScheme.primaryContainer)
+                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(62.dp)
+                                        .graphicsLayer {
+                                            rotationZ = -emblemRot * 0.5f
+                                        }
+                                        .clip(ExpressiveBadgeScallop)
+                                        .background(MaterialTheme.colorScheme.primary)
                                 ) {
-                                    Text(
-                                        text = cat.label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(28.dp)
                                     )
                                 }
                             }
+
+                            Text(
+                                text = "How can I help?",
+                                style = FinFlowEmphasizedType.headlineMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center
+                            )
                         }
+
+                        // 2x2 Expressive Bento Grid of Quick Actions with Animated Shape Backgrounds
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                ExpressiveBentoCard(
+                                    title = "Quick Log",
+                                    subtitle = "Expense or income",
+                                    icon = Icons.Rounded.AccountBalanceWallet,
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    badgeShape = ExpressiveBadgeScallop,
+                                    onClick = {
+                                        if (canInteract) {
+                                            chatViewModel.sendMessage(
+                                                userText = "Log 350 food lunch expense",
+                                                liveFinancialSnapshot = liveFinancialSnapshot,
+                                                currencySymbol = currencySymbol
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ExpressiveBentoCard(
+                                    title = "Budgets",
+                                    subtitle = "Check monthly caps",
+                                    icon = Icons.Rounded.Savings,
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    badgeShape = ExpressiveBadgeClover,
+                                    onClick = {
+                                        if (canInteract) {
+                                            chatViewModel.sendMessage(
+                                                userText = "Review my monthly budgets",
+                                                liveFinancialSnapshot = liveFinancialSnapshot,
+                                                currencySymbol = currencySymbol
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                ExpressiveBentoCard(
+                                    title = "Debts",
+                                    subtitle = "Payoff strategy",
+                                    icon = Icons.Rounded.Payments,
+                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    badgeShape = ExpressiveBadgeBurst,
+                                    onClick = {
+                                        if (canInteract) {
+                                            chatViewModel.sendMessage(
+                                                userText = "Which debt should I pay first?",
+                                                liveFinancialSnapshot = liveFinancialSnapshot,
+                                                currencySymbol = currencySymbol
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ExpressiveBentoCard(
+                                    title = "Insights",
+                                    subtitle = "Spending trends",
+                                    icon = Icons.Rounded.Insights,
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                    badgeShape = ExpressiveBadgeFlower,
+                                    onClick = {
+                                        if (canInteract) {
+                                            chatViewModel.sendMessage(
+                                                userText = "Where am I overspending?",
+                                                liveFinancialSnapshot = liveFinancialSnapshot,
+                                                currencySymbol = currencySymbol
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        ExpressiveConnectedButtonGroup(
+                            options = ChatPromptCategories.map { it.label },
+                            selectedIndex = selectedPromptCatIdx,
+                            onSelect = { selectedPromptCatIdx = it },
+                            tagPrefix = "coach_cat"
+                        )
 
                         val prompts = ChatPromptCategories[selectedPromptCatIdx].prompts
                         Column(
@@ -1214,31 +1307,78 @@ private fun ChatMessageBubble(
             modifier = Modifier.widthIn(max = 540.dp)
         ) {
             if (!message.isUser) {
+                @Suppress("DEPRECATION")
+                val clipboard = LocalClipboardManager.current
+                var copiedMsg by remember(message.id) { mutableStateOf(false) }
+                LaunchedEffect(copiedMsg) {
+                    if (copiedMsg) {
+                        delay(1600)
+                        copiedMsg = false
+                    }
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(bottom = 4.dp, start = 2.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp, start = 2.dp)
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clip(ExpressiveBadgeScallop)
-                            .background(MaterialTheme.colorScheme.primaryContainer)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(12.dp)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(ExpressiveBadgeScallop)
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                        Text(
+                            text = "FinFlow Coach",
+                            style = FinFlowEmphasizedType.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    Text(
-                        text = "FinFlow Coach",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    if (message.text.isNotBlank() && !message.isStreaming) {
+                        Surface(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(message.text))
+                                copiedMsg = true
+                            },
+                            shape = CircleShape,
+                            color = if (copiedMsg) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (copiedMsg) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                                    contentDescription = "Copy response",
+                                    tint = if (copiedMsg) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = if (copiedMsg) "Copied" else "Copy",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (copiedMsg) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
             }
             if (message.attachments.isNotEmpty()) {
@@ -1296,12 +1436,21 @@ private fun ChatMessageBubble(
                         }
                     }
                 ) {
-                    Text(
-                        text = message.text,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = contentColor,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                    )
+                    if (message.isUser) {
+                        Text(
+                            text = message.text,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = contentColor,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                    } else {
+                        ExpressiveMarkdownText(
+                            markdown = message.text,
+                            contentColor = contentColor,
+                            baseTextStyle = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                        )
+                    }
                 }
             }
 
@@ -1359,13 +1508,11 @@ private fun ChatMessageBubble(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    OutlinedButton(
+                                    ExpressiveOutlinedButton(
                                         onClick = onCancelTool,
                                         enabled = !isBusy,
-                                        shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 48.dp)
                                             .testTag("cancel_tool_action_button")
                                     ) {
                                         Icon(
@@ -1376,13 +1523,11 @@ private fun ChatMessageBubble(
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(stringResource(R.string.coach_cancel_action_cta))
                                     }
-                                    Button(
+                                    ExpressiveButton(
                                         onClick = onConfirmTool,
                                         enabled = !isBusy,
-                                        shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier
                                             .weight(1.2f)
-                                            .heightIn(min = 48.dp)
                                             .testTag("confirm_tool_action_button")
                                     ) {
                                         Icon(
