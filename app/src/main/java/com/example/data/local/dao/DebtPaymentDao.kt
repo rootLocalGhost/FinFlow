@@ -25,6 +25,12 @@ interface DebtPaymentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPayments(payments: List<DebtPaymentEntity>)
 
+    @Query("SELECT * FROM debt_payments WHERE debtId = :debtId ORDER BY paidAt DESC, id DESC")
+    suspend fun getPaymentsForDebtOnce(debtId: Long): List<DebtPaymentEntity>
+
+    @Query("DELETE FROM debt_payments WHERE debtId = :debtId")
+    suspend fun deletePaymentsForDebt(debtId: Long)
+
     @Query("DELETE FROM debt_payments WHERE id = :id")
     suspend fun deletePaymentById(id: Long)
 

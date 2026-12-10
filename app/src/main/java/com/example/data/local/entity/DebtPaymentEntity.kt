@@ -27,7 +27,8 @@ data class DebtPaymentEntity(
     val debtId: Long,
     val amount: Double,
     val note: String = "",
-    val paidAt: Long = System.currentTimeMillis()
+    val paidAt: Long = System.currentTimeMillis(),
+    val linkedTransactionId: Long? = null
 )
 
 fun DebtPaymentEntity.toDomain(): DebtPayment = DebtPayment(
@@ -35,7 +36,8 @@ fun DebtPaymentEntity.toDomain(): DebtPayment = DebtPayment(
     debtId = debtId,
     amount = amount,
     note = note,
-    paidAt = paidAt
+    paidAt = paidAt,
+    linkedTransactionId = linkedTransactionId
 )
 
 fun DebtPayment.toEntity(): DebtPaymentEntity = DebtPaymentEntity(
@@ -43,5 +45,6 @@ fun DebtPayment.toEntity(): DebtPaymentEntity = DebtPaymentEntity(
     debtId = debtId,
     amount = amount,
     note = note,
-    paidAt = paidAt
+    paidAt = paidAt,
+    linkedTransactionId = linkedTransactionId
 )

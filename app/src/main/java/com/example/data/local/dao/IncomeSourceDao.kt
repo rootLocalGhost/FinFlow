@@ -45,6 +45,12 @@ interface IncomeSourceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPayments(payments: List<IncomeSourcePaymentEntity>)
 
+    @Query("SELECT * FROM income_source_payments WHERE id = :id LIMIT 1")
+    suspend fun getPaymentByIdOnce(id: Long): IncomeSourcePaymentEntity?
+
+    @Query("SELECT * FROM income_source_payments WHERE sourceId = :sourceId")
+    suspend fun getPaymentsForSourceOnce(sourceId: Long): List<IncomeSourcePaymentEntity>
+
     @Query("DELETE FROM income_source_payments WHERE id = :id")
     suspend fun deletePaymentById(id: Long)
 

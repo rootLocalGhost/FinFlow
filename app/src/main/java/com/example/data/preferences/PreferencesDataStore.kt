@@ -528,6 +528,10 @@ class PreferencesDataStore(private val context: Context) {
             it[Keys.HOME_SHOW_SPENDING_CHART] = dto.homeShowSpendingChart
             it[Keys.HOME_SHOW_CASH_FLOW_TREND] = dto.homeShowCashFlowTrend
             it[Keys.HOME_SHOW_RECENT_ACTIVITY] = dto.homeShowRecentActivity
+            it[Keys.BIOMETRIC_LOCK_ENABLED] = dto.biometricLockEnabled
+            it[Keys.AI_AUTO_EXECUTE_TOOLS] = dto.aiAutoExecuteTools
+            it[Keys.VOICE_AUTO_SEND] = dto.voiceAutoSend
+            it[Keys.SAVINGS_GOALS] = json.encodeToString(ListSerializer(SavingsGoal.serializer()), dto.savingsGoals)
             dto.customNotificationConfig?.let { cfg ->
                 it[Keys.CUSTOM_NOTIFICATION_CONFIG] =
                     json.encodeToString(CustomNotificationConfig.serializer(), cfg)

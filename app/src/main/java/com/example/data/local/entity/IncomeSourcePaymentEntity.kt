@@ -27,7 +27,8 @@ data class IncomeSourcePaymentEntity(
     val sourceId: Long,
     val amount: Double,
     val receivedAt: Long = System.currentTimeMillis(),
-    val note: String = ""
+    val note: String = "",
+    val linkedTransactionId: Long? = null
 )
 
 fun IncomeSourcePaymentEntity.toDomain(): IncomeSourcePayment = IncomeSourcePayment(
@@ -35,7 +36,8 @@ fun IncomeSourcePaymentEntity.toDomain(): IncomeSourcePayment = IncomeSourcePaym
     sourceId = sourceId,
     amount = amount,
     receivedAt = receivedAt,
-    note = note
+    note = note,
+    linkedTransactionId = linkedTransactionId
 )
 
 fun IncomeSourcePayment.toEntity(): IncomeSourcePaymentEntity = IncomeSourcePaymentEntity(
@@ -43,5 +45,6 @@ fun IncomeSourcePayment.toEntity(): IncomeSourcePaymentEntity = IncomeSourcePaym
     sourceId = sourceId,
     amount = amount,
     receivedAt = receivedAt,
-    note = note
+    note = note,
+    linkedTransactionId = linkedTransactionId
 )

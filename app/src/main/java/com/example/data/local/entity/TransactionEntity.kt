@@ -34,7 +34,11 @@ data class TransactionEntity(
     val categoryId: Long,
     val note: String = "",
     val timestamp: Long = System.currentTimeMillis(),
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val refundOfTransactionId: Long? = null,
+    val originalCurrencyCode: String? = null,
+    val originalAmount: Double? = null,
+    val exchangeRate: Double? = null
 )
 
 data class TransactionWithCategoryEntity(
@@ -53,7 +57,11 @@ fun TransactionEntity.toDomain(): Transaction = Transaction(
     categoryId = categoryId,
     note = note,
     timestamp = timestamp,
-    createdAt = createdAt
+    createdAt = createdAt,
+    refundOfTransactionId = refundOfTransactionId,
+    originalCurrencyCode = originalCurrencyCode,
+    originalAmount = originalAmount,
+    exchangeRate = exchangeRate
 )
 
 fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
@@ -63,7 +71,11 @@ fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
     categoryId = categoryId,
     note = note,
     timestamp = timestamp,
-    createdAt = createdAt
+    createdAt = createdAt,
+    refundOfTransactionId = refundOfTransactionId,
+    originalCurrencyCode = originalCurrencyCode,
+    originalAmount = originalAmount,
+    exchangeRate = exchangeRate
 )
 
 fun TransactionWithCategoryEntity.toDomain(): TransactionWithCategory = TransactionWithCategory(

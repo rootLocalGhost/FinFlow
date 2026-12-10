@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class BackupPayload(
-    val schemaVersion: Int = 5,
+    val schemaVersion: Int = 6,
     val exportedAt: Long = System.currentTimeMillis(),
     val categories: List<BackupCategoryDto>,
     val transactions: List<BackupTransactionDto>,
@@ -46,7 +46,8 @@ data class BackupDebtPaymentDto(
     val debtId: Long,
     val amount: Double,
     val note: String = "",
-    val paidAt: Long = System.currentTimeMillis()
+    val paidAt: Long = System.currentTimeMillis(),
+    val linkedTransactionId: Long? = null
 )
 
 @Serializable
@@ -68,7 +69,8 @@ data class BackupIncomeSourcePaymentDto(
     val sourceId: Long,
     val amount: Double,
     val receivedAt: Long,
-    val note: String = ""
+    val note: String = "",
+    val linkedTransactionId: Long? = null
 )
 
 @Serializable
@@ -110,7 +112,11 @@ data class BackupTransactionDto(
     val categoryId: Long,
     val note: String,
     val timestamp: Long,
-    val createdAt: Long
+    val createdAt: Long,
+    val refundOfTransactionId: Long? = null,
+    val originalCurrencyCode: String? = null,
+    val originalAmount: Double? = null,
+    val exchangeRate: Double? = null
 )
 
 @Serializable
@@ -151,5 +157,9 @@ data class BackupPreferencesDto(
     val homeShowDebtsSummary: Boolean = true,
     val homeShowSpendingChart: Boolean = true,
     val homeShowCashFlowTrend: Boolean = true,
-    val homeShowRecentActivity: Boolean = true
+    val homeShowRecentActivity: Boolean = true,
+    val savingsGoals: List<SavingsGoal> = emptyList(),
+    val biometricLockEnabled: Boolean = false,
+    val aiAutoExecuteTools: Boolean = false,
+    val voiceAutoSend: Boolean = false
 )

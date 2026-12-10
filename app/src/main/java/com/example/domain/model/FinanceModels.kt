@@ -1,6 +1,7 @@
 package com.example.domain.model
 
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 @Serializable
 enum class TransactionType(val label: String) {
@@ -25,7 +26,11 @@ data class Transaction(
     val categoryId: Long,
     val note: String = "",
     val timestamp: Long = System.currentTimeMillis(),
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val refundOfTransactionId: Long? = null,
+    val originalCurrencyCode: String? = null,
+    val originalAmount: Double? = null,
+    val exchangeRate: Double? = null
 )
 
 data class TransactionWithCategory(
@@ -97,7 +102,7 @@ data class CategoryBudgetStatus(
         get() = if (monthlyLimit > 0.0) (spentAmount / monthlyLimit).toFloat().coerceAtLeast(0f) else 0f
 
     val percentUsed: Int
-        get() = (progressFraction * 100f).toInt()
+        get() = (progressFraction * 100f).roundToInt()
 
     val remainingAmount: Double
         get() = monthlyLimit - spentAmount
@@ -151,7 +156,8 @@ data class DebtPayment(
     val debtId: Long,
     val amount: Double,
     val note: String = "",
-    val paidAt: Long = System.currentTimeMillis()
+    val paidAt: Long = System.currentTimeMillis(),
+    val linkedTransactionId: Long? = null
 )
 
 @Serializable
@@ -189,7 +195,8 @@ data class IncomeSourcePayment(
     val sourceId: Long,
     val amount: Double,
     val receivedAt: Long = System.currentTimeMillis(),
-    val note: String = ""
+    val note: String = "",
+    val linkedTransactionId: Long? = null
 )
 
 data class IncomeSourceStatusSummary(

@@ -48,7 +48,7 @@ import java.io.File
         RecurringBillEntity::class,
         BudgetAlertStateEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(RoomConverters::class)
@@ -304,6 +304,17 @@ abstract class FinFlowDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `debt_payments` ADD COLUMN `linkedTransactionId` INTEGER")
+                db.execSQL("ALTER TABLE `income_source_payments` ADD COLUMN `linkedTransactionId` INTEGER")
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `refundOfTransactionId` INTEGER")
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `originalCurrencyCode` TEXT")
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `originalAmount` REAL")
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `exchangeRate` REAL")
+            }
+        }
+
         val DefaultCategories: List<CategoryEntity> = listOf(
             // Expenses (distinct non-overlapping set)
             CategoryEntity(name = "Food & Dining", iconKey = "restaurant", colorHex = 0xFFE06D53, type = TransactionType.EXPENSE, isDefault = true),
@@ -404,7 +415,7 @@ abstract class FinFlowDatabase : RoomDatabase() {
                 FinFlowDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

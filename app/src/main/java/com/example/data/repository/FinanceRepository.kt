@@ -192,9 +192,7 @@ class FinanceRepository(
             transactionDao().updateTransaction(transaction.toEntity())
             transaction.id
         }
-        if (transaction.type == TransactionType.EXPENSE) {
-            evaluateBudgetThresholdsForCurrentMonth()
-        }
+        evaluateBudgetThresholdsForCurrentMonth()
         FinFlowGlanceWidget.requestUpdate(appContext)
         savedId
     }
@@ -254,7 +252,7 @@ class FinanceRepository(
         note: String = "",
         alsoLogToLedger: Boolean = true
     ): DebtOwed = withContext(Dispatchers.IO) {
-        val clamped = paymentAmount.coerceAtLeast(0.0).coerceAtMost(debt.remainingAmount.coerceAtLeast(paymentAmount))
+        val clamped = paymentAmount.coerceIn(0.0, debt.remainingAmount)
         val newPaid = (debt.paidAmount + clamped).coerceAtMost(debt.totalAmount)
         val settled = newPaid >= debt.totalAmount - 0.005
         val updatedDebt = debt.copy(
@@ -272,15 +270,7 @@ class FinanceRepository(
 
         database.withTransaction {
             debtDao().updateDebt(updatedDebt.toEntity())
-            debtPaymentDao().insertPayment(
-                DebtPaymentEntity(
-                    debtId = debt.id,
-                    amount = clamped,
-                    note = note.trim(),
-                    paidAt = now
-                )
-            )
-            if (alsoLogToLedger && fallbackCategoryId != null && clamped > 0.0) {
+            val linkedTxId = if (alsoLogToLedger && fallbackCategoryId != null && clamped > 0.0) {
                 val baseLabel = if (txType == TransactionType.INCOME) {
                     "Debt collected · ${debt.personName}"
                 } else {
@@ -297,7 +287,17 @@ class FinanceRepository(
                         createdAt = now
                     )
                 )
-            }
+            } else null
+
+            debtPaymentDao().insertPayment(
+                DebtPaymentEntity(
+                    debtId = debt.id,
+                    amount = clamped,
+                    note = note.trim(),
+                    paidAt = now,
+                    linkedTransactionId = linkedTxId
+                )
+            )
         }
         if (alsoLogToLedger && txType == TransactionType.EXPENSE) {
             evaluateBudgetThresholdsForCurrentMonth()
@@ -308,8 +308,41 @@ class FinanceRepository(
         updatedDebt
     }
 
+    suspend fun reopenDebt(debt: DebtOwed) = withContext(Dispatchers.IO) {
+        var removedLedger = false
+        database.withTransaction {
+            val payments = debtPaymentDao().getPaymentsForDebtOnce(debt.id)
+            payments.forEach { p ->
+                p.linkedTransactionId?.let { txId ->
+                    transactionDao().deleteTransactionById(txId)
+                    removedLedger = true
+                }
+            }
+            debtPaymentDao().deletePaymentsForDebt(debt.id)
+            debtDao().updateDebt(debt.copy(paidAmount = 0.0, isSettled = false).toEntity())
+        }
+        if (removedLedger) {
+            evaluateBudgetThresholdsForCurrentMonth()
+            FinFlowGlanceWidget.requestUpdate(appContext)
+        }
+    }
+
     suspend fun deleteDebtOwed(id: Long) = withContext(Dispatchers.IO) {
-        debtDao().deleteDebtById(id)
+        var removedLedger = false
+        database.withTransaction {
+            val payments = debtPaymentDao().getPaymentsForDebtOnce(id)
+            payments.forEach { p ->
+                p.linkedTransactionId?.let { txId ->
+                    transactionDao().deleteTransactionById(txId)
+                    removedLedger = true
+                }
+            }
+            debtDao().deleteDebtById(id)
+        }
+        if (removedLedger) {
+            evaluateBudgetThresholdsForCurrentMonth()
+            FinFlowGlanceWidget.requestUpdate(appContext)
+        }
     }
 
     suspend fun saveIncomeSource(source: IncomeSource): Long = withContext(Dispatchers.IO) {
@@ -330,7 +363,20 @@ class FinanceRepository(
     }
 
     suspend fun deleteIncomeSource(id: Long) = withContext(Dispatchers.IO) {
-        incomeSourceDao().deleteSourceById(id)
+        var removedLedger = false
+        database.withTransaction {
+            val payments = incomeSourceDao().getPaymentsForSourceOnce(id)
+            payments.forEach { p ->
+                p.linkedTransactionId?.let { txId ->
+                    transactionDao().deleteTransactionById(txId)
+                    removedLedger = true
+                }
+            }
+            incomeSourceDao().deleteSourceById(id)
+        }
+        if (removedLedger) {
+            FinFlowGlanceWidget.requestUpdate(appContext)
+        }
     }
 
     suspend fun logIncomeSourcePayment(
@@ -353,15 +399,7 @@ class FinanceRepository(
             ?: categories.firstOrNull()
 
         val paymentId = database.withTransaction {
-            val insertedPaymentId = incomeSourceDao().insertPayment(
-                IncomeSourcePaymentEntity(
-                    sourceId = sourceId,
-                    amount = amount,
-                    receivedAt = receivedAt,
-                    note = cleanNote
-                )
-            )
-            if (alsoLogToLedger && matchedCategory != null && amount > 0.0) {
+            val linkedTxId = if (alsoLogToLedger && matchedCategory != null && amount > 0.0) {
                 val baseTitle = sourceName.trim().ifEmpty { "Income Payout" }
                 val txNote = if (cleanNote.isNotEmpty()) "$baseTitle · $cleanNote" else baseTitle
                 transactionDao().insertTransaction(
@@ -374,8 +412,17 @@ class FinanceRepository(
                         createdAt = System.currentTimeMillis()
                     )
                 )
-            }
-            insertedPaymentId
+            } else null
+
+            incomeSourceDao().insertPayment(
+                IncomeSourcePaymentEntity(
+                    sourceId = sourceId,
+                    amount = amount,
+                    receivedAt = receivedAt,
+                    note = cleanNote,
+                    linkedTransactionId = linkedTxId
+                )
+            )
         }
         if (alsoLogToLedger) {
             FinFlowGlanceWidget.requestUpdate(appContext)
@@ -384,7 +431,18 @@ class FinanceRepository(
     }
 
     suspend fun deleteIncomeSourcePayment(paymentId: Long) = withContext(Dispatchers.IO) {
-        incomeSourceDao().deletePaymentById(paymentId)
+        var removedLedger = false
+        database.withTransaction {
+            val payment = incomeSourceDao().getPaymentByIdOnce(paymentId)
+            payment?.linkedTransactionId?.let { txId ->
+                transactionDao().deleteTransactionById(txId)
+                removedLedger = true
+            }
+            incomeSourceDao().deletePaymentById(paymentId)
+        }
+        if (removedLedger) {
+            FinFlowGlanceWidget.requestUpdate(appContext)
+        }
     }
 
     // ---- Recurring Bills & Auto-Logging ----
@@ -407,8 +465,11 @@ class FinanceRepository(
         recurringBillDao().deleteBillById(id)
     }
 
-    suspend fun logRecurringBillNow(bill: RecurringBill): Long = withContext(Dispatchers.IO) {
+    suspend fun logRecurringBillNow(bill: RecurringBill, force: Boolean = false): Long = withContext(Dispatchers.IO) {
         val yearMonth = currentYearMonthKey()
+        if (!force && bill.lastLoggedYearMonth == yearMonth) {
+            return@withContext -1L
+        }
         val now = System.currentTimeMillis()
         val noteText = if (bill.note.isNotBlank()) "${bill.title} · ${bill.note}" else bill.title
 
@@ -582,7 +643,7 @@ class FinanceRepository(
             val prefs = preferencesDataStore.getPreferencesOnce()
 
             val payload = BackupPayload(
-                schemaVersion = 5,
+                schemaVersion = 6,
                 exportedAt = System.currentTimeMillis(),
                 categories = categories.map {
                     BackupCategoryDto(
@@ -602,7 +663,11 @@ class FinanceRepository(
                         categoryId = it.categoryId,
                         note = it.note,
                         timestamp = it.timestamp,
-                        createdAt = it.createdAt
+                        createdAt = it.createdAt,
+                        refundOfTransactionId = it.refundOfTransactionId,
+                        originalCurrencyCode = it.originalCurrencyCode,
+                        originalAmount = it.originalAmount,
+                        exchangeRate = it.exchangeRate
                     )
                 },
                 preferences = BackupPreferencesDto(
@@ -642,7 +707,11 @@ class FinanceRepository(
                     homeShowDebtsSummary = prefs.homeShowDebtsSummary,
                     homeShowSpendingChart = prefs.homeShowSpendingChart,
                     homeShowCashFlowTrend = prefs.homeShowCashFlowTrend,
-                    homeShowRecentActivity = prefs.homeShowRecentActivity
+                    homeShowRecentActivity = prefs.homeShowRecentActivity,
+                    savingsGoals = prefs.savingsGoals,
+                    biometricLockEnabled = prefs.biometricLockEnabled,
+                    aiAutoExecuteTools = prefs.aiAutoExecuteTools,
+                    voiceAutoSend = prefs.voiceAutoSend
                 ),
                 budgets = budgets.map {
                     BackupBudgetDto(
@@ -679,7 +748,8 @@ class FinanceRepository(
                         debtId = it.debtId,
                         amount = it.amount,
                         note = it.note,
-                        paidAt = it.paidAt
+                        paidAt = it.paidAt,
+                        linkedTransactionId = it.linkedTransactionId
                     )
                 },
                 incomeSources = incomeSources.map {
@@ -701,7 +771,8 @@ class FinanceRepository(
                         sourceId = it.sourceId,
                         amount = it.amount,
                         receivedAt = it.receivedAt,
-                        note = it.note
+                        note = it.note,
+                        linkedTransactionId = it.linkedTransactionId
                     )
                 },
                 recurringBills = recurringBills.map {
@@ -784,7 +855,11 @@ class FinanceRepository(
                             categoryId = it.categoryId,
                             note = it.note,
                             timestamp = it.timestamp,
-                            createdAt = it.createdAt
+                            createdAt = it.createdAt,
+                            refundOfTransactionId = it.refundOfTransactionId,
+                            originalCurrencyCode = it.originalCurrencyCode,
+                            originalAmount = it.originalAmount,
+                            exchangeRate = it.exchangeRate
                         )
                     }
                 )
@@ -830,7 +905,8 @@ class FinanceRepository(
                             debtId = it.debtId,
                             amount = it.amount,
                             note = it.note,
-                            paidAt = it.paidAt
+                            paidAt = it.paidAt,
+                            linkedTransactionId = it.linkedTransactionId
                         )
                     }
                 )
@@ -856,7 +932,8 @@ class FinanceRepository(
                             sourceId = it.sourceId,
                             amount = it.amount,
                             receivedAt = it.receivedAt,
-                            note = it.note
+                            note = it.note,
+                            linkedTransactionId = it.linkedTransactionId
                         )
                     }
                 )
@@ -884,6 +961,7 @@ class FinanceRepository(
                 preferencesDataStore.restoreFromBackup(prefsDto)
             }
 
+            evaluateBudgetThresholdsForCurrentMonth()
             FinFlowGlanceWidget.requestUpdate(appContext)
             safeTransactions.size
         }
@@ -921,6 +999,7 @@ class FinanceRepository(
                 dbRevision.value += 1
 
                 ensureDefaultCategories()
+                evaluateBudgetThresholdsForCurrentMonth()
                 val txCount = transactionDao().getAllTransactionsOnce().size
                 FinFlowGlanceWidget.requestUpdate(appContext)
                 txCount
