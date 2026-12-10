@@ -503,8 +503,20 @@ object VoiceTransactionParser {
             if (num != null && num > 0.0) return num * 1000.0
         }
 
-        val numMatch = Regex("""(\d+(?:,\d{3})*(?:\.\d+)?)""").find(lower)
-        return numMatch?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()?.takeIf { it > 0.0 }
+        // Prefer explicit currency-prefixed or price-preposition amounts (avoids grabbing "2" in "2 coffees for 300")
+        val pricedMatch = Regex(
+            """(?:৳|tk|bdt|\$|usd|€|eur|£|gbp|₹|rs|inr|\bfor\b|\bat\b|\bcost\b|\bworth\b|\bspent\b|\bpaid\b)\s*(\d+(?:,\d{3})*(?:\.\d+)?)"""
+        ).findAll(lower).lastOrNull()
+        if (pricedMatch != null) {
+            val num = pricedMatch.groupValues[1].replace(",", "").toDoubleOrNull()
+            if (num != null && num > 0.0) return num
+        }
+
+        val allNums = Regex("""(\d+(?:,\d{3})*(?:\.\d+)?)""")
+            .findAll(lower)
+            .mapNotNull { it.groupValues[1].replace(",", "").toDoubleOrNull()?.takeIf { v -> v > 0.0 } }
+            .toList()
+        return allNums.lastOrNull()
     }
 
     private fun matchCategory(

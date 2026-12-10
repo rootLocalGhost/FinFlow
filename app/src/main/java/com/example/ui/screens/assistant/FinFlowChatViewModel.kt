@@ -540,7 +540,7 @@ class FinFlowChatViewModel(
         },
         buildJsonObject {
             put("name", "update_app_settings")
-            put("description", "Toggle or update app appearance and display settings (theme, AMOLED, dynamic color, palette, font, 120Hz, harmonize_category_colors, floating_gemini_pill_transparent).")
+            put("description", "Toggle or update app appearance and display settings (theme, AMOLED, dynamic color, palette, font, smooth motion, harmonize_category_colors, floating_gemini_pill_transparent).")
             put("parameters", buildJsonObject {
                 put("type", "OBJECT")
                 put("properties", buildJsonObject {
@@ -967,7 +967,7 @@ class FinFlowChatViewModel(
         val targetMsg = _uiState.value.messages.firstOrNull { it.id == messageId } ?: return
         val pending = targetMsg.pendingConfirmation ?: return
         if (pending.status != ToolConfirmationStatus.PENDING) return
-        if (_uiState.value.status is ChatStatus.Loading) return
+        if (_uiState.value.status is ChatStatus.Loading || _uiState.value.status is ChatStatus.Streaming) return
 
         val followUpPlaceholderId = UUID.randomUUID().toString()
 
@@ -1037,7 +1037,7 @@ class FinFlowChatViewModel(
         val targetMsg = _uiState.value.messages.firstOrNull { it.id == messageId } ?: return
         val pending = targetMsg.pendingConfirmation ?: return
         if (pending.status != ToolConfirmationStatus.PENDING) return
-        if (_uiState.value.status is ChatStatus.Loading) return
+        if (_uiState.value.status is ChatStatus.Loading || _uiState.value.status is ChatStatus.Streaming) return
 
         val followUpPlaceholderId = UUID.randomUUID().toString()
         _uiState.update { state ->
@@ -1429,12 +1429,17 @@ class FinFlowChatViewModel(
                             timestamp = System.currentTimeMillis()
                         )
                     )
+                    val postBalance = computeCurrentNetBalance()
                     val formatted = Formatters.formatMoney(amount, currencySymbol)
                     buildJsonObject {
                         put("status", "ok")
                         put("type", txType.name)
                         put("amount", amount)
                         put("category", finalCategoryName)
+                        put("current_net_balance", postBalance)
+                        if (postBalance < -0.005) {
+                            put("overdraft_warning", "Net balance is now negative (${Formatters.formatMoney(postBalance, currencySymbol)}).")
+                        }
                     } to "Logged $formatted ${txType.label} · $finalCategoryName"
                 }
             }
@@ -1469,26 +1474,36 @@ class FinFlowChatViewModel(
                     } to null
                 } else {
                     val debts = repository.allDebtsOwed.first().filter { !it.isSettled && it.remainingAmount > 0.0 }
-                    val target = debts.firstOrNull { it.personName.equals(personName, ignoreCase = true) }
-                        ?: debts.firstOrNull {
-                            it.personName.contains(personName, ignoreCase = true) ||
-                                personName.contains(it.personName, ignoreCase = true)
-                        }
-                    if (target == null) {
-                        buildJsonObject {
+                    val exact = debts.filter { it.personName.equals(personName, ignoreCase = true) }
+                    val fuzzy = if (exact.isNotEmpty()) exact else debts.filter {
+                        it.personName.contains(personName, ignoreCase = true) ||
+                            personName.contains(it.personName, ignoreCase = true)
+                    }
+                    when {
+                        fuzzy.isEmpty() -> buildJsonObject {
                             put("status", "not_found")
                             put("message", "No active unsettled debt record matched \"$personName\".")
                         } to null
-                    } else {
-                        val updated = repository.recordPartialDebtPayment(target, amount, note)
-                        val paidFmt = Formatters.formatMoney(amount, currencySymbol)
-                        val leftFmt = Formatters.formatMoney(updated.remainingAmount, currencySymbol)
-                        buildJsonObject {
-                            put("status", "ok")
-                            put("person", target.personName)
-                            put("remaining_amount", updated.remainingAmount)
-                            put("is_settled", updated.isSettled)
-                        } to "Debt payment $paidFmt · ${target.personName} ($leftFmt left)"
+                        fuzzy.size > 1 && exact.size != 1 -> buildJsonObject {
+                            put("status", "ambiguous")
+                            put("message", "Multiple debts match \"$personName\": ${fuzzy.joinToString { it.personName }}. Please specify.")
+                        } to null
+                        else -> {
+                            val target = fuzzy.first()
+                            val updated = repository.recordPartialDebtPayment(target, amount, note)
+                            val paidFmt = Formatters.formatMoney(amount.coerceAtMost(target.remainingAmount), currencySymbol)
+                            val leftFmt = Formatters.formatMoney(updated.remainingAmount, currencySymbol)
+                            val postBalance = computeCurrentNetBalance()
+                            buildJsonObject {
+                                put("status", "ok")
+                                put("person", target.personName)
+                                put("remaining_amount", updated.remainingAmount)
+                                put("is_settled", updated.isSettled)
+                                if (postBalance < -0.005) {
+                                    put("overdraft_warning", "Net balance is now negative (${Formatters.formatMoney(postBalance, currencySymbol)}).")
+                                }
+                            } to "Debt payment $paidFmt · ${target.personName} ($leftFmt left)"
+                        }
                     }
                 }
             }
@@ -1537,23 +1552,34 @@ class FinFlowChatViewModel(
                 if (existing == null) {
                     buildJsonObject { put("status", "not_found"); put("message", "Transaction #$txId not found.") } to null
                 } else {
-                    val newAmount = doubleArg("amount")?.takeIf { it > 0.0 } ?: existing.transaction.amount
+                    val rawAmt = if (args.containsKey("amount")) doubleArg("amount") else existing.transaction.amount
+                    if (rawAmt == null || rawAmt <= 0.0) {
+                        return buildJsonObject { put("status", "error"); put("message", "Amount must be greater than zero.") } to null
+                    }
                     val newType = when (strArg("type").uppercase()) {
                         "INCOME" -> TransactionType.INCOME
                         "SAVINGS" -> TransactionType.SAVINGS
                         "EXPENSE" -> TransactionType.EXPENSE
                         else -> existing.transaction.type
                     }
+                    val allCats = repository.allCategories.first()
                     val catName = strArg("category_name")
-                    val newCatId = if (catName.isNotEmpty()) {
-                        repository.allCategories.first()
-                            .firstOrNull { it.type == newType && it.name.contains(catName, ignoreCase = true) }?.id
-                            ?: existing.transaction.categoryId
-                    } else existing.transaction.categoryId
-                    val newNote = strArg("note").ifEmpty { existing.transaction.note }
+                    val newCatId = when {
+                        catName.isNotEmpty() -> {
+                            allCats.firstOrNull { it.type == newType && it.name.equals(catName, ignoreCase = true) }?.id
+                                ?: allCats.firstOrNull { it.type == newType && it.name.contains(catName, ignoreCase = true) }?.id
+                                ?: allCats.firstOrNull { it.type == newType }?.id
+                                ?: existing.transaction.categoryId
+                        }
+                        newType != existing.transaction.type -> {
+                            allCats.firstOrNull { it.type == newType }?.id ?: existing.transaction.categoryId
+                        }
+                        else -> existing.transaction.categoryId
+                    }
+                    val newNote = if (args.containsKey("note")) strArg("note") else existing.transaction.note
                     repository.saveTransaction(
                         existing.transaction.copy(
-                            amount = newAmount,
+                            amount = rawAmt,
                             type = newType,
                             categoryId = newCatId,
                             note = newNote
@@ -1566,10 +1592,11 @@ class FinFlowChatViewModel(
 
             "delete_transaction" -> {
                 val txId = (args["transaction_id"] as? JsonPrimitive)?.longOrNull
-                if (txId == null || txId <= 0L) {
-                    buildJsonObject { put("status", "error"); put("message", "Valid transaction_id required.") } to null
+                val exists = txId != null && txId > 0L && repository.allTransactions.first().any { it.transaction.id == txId }
+                if (!exists) {
+                    buildJsonObject { put("status", "not_found"); put("message", "Transaction #$txId not found.") } to null
                 } else {
-                    repository.deleteTransaction(txId)
+                    repository.deleteTransaction(txId!!)
                     buildJsonObject { put("status", "ok"); put("deleted_id", txId) } to "Deleted transaction #$txId"
                 }
             }
@@ -1828,6 +1855,20 @@ class FinFlowChatViewModel(
         }
     }
 
+    private suspend fun computeCurrentNetBalance(): Double {
+        val allTx = repository.allTransactions.first()
+        val allAdj = repository.allBalanceAdjustments.first()
+        var net = 0.0
+        allTx.forEach { item ->
+            net += when (item.transaction.type) {
+                TransactionType.INCOME -> item.transaction.amount
+                TransactionType.EXPENSE, TransactionType.SAVINGS -> -item.transaction.amount
+            }
+        }
+        allAdj.forEach { net += it.deltaAmount }
+        return net
+    }
+
     fun toggleStatementEntrySelection(entryId: String) {
         _uiState.update { state ->
             state.copy(
@@ -1888,13 +1929,15 @@ class FinFlowChatViewModel(
                     )
                 )
             }
+            val postBalance = computeCurrentNetBalance()
+            val warnSuffix = if (postBalance < -0.005) " Note: Your net balance is now negative." else ""
             _uiState.update { state ->
                 state.copy(
                     statementImportEntries = emptyList(),
                     isStatementSheetOpen = false,
                     messages = state.messages + ChatMessage(
                         isUser = false,
-                        text = "Imported ${selected.size} statement entries into your FinFlow ledger.",
+                        text = "Imported ${selected.size} statement entries into your FinFlow ledger.$warnSuffix",
                         executedActions = listOf("Imported ${selected.size} transactions")
                     )
                 )

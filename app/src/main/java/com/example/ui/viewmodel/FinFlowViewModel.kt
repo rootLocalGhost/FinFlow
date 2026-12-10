@@ -63,9 +63,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.Calendar
 import java.util.Locale
 
@@ -97,6 +100,7 @@ sealed interface PendingOverdraftAction {
         val alsoLogToLedger: Boolean
     ) : PendingOverdraftAction
     data class LogRecurringBill(val bill: RecurringBill) : PendingOverdraftAction
+    data class AddBalanceAdjustment(val deltaAmount: Double, val note: String) : PendingOverdraftAction
 }
 
 data class PendingOverdraftPrompt(
@@ -393,11 +397,14 @@ class FinFlowViewModel(
             .sumOf { it.deltaAmount.coerceAtLeast(0.0) }
 
         val totalIncome = monthTx
-            .filter { it.transaction.type == TransactionType.INCOME }
+            .filter { it.transaction.type == TransactionType.INCOME && it.transaction.refundOfTransactionId == null }
             .sumOf { it.transaction.amount }
-        val totalExpense = monthTx
+        val monthRefunds = monthTx
+            .filter { it.transaction.type == TransactionType.INCOME && it.transaction.refundOfTransactionId != null }
+            .sumOf { it.transaction.amount }
+        val totalExpense = (monthTx
             .filter { it.transaction.type == TransactionType.EXPENSE }
-            .sumOf { it.transaction.amount }
+            .sumOf { it.transaction.amount } - monthRefunds).coerceAtLeast(0.0)
         val totalSavings = monthTx
             .filter { it.transaction.type == TransactionType.SAVINGS }
             .sumOf { it.transaction.amount }
@@ -589,58 +596,111 @@ class FinFlowViewModel(
         _ledgerFilterType.value = type
     }
 
+    private val mutationMutex = Mutex()
+
+    /**
+     * Computes true cumulative balance and cumulative savings up through the end of
+     * [targetTimestamp]'s calendar month, avoiding selectedMonth mismatch bugs.
+     */
+    private suspend fun computeMonthBalanceAndSavings(targetTimestamp: Long): Pair<Double, Double> {
+        val allTx = repository.allTransactions.first()
+        val allAdj = repository.allBalanceAdjustments.first()
+        val cal = Calendar.getInstance().apply { timeInMillis = targetTimestamp }
+        val (_, endOfTargetMonth) = Formatters.monthRangeMillis(
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH)
+        )
+        var income = 0.0
+        var expense = 0.0
+        var savings = 0.0
+        allTx.forEach { item ->
+            val tx = item.transaction
+            if (tx.timestamp < endOfTargetMonth) {
+                when (tx.type) {
+                    TransactionType.INCOME -> income += tx.amount
+                    TransactionType.EXPENSE -> expense += tx.amount
+                    TransactionType.SAVINGS -> savings += tx.amount
+                }
+            }
+        }
+        var adjustments = 0.0
+        var savingsWithdrawn = 0.0
+        allAdj.forEach { adj ->
+            if (adj.timestamp < endOfTargetMonth) {
+                adjustments += adj.deltaAmount
+                if (adj.note.startsWith(SAVINGS_WITHDRAWAL_PREFIX) && adj.deltaAmount > 0.0) {
+                    savingsWithdrawn += adj.deltaAmount
+                }
+            }
+        }
+        val netBalance = (income - expense - savings) + adjustments
+        val availableSavings = (savings - savingsWithdrawn).coerceAtLeast(0.0)
+        return netBalance to availableSavings
+    }
+
     fun saveTransaction(
         id: Long = 0L,
         amount: Double,
         type: TransactionType,
         categoryId: Long,
         note: String,
-        timestamp: Long
+        timestamp: Long,
+        refundOfTransactionId: Long? = null,
+        originalCurrencyCode: String? = null,
+        originalAmount: Double? = null,
+        exchangeRate: Double? = null
     ) {
         if (amount <= 0.0) return
+        val existingTx = if (id != 0L) uiState.value.allTransactions.firstOrNull { it.transaction.id == id }?.transaction else null
         val tx = Transaction(
             id = id,
             amount = amount,
             type = type,
             categoryId = categoryId,
             note = note.trim(),
-            timestamp = timestamp
+            timestamp = timestamp,
+            createdAt = existingTx?.createdAt ?: System.currentTimeMillis(),
+            refundOfTransactionId = refundOfTransactionId ?: existingTx?.refundOfTransactionId,
+            originalCurrencyCode = originalCurrencyCode ?: existingTx?.originalCurrencyCode,
+            originalAmount = originalAmount ?: existingTx?.originalAmount,
+            exchangeRate = exchangeRate ?: existingTx?.exchangeRate
         )
-        val currentState = uiState.value
-        val existingTx = if (id != 0L) currentState.allTransactions.firstOrNull { it.transaction.id == id }?.transaction else null
-        val oldImpact = when (existingTx?.type) {
-            TransactionType.INCOME -> existingTx.amount
-            TransactionType.EXPENSE, TransactionType.SAVINGS -> -existingTx.amount
-            null -> 0.0
-        }
-        val newImpact = when (type) {
-            TransactionType.INCOME -> amount
-            TransactionType.EXPENSE, TransactionType.SAVINGS -> -amount
-        }
-        val delta = newImpact - oldImpact
-        val currentBal = currentState.monthSummary.netBalance
-        val projected = currentBal + delta
-
-        if (delta < 0.0 && projected < -0.005) {
-            val catName = currentState.categories.firstOrNull { it.id == categoryId }?.name ?: type.label
-            val title = if (note.isNotBlank()) "${note.trim()} ($catName)" else catName
-            _pendingOverdraftPrompt.value = PendingOverdraftPrompt(
-                action = PendingOverdraftAction.SaveTransaction(tx),
-                actionTitle = title,
-                currentBalance = currentBal,
-                projectedBalance = projected,
-                shortfallAmount = (-projected).coerceAtMost(-delta),
-                availableSavings = currentState.monthSummary.cumulativeSavings
-            )
-            closeQuickEntry()
-            return
-        }
-
         viewModelScope.launch {
-            repository.saveTransaction(tx)
-            closeQuickEntry()
-            val label = if (id == 0L) "Logged ${type.label.lowercase()}" else "Updated ${type.label.lowercase()}"
-            _events.emit(UiEvent.ShowMessage(label))
+            mutationMutex.withLock {
+                val currentState = uiState.value
+                val oldImpact = when (existingTx?.type) {
+                    TransactionType.INCOME -> existingTx.amount
+                    TransactionType.EXPENSE, TransactionType.SAVINGS -> -existingTx.amount
+                    null -> 0.0
+                }
+                val newImpact = when (type) {
+                    TransactionType.INCOME -> amount
+                    TransactionType.EXPENSE, TransactionType.SAVINGS -> -amount
+                }
+                val delta = newImpact - oldImpact
+                val (targetBal, targetSavings) = computeMonthBalanceAndSavings(timestamp)
+                val projected = targetBal + delta
+
+                if (delta < 0.0 && projected < -0.005) {
+                    val catName = currentState.categories.firstOrNull { it.id == categoryId }?.name ?: type.label
+                    val title = if (note.isNotBlank()) "${note.trim()} ($catName)" else catName
+                    _pendingOverdraftPrompt.value = PendingOverdraftPrompt(
+                        action = PendingOverdraftAction.SaveTransaction(tx),
+                        actionTitle = title,
+                        currentBalance = targetBal,
+                        projectedBalance = projected,
+                        shortfallAmount = (-projected).coerceAtMost(-delta),
+                        availableSavings = targetSavings
+                    )
+                    closeQuickEntry()
+                    return@withLock
+                }
+
+                repository.saveTransaction(tx)
+                closeQuickEntry()
+                val label = if (id == 0L) "Logged ${type.label.lowercase()}" else "Updated ${type.label.lowercase()}"
+                _events.emit(UiEvent.ShowMessage(label))
+            }
         }
     }
 
@@ -662,6 +722,24 @@ class FinFlowViewModel(
                         repository.addBalanceAdjustment(
                             deltaAmount = draw,
                             note = "$SAVINGS_WITHDRAWAL_PREFIX Covered ${prompt.actionTitle}"
+                        )
+                        // Keep Savings Goals in sync with savings withdrawal
+                        var remainingToDeduct = draw
+                        val updatedGoals = currentState.preferences.savingsGoals.map { goal ->
+                            if (remainingToDeduct > 0.0 && goal.currentAmount > 0.0) {
+                                val deduct = remainingToDeduct.coerceAtMost(goal.currentAmount)
+                                remainingToDeduct -= deduct
+                                goal.copy(currentAmount = (goal.currentAmount - deduct).coerceAtLeast(0.0))
+                            } else goal
+                        }
+                        preferencesDataStore.setSavingsGoals(updatedGoals)
+                    }
+                    if (draw + 0.005 < prompt.shortfallAmount) {
+                        val uncovered = prompt.shortfallAmount - draw
+                        _events.emit(
+                            UiEvent.ShowMessage(
+                                "Savings covered ${Formatters.formatMoney(draw, currentState.preferences.currencySymbol)}; ${Formatters.formatMoney(uncovered, currentState.preferences.currencySymbol)} remains negative"
+                            )
                         )
                     }
                 }
@@ -735,8 +813,14 @@ class FinFlowViewModel(
                     _events.emit(UiEvent.ShowMessage(msg))
                 }
                 is PendingOverdraftAction.LogRecurringBill -> {
-                    repository.logRecurringBillNow(act.bill)
-                    _events.emit(UiEvent.ShowMessage("Logged bill \"${act.bill.title}\""))
+                    val txId = repository.logRecurringBillNow(act.bill, force = true)
+                    if (txId > 0L) {
+                        _events.emit(UiEvent.ShowMessage("Logged bill \"${act.bill.title}\""))
+                    }
+                }
+                is PendingOverdraftAction.AddBalanceAdjustment -> {
+                    repository.addBalanceAdjustment(act.deltaAmount, act.note)
+                    _events.emit(UiEvent.ShowMessage("Balance adjusted"))
                 }
             }
         }
@@ -752,6 +836,55 @@ class FinFlowViewModel(
     fun restoreDeletedTransaction(transaction: Transaction) {
         viewModelScope.launch {
             repository.saveTransaction(transaction.copy(id = 0L))
+        }
+    }
+
+    /**
+     * Records a full or partial refund linked to an existing expense transaction.
+     * Offsets totalExpense without inflating totalIncome.
+     */
+    fun recordExpenseRefund(
+        originalExpense: Transaction,
+        refundAmount: Double,
+        note: String = ""
+    ) {
+        if (originalExpense.type != TransactionType.EXPENSE || refundAmount <= 0.0) return
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val state = uiState.value
+                val alreadyRefunded = state.allTransactions
+                    .filter { it.transaction.refundOfTransactionId == originalExpense.id }
+                    .sumOf { it.transaction.amount }
+                val remainingRefundable = (originalExpense.amount - alreadyRefunded).coerceAtLeast(0.0)
+                val clamped = refundAmount.coerceIn(0.0, remainingRefundable)
+                if (clamped <= 0.0) {
+                    _events.emit(UiEvent.ShowMessage("This expense is already fully refunded"))
+                    return@withLock
+                }
+                val incomeFallbackCatId = state.categories.firstOrNull { it.type == TransactionType.INCOME }?.id
+                    ?: originalExpense.categoryId
+                val baseLabel = if (originalExpense.note.isNotBlank()) {
+                    "Refund · ${originalExpense.note}"
+                } else {
+                    "Refund"
+                }
+                val fullNote = if (note.isNotBlank()) "$baseLabel (${note.trim()})" else baseLabel
+                repository.saveTransaction(
+                    Transaction(
+                        amount = clamped,
+                        type = TransactionType.INCOME,
+                        categoryId = incomeFallbackCatId,
+                        note = fullNote,
+                        timestamp = System.currentTimeMillis(),
+                        refundOfTransactionId = originalExpense.id
+                    )
+                )
+                _events.emit(
+                    UiEvent.ShowMessage(
+                        "Recorded refund of ${Formatters.formatMoney(clamped, state.preferences.currencySymbol)}"
+                    )
+                )
+            }
         }
     }
 
@@ -783,9 +916,26 @@ class FinFlowViewModel(
     fun addBalanceAdjustment(deltaAmount: Double, note: String) {
         if (deltaAmount == 0.0) return
         viewModelScope.launch {
-            repository.addBalanceAdjustment(deltaAmount, note)
-            val label = if (deltaAmount > 0) "Balance added" else "Balance adjusted"
-            _events.emit(UiEvent.ShowMessage(label))
+            mutationMutex.withLock {
+                if (deltaAmount < 0.0) {
+                    val (targetBal, targetSavings) = computeMonthBalanceAndSavings(System.currentTimeMillis())
+                    val projected = targetBal + deltaAmount
+                    if (projected < -0.005) {
+                        _pendingOverdraftPrompt.value = PendingOverdraftPrompt(
+                            action = PendingOverdraftAction.AddBalanceAdjustment(deltaAmount, note),
+                            actionTitle = note.trim().ifEmpty { "Balance Adjustment" },
+                            currentBalance = targetBal,
+                            projectedBalance = projected,
+                            shortfallAmount = (-projected).coerceAtMost(-deltaAmount),
+                            availableSavings = targetSavings
+                        )
+                        return@withLock
+                    }
+                }
+                repository.addBalanceAdjustment(deltaAmount, note)
+                val label = if (deltaAmount > 0) "Balance added" else "Balance adjusted"
+                _events.emit(UiEvent.ShowMessage(label))
+            }
         }
     }
 
@@ -833,7 +983,10 @@ class FinFlowViewModel(
             val updated = if (exists) {
                 current.map { if (it.id == goal.id) goal.copy(title = cleanTitle) else it }
             } else {
-                val nextId = if (goal.id != 0L) goal.id else System.currentTimeMillis()
+                val nextId = if (goal.id != 0L) goal.id else maxOf(
+                    (current.maxOfOrNull { it.id } ?: 0L) + 1L,
+                    System.currentTimeMillis()
+                )
                 current + goal.copy(id = nextId, title = cleanTitle)
             }
             preferencesDataStore.setSavingsGoals(updated)
@@ -927,50 +1080,47 @@ class FinFlowViewModel(
         note: String = "",
         alsoLogToLedger: Boolean = true
     ) {
-        if (paymentAmount <= 0.0) return
-        val currentState = uiState.value
-        val currentBal = currentState.monthSummary.netBalance
-        val projected = currentBal - paymentAmount
-        if (alsoLogToLedger && debt.direction == DebtDirection.OWED_TO_OTHERS && projected < -0.005) {
-            _pendingOverdraftPrompt.value = PendingOverdraftPrompt(
-                action = PendingOverdraftAction.PayDebt(debt, paymentAmount, note, true),
-                actionTitle = "Repay ${debt.personName}",
-                currentBalance = currentBal,
-                projectedBalance = projected,
-                shortfallAmount = (-projected).coerceAtMost(paymentAmount),
-                availableSavings = currentState.monthSummary.cumulativeSavings
-            )
-            return
-        }
+        val effectivePayment = paymentAmount.coerceIn(0.0, debt.remainingAmount)
+        if (effectivePayment <= 0.0) return
         viewModelScope.launch {
-            val updated = repository.recordPartialDebtPayment(
-                debt = debt,
-                paymentAmount = paymentAmount,
-                note = note,
-                alsoLogToLedger = alsoLogToLedger
-            )
-            val msg = when {
-                updated.isSettled && debt.direction == DebtDirection.OWED_BY_OTHERS ->
-                    "${debt.personName} has paid you back in full"
-                updated.isSettled ->
-                    "You settled your balance with ${debt.personName}"
-                debt.direction == DebtDirection.OWED_BY_OTHERS ->
-                    "Recorded payment from ${debt.personName}"
-                else ->
-                    "Recorded repayment to ${debt.personName}"
+            mutationMutex.withLock {
+                val (currentBal, availableSavings) = computeMonthBalanceAndSavings(System.currentTimeMillis())
+                val projected = currentBal - effectivePayment
+                if (alsoLogToLedger && debt.direction == DebtDirection.OWED_TO_OTHERS && projected < -0.005) {
+                    _pendingOverdraftPrompt.value = PendingOverdraftPrompt(
+                        action = PendingOverdraftAction.PayDebt(debt, effectivePayment, note, true),
+                        actionTitle = "Repay ${debt.personName}",
+                        currentBalance = currentBal,
+                        projectedBalance = projected,
+                        shortfallAmount = (-projected).coerceAtMost(effectivePayment),
+                        availableSavings = availableSavings
+                    )
+                    return@withLock
+                }
+                val updated = repository.recordPartialDebtPayment(
+                    debt = debt,
+                    paymentAmount = effectivePayment,
+                    note = note,
+                    alsoLogToLedger = alsoLogToLedger
+                )
+                val msg = when {
+                    updated.isSettled && debt.direction == DebtDirection.OWED_BY_OTHERS ->
+                        "${debt.personName} has paid you back in full"
+                    updated.isSettled ->
+                        "You settled your balance with ${debt.personName}"
+                    debt.direction == DebtDirection.OWED_BY_OTHERS ->
+                        "Recorded payment from ${debt.personName}"
+                    else ->
+                        "Recorded repayment to ${debt.personName}"
+                }
+                _events.emit(UiEvent.ShowMessage(msg))
             }
-            _events.emit(UiEvent.ShowMessage(msg))
         }
     }
 
     fun reopenDebt(debt: DebtOwed) {
         viewModelScope.launch {
-            repository.saveDebtOwed(
-                debt.copy(
-                    isSettled = false,
-                    paidAmount = 0.0
-                )
-            )
+            repository.reopenDebt(debt)
             _events.emit(UiEvent.ShowMessage("Reopened ${debt.personName}"))
         }
     }
@@ -1322,23 +1472,28 @@ class FinFlowViewModel(
     }
 
     fun logRecurringBillNow(bill: RecurringBill) {
-        val currentState = uiState.value
-        val currentBal = currentState.monthSummary.netBalance
-        val projected = currentBal - bill.amount
-        if (projected < -0.005) {
-            _pendingOverdraftPrompt.value = PendingOverdraftPrompt(
-                action = PendingOverdraftAction.LogRecurringBill(bill),
-                actionTitle = bill.title,
-                currentBalance = currentBal,
-                projectedBalance = projected,
-                shortfallAmount = (-projected).coerceAtMost(bill.amount),
-                availableSavings = currentState.monthSummary.cumulativeSavings
-            )
-            return
-        }
         viewModelScope.launch {
-            repository.logRecurringBillNow(bill)
-            _events.emit(UiEvent.ShowMessage("Logged ${bill.title} as expense"))
+            mutationMutex.withLock {
+                val (currentBal, availableSavings) = computeMonthBalanceAndSavings(System.currentTimeMillis())
+                val projected = currentBal - bill.amount
+                if (projected < -0.005) {
+                    _pendingOverdraftPrompt.value = PendingOverdraftPrompt(
+                        action = PendingOverdraftAction.LogRecurringBill(bill),
+                        actionTitle = bill.title,
+                        currentBalance = currentBal,
+                        projectedBalance = projected,
+                        shortfallAmount = (-projected).coerceAtMost(bill.amount),
+                        availableSavings = availableSavings
+                    )
+                    return@withLock
+                }
+                val txId = repository.logRecurringBillNow(bill)
+                if (txId > 0L) {
+                    _events.emit(UiEvent.ShowMessage("Logged ${bill.title} as expense"))
+                } else {
+                    _events.emit(UiEvent.ShowMessage("${bill.title} already logged this month"))
+                }
+            }
         }
     }
 

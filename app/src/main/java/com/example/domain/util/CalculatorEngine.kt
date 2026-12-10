@@ -55,13 +55,19 @@ object CalculatorEngine {
     fun evaluate(expression: String): Double? {
         val sanitized = expression
             .replace(" ", "")
+            .trimStart { it == '×' || it == '÷' }
             .trimEnd { it in operators || it == '.' }
         if (sanitized.isEmpty()) return 0.0
 
         return try {
             val tokens = tokenize(sanitized)
             if (tokens.isEmpty()) return 0.0
-            val result = parseAddSub(tokens)
+            val normalized = if (tokens.first() is Token.Op) {
+                listOf(Token.Num(0.0)) + tokens
+            } else {
+                tokens
+            }
+            val result = parseAddSub(normalized)
             if (result.isNaN() || result.isInfinite()) null else roundTwoDecimals(result)
         } catch (_: Exception) {
             null
