@@ -308,13 +308,21 @@ private fun FloatingNavItemsContent(
 ) {
     val fastSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val selectedShapes = listOf(
+        com.example.ui.theme.ExpressiveBadgeScallop,
+        com.example.ui.theme.ExpressiveBadgeClover,
+        com.example.ui.theme.ExpressiveBadgeBurst,
+        com.example.ui.theme.ExpressiveBadgeHexScallop
+    )
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier.padding(horizontal = 3.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.padding(horizontal = 4.dp)
     ) {
-        destinations.forEach { dest ->
+        destinations.forEachIndexed { index, dest ->
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
             val animatedContainerColor by animateColorAsState(
                 targetValue = if (dest.selected) {
                     MaterialTheme.colorScheme.primaryContainer
@@ -334,35 +342,47 @@ private fun FloatingNavItemsContent(
                 label = "nav_content_${dest.testTag}"
             )
             val iconScale by animateFloatAsState(
-                targetValue = if (dest.selected) 1.12f else 1.0f,
+                targetValue = when {
+                    isPressed -> 0.88f
+                    dest.selected -> 1.14f
+                    else -> 1.0f
+                },
                 animationSpec = fastSpatialSpec,
                 label = "nav_scale_${dest.testTag}"
             )
+            val itemShape = if (dest.selected) {
+                selectedShapes[index % selectedShapes.size]
+            } else {
+                CircleShape
+            }
 
-            FilledIconToggleButton(
-                checked = dest.selected,
-                onCheckedChange = { dest.onClick() },
-                colors = IconButtonDefaults.filledIconToggleButtonColors(
-                    containerColor = animatedContainerColor,
-                    contentColor = animatedContentColor,
-                    checkedContainerColor = animatedContainerColor,
-                    checkedContentColor = animatedContentColor
-                ),
+            Surface(
+                onClick = dest.onClick,
+                interactionSource = interactionSource,
+                shape = itemShape,
+                color = animatedContainerColor,
+                contentColor = animatedContentColor,
                 modifier = Modifier
                     .width(itemWidth)
                     .height(48.dp)
+                    .semantics {
+                        selected = dest.selected
+                        role = Role.Tab
+                    }
                     .testTag(dest.testTag)
             ) {
-                Icon(
-                    imageVector = if (dest.selected) dest.selectedIcon else dest.unselectedIcon,
-                    contentDescription = dest.label,
-                    modifier = Modifier
-                        .size(21.dp)
-                        .graphicsLayer {
-                            scaleX = iconScale
-                            scaleY = iconScale
-                        }
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (dest.selected) dest.selectedIcon else dest.unselectedIcon,
+                        contentDescription = dest.label,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            }
+                    )
+                }
             }
         }
     }

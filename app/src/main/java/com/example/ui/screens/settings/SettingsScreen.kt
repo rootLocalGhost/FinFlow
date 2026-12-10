@@ -203,7 +203,7 @@ fun SettingsScreen(
             // Horizontal Quick Controls Strip
             item {
                 val quickControls = listOf(
-                    QuickControlChipSpec("120Hz", Icons.Rounded.Speed, preferences.unlockHighRefreshRate) {
+                    QuickControlChipSpec("Smooth Motion", Icons.Rounded.Speed, preferences.unlockHighRefreshRate) {
                         onSetUnlockHighRefreshRate(!preferences.unlockHighRefreshRate)
                     },
                     QuickControlChipSpec("Material You", Icons.Rounded.Wallpaper, preferences.useDynamicColor) {
@@ -343,7 +343,7 @@ fun SettingsScreen(
                     ) {
                         ExpressiveBentoCard(
                             title = "Display",
-                            subtitle = "${if (preferences.unlockHighRefreshRate) "120Hz" else "Auto"} · ${preferences.fontStyle.label}",
+                            subtitle = "${if (preferences.unlockHighRefreshRate) "Smooth Motion" else "Auto"} · ${preferences.fontStyle.label}",
                             icon = Icons.Rounded.Speed,
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

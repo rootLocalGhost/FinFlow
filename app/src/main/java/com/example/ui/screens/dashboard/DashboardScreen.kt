@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EventRepeat
@@ -88,6 +89,7 @@ import com.example.domain.util.Formatters
 import com.example.ui.components.CashFlowTrendCanvasChart
 import com.example.ui.components.DashboardBudgetLimitsCard
 import com.example.ui.components.ExpressiveBalanceCard
+import com.example.ui.components.ExpressiveCalculatorSheet
 import com.example.ui.components.ExpressiveConnectedButtonGroup
 import com.example.ui.components.ExpressiveMarkdownText
 import com.example.ui.components.ExpressiveMetricBentoTile
@@ -172,6 +174,7 @@ fun DashboardScreen(
     }
 
     var showAddBalanceSheet by remember { mutableStateOf(false) }
+    var showCalculatorSheet by remember { mutableStateOf(false) }
     var selectedDonutCategory by remember(uiState.selectedMonth, uiState.expenseBreakdown) {
         mutableStateOf<Category?>(null)
     }
@@ -203,16 +206,20 @@ fun DashboardScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer
+                                    onClick = { showCalculatorSheet = true },
+                                    shape = ExpressiveBadgeScallop,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("top_bar_calculator_button")
                                 ) {
-                                    Text(
-                                        text = prefs.currencyCode,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                    )
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Calculate,
+                                            contentDescription = "Calculator",
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
                                 }
                                 Surface(
                                     onClick = onOpenSettings,
@@ -1315,6 +1322,14 @@ fun DashboardScreen(
                 }
             }
         }
+    }
+
+    if (showCalculatorSheet) {
+        ExpressiveCalculatorSheet(
+            currencySymbol = currency,
+            onDismiss = { showCalculatorSheet = false },
+            onLogResultAsExpense = { _ -> onQuickAddType(TransactionType.EXPENSE) }
+        )
     }
 
     if (showAddBalanceSheet) {

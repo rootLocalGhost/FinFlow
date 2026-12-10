@@ -169,7 +169,7 @@ private val ChatPromptCategories = listOf(
     )),
     PromptCategory("Settings", listOf(
         "Switch to AMOLED dark mode",
-        "Enable 120Hz smooth display",
+        "Enable Smooth Motion display",
         "Set daily reminder at 9 PM"
     ))
 )

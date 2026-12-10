@@ -215,7 +215,7 @@ fun DisplaySettingsScreen(
 ) {
     SettingsSubPageScaffold(title = "Display & Font", onNavigateBack = onNavigateBack) {
         SettingsSwitchRow(
-            title = "120Hz Smooth Motion",
+            title = "Smooth Motion",
             subtitle = "Unlock max display refresh rate",
             checked = preferences.unlockHighRefreshRate,
             onCheckedChange = onSetUnlockHighRefreshRate
