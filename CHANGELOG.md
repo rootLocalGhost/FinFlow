@@ -4,6 +4,20 @@ All notable changes to **FinFlow** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-10
+
+### Added
+- **Refunds & Reimbursements**: Record full or partial refunds directly from any expense detail sheet; refunds offset net expenses without inflating income.
+- **Multi-Currency Conversion (FX)**: Log foreign-currency transactions in Quick Entry with customizable exchange rates and persisted original currency/amount metadata.
+- **Full-Screen Expressive Calculator**: Added a standalone pull-to-dismiss Calculator sheet accessible from the Dashboard top bar, with copy-to-clipboard and an always-visible Log Expense action.
+
+### Improved & Fixed
+- Redesigned the floating navigation bar and docked Quick Log FAB using `MaterialShapes` (`Cookie9Sided`, `Clover4Leaf`, `SoftBurst`, `Cookie6Sided`).
+- Renamed `120Hz` display option to **Smooth Motion** across Settings and FinFlow Coach.
+- Fixed debt overpayment ledger inflation, added `linkedTransactionId` cleanup on debt/income deletion or reopening, and hardened Room DB migration (`v5 -> v6`).
+- Fixed overdraft checks to evaluate the target month's true balance, added mutex race-protection, and synced `FROM_SAVINGS` withdrawals with Savings Goals.
+- Included `savingsGoals` and security/AI preferences in JSON backups, guarded duplicate recurring bill logs, fixed `CalculatorEngine` leading unary `-`/`+`, improved `VoiceTransactionParser` amount extraction, and hardened AI tool validation.
+
 ## [1.5.0] - 2026-12-09
 
 ### Redesigned

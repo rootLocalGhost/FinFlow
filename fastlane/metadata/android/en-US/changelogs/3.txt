@@ -1,0 +1,7 @@
+v1.6.0 Finance Hardening, FX & Expressive Calculator:
+- Refunds & Reimbursements linked to expenses without inflating income
+- Multi-Currency (FX) conversion in Quick Entry with original amount & rate tracking
+- Full-screen pull-to-dismiss Material 3 Expressive Calculator from Dashboard
+- MaterialShapes floating navigation bar & docked FAB
+- Smooth Motion naming update
+- Hardened debt/income linked ledger cleanup, target-month overdraft checks, backups, CalculatorEngine, VoiceTransactionParser, and AI tool validation

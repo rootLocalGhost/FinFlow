@@ -535,4 +535,61 @@ class ExampleUnitTest {
         )
         assertEquals(-1000.0, savingsOnly.netBalance, 0.001)
     }
+
+    @Test
+    fun calculator_handlesLeadingUnaryAndInvalidOperators() {
+        assertEquals(5.0, CalculatorEngine.evaluate("-5+10")!!, 0.001)
+        assertEquals(-100.0, CalculatorEngine.evaluate("-100")!!, 0.001)
+        assertEquals(5.0, CalculatorEngine.evaluate("×5")!!, 0.001)
+    }
+
+    @Test
+    fun voiceParser_prefersPriceOverItemQuantity() {
+        val cats = listOf(
+            Category(1L, "Food & Dining", "restaurant", 0xFFE06D53, TransactionType.EXPENSE, true),
+            Category(2L, "Salary", "work", 0xFF0E8A5F, TransactionType.INCOME, true)
+        )
+        val parsed = VoiceTransactionParser.parseDeterministic("2 coffees for 300", cats)
+        assertEquals(300.0, parsed.amount!!, 0.001)
+        assertEquals(TransactionType.EXPENSE, parsed.type)
+    }
+
+    @Test
+    fun categoryBudgetStatus_roundsPercentUsedConsistently() {
+        val cat = Category(1L, "Food", "restaurant", 0xFFE06D53, TransactionType.EXPENSE)
+        val nearThreshold = CategoryBudgetStatus(
+            category = cat,
+            monthlyLimit = 1000.0,
+            spentAmount = 799.0,
+            warningThresholdPercent = 80
+        )
+        assertEquals(80, nearThreshold.percentUsed)
+        assertTrue(nearThreshold.isNearingLimit)
+    }
+
+    @Test
+    fun transaction_supportsRefundLinkAndForeignCurrencyMetadata() {
+        val fxTx = com.example.domain.model.Transaction(
+            id = 10L,
+            amount = 12000.0,
+            type = TransactionType.EXPENSE,
+            categoryId = 1L,
+            note = "Hotel",
+            originalCurrencyCode = "USD",
+            originalAmount = 100.0,
+            exchangeRate = 120.0
+        )
+        val refundTx = com.example.domain.model.Transaction(
+            id = 11L,
+            amount = 3000.0,
+            type = TransactionType.INCOME,
+            categoryId = 1L,
+            note = "Refund · Hotel",
+            refundOfTransactionId = 10L
+        )
+        assertEquals("USD", fxTx.originalCurrencyCode)
+        assertEquals(100.0, fxTx.originalAmount!!, 0.001)
+        assertEquals(120.0, fxTx.exchangeRate!!, 0.001)
+        assertEquals(10L, refundTx.refundOfTransactionId)
+    }
 }
