@@ -302,7 +302,20 @@ fun FinFlowApp(
                                     pendingOpenSettingsSignal++
                                 },
                                 onDismiss = viewModel::closeQuickEntry,
-                                onSave = viewModel::saveTransaction,
+                                onSave = { id, amount, type, categoryId, note, timestamp, refundId, fxCode, fxAmt, fxRate ->
+                                    viewModel.saveTransaction(
+                                        id = id,
+                                        amount = amount,
+                                        type = type,
+                                        categoryId = categoryId,
+                                        note = note,
+                                        timestamp = timestamp,
+                                        refundOfTransactionId = refundId,
+                                        originalCurrencyCode = fxCode,
+                                        originalAmount = fxAmt,
+                                        exchangeRate = fxRate
+                                    )
+                                },
                                 onAddCustomCategory = viewModel::addCustomCategory
                             )
                         }
@@ -663,6 +676,7 @@ private fun MainAdaptiveShell(
                                         note = note
                                     )
                                 },
+                                onRefundTransaction = viewModel::recordExpenseRefund,
                                 onOpenSettings = { navigateToTab(SettingsRoute) }
                             )
                         }
@@ -880,18 +894,23 @@ private fun MainAdaptiveShell(
                         destinations = destinations,
                         showFab = showQuickLogAction,
                         floatingActionButton = {
-                            FloatingToolbarDefaults.VibrantFloatingActionButton(
+                            androidx.compose.material3.Surface(
                                 onClick = { viewModel.openQuickEntry() },
-                                containerColor = MaterialTheme.colorScheme.primary,
+                                shape = com.example.ui.theme.ExpressiveBadgeScallop,
+                                color = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
+                                tonalElevation = 4.dp,
+                                shadowElevation = 6.dp,
                                 modifier = Modifier
                                     .size(56.dp)
                                     .testTag("quick_log_fab")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = stringResource(R.string.fab_quick_log)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = stringResource(R.string.fab_quick_log)
+                                    )
+                                }
                             }
                         },
                         modifier = Modifier

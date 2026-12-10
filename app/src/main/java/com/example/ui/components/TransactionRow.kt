@@ -196,6 +196,10 @@ fun TransactionRowCard(
                         append(item.transaction.note)
                         append(" · ")
                     }
+                    if (item.transaction.originalCurrencyCode != null && item.transaction.originalAmount != null) {
+                        append("${item.transaction.originalCurrencyCode} ${Formatters.formatMoney(item.transaction.originalAmount, "").trim()}")
+                        append(" · ")
+                    }
                     append(Formatters.formatTimeChip(item.transaction.timestamp))
                 }
                 Text(
@@ -218,7 +222,11 @@ fun TransactionRowCard(
                     color = amountColor
                 )
                 Text(
-                    text = item.transaction.type.label,
+                    text = if (item.transaction.refundOfTransactionId != null) {
+                        "Refund"
+                    } else {
+                        item.transaction.type.label
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

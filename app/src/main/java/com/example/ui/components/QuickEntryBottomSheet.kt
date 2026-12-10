@@ -33,11 +33,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Mic
@@ -117,7 +120,11 @@ fun QuickEntryBottomSheet(
         type: TransactionType,
         categoryId: Long,
         note: String,
-        timestamp: Long
+        timestamp: Long,
+        refundOfTransactionId: Long?,
+        originalCurrencyCode: String?,
+        originalAmount: Double?,
+        exchangeRate: Double?
     ) -> Unit,
     onAddCustomCategory: (name: String, iconKey: String, colorHex: Long, type: TransactionType, onCreated: (Long) -> Unit) -> Unit,
     hasGeminiKey: Boolean = false,
@@ -136,13 +143,25 @@ fun QuickEntryBottomSheet(
     }
     var expression by remember(editingTransaction) {
         mutableStateOf(
-            if (editingTransaction != null) {
-                CalculatorEngine.formatResult(editingTransaction.amount)
-            } else {
-                "0"
+            when {
+                editingTransaction?.originalAmount != null -> CalculatorEngine.formatResult(editingTransaction.originalAmount)
+                editingTransaction != null -> CalculatorEngine.formatResult(editingTransaction.amount)
+                else -> "0"
             }
         )
     }
+    var useForeignCurrency by remember(editingTransaction) {
+        mutableStateOf(editingTransaction?.originalCurrencyCode != null)
+    }
+    var foreignCurrencyCode by remember(editingTransaction) {
+        mutableStateOf(editingTransaction?.originalCurrencyCode ?: "USD")
+    }
+    var exchangeRateText by remember(editingTransaction) {
+        mutableStateOf(
+            editingTransaction?.exchangeRate?.let { CalculatorEngine.formatResult(it) } ?: "120"
+        )
+    }
+    var showFxCurrencyMenu by remember { mutableStateOf(false) }
     var note by remember(editingTransaction) {
         mutableStateOf(editingTransaction?.note ?: "")
     }
@@ -567,30 +586,111 @@ fun QuickEntryBottomSheet(
                         Spacer(modifier = Modifier.height(2.dp))
                     }
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.End
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        Surface(
+                            onClick = { useForeignCurrency = !useForeignCurrency },
+                            shape = CircleShape,
+                            color = if (useForeignCurrency) activeAccentColor else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = if (useForeignCurrency) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("toggle_fx_currency_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CurrencyExchange,
+                                    contentDescription = "Foreign currency",
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = if (useForeignCurrency) foreignCurrencyCode else "FX",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Text(
+                                text = if (useForeignCurrency) foreignCurrencyCode else currencySymbol,
+                                style = MaterialTheme.typography.headlineMedium.copy(fontFamily = numericFont),
+                                color = activeAccentColor,
+                                modifier = Modifier.padding(bottom = 4.dp, end = 6.dp)
+                            )
+                            Text(
+                                text = if (hasOperator) {
+                                    Formatters.formatMoney(evaluatedAmount, "").trim()
+                                } else {
+                                    expression
+                                },
+                                style = MaterialTheme.typography.displayMedium.copy(
+                                    fontFamily = numericFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 38.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("calculator_amount_display")
+                            )
+                        }
+                    }
+
+                    if (useForeignCurrency) {
+                        val parsedRate = (exchangeRateText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                        val converted = evaluatedAmount * parsedRate
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box {
+                                ExpressiveDropdownTrigger(
+                                    label = foreignCurrencyCode,
+                                    expanded = showFxCurrencyMenu,
+                                    onClick = { showFxCurrencyMenu = true }
+                                )
+                                ExpressiveDropdownMenu(
+                                    expanded = showFxCurrencyMenu,
+                                    onDismissRequest = { showFxCurrencyMenu = false }
+                                ) {
+                                    listOf("USD", "EUR", "GBP", "BDT", "INR", "JPY", "AUD", "CAD", "SGD", "AED").forEach { code ->
+                                        ExpressiveDropdownMenuItem(
+                                            text = code,
+                                            selected = foreignCurrencyCode == code,
+                                            onClick = {
+                                                foreignCurrencyCode = code
+                                                showFxCurrencyMenu = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            OutlinedTextField(
+                                value = exchangeRateText,
+                                onValueChange = { exchangeRateText = it },
+                                label = { Text("Rate (1 $foreignCurrencyCode = $currencySymbol)") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = currencySymbol,
-                            style = MaterialTheme.typography.headlineMedium.copy(fontFamily = numericFont),
-                            color = activeAccentColor,
-                            modifier = Modifier.padding(bottom = 4.dp, end = 6.dp)
-                        )
-                        Text(
-                            text = if (hasOperator) {
-                                Formatters.formatMoney(evaluatedAmount, "").trim()
-                            } else {
-                                expression
-                            },
-                            style = MaterialTheme.typography.displayMedium.copy(
-                                fontFamily = numericFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 38.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("calculator_amount_display")
+                            text = "Converted: ${Formatters.formatMoney(converted, currencySymbol)}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = activeAccentColor
                         )
                     }
                 }
@@ -878,20 +978,26 @@ fun QuickEntryBottomSheet(
                     }
                 }
 
+                val fxRate = if (useForeignCurrency) (exchangeRateText.toDoubleOrNull() ?: 0.0) else 1.0
+                val finalPrimaryAmount = if (useForeignCurrency) evaluatedAmount * fxRate else evaluatedAmount
                 Button(
                     onClick = {
-                        if (evaluatedAmount > 0.0 && selectedCategoryId != 0L) {
+                        if (finalPrimaryAmount > 0.0 && selectedCategoryId != 0L) {
                             onSave(
                                 editingTransaction?.id ?: 0L,
-                                evaluatedAmount,
+                                finalPrimaryAmount,
                                 selectedType,
                                 selectedCategoryId,
                                 note,
-                                timestamp
+                                timestamp,
+                                editingTransaction?.refundOfTransactionId,
+                                if (useForeignCurrency) foreignCurrencyCode else null,
+                                if (useForeignCurrency) evaluatedAmount else null,
+                                if (useForeignCurrency) fxRate else null
                             )
                         }
                     },
-                    enabled = evaluatedAmount > 0.0 && selectedCategoryId != 0L,
+                    enabled = finalPrimaryAmount > 0.0 && selectedCategoryId != 0L,
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = activeAccentColor,

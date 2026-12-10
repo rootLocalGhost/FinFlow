@@ -23,10 +23,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CallSplit
+import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -85,7 +86,8 @@ fun TransactionDetailSplitSheet(
     onDismiss: () -> Unit,
     onEdit: (Transaction) -> Unit,
     onDelete: (Transaction) -> Unit,
-    onSplitAsDebt: (personName: String, splitAmount: Double, note: String) -> Unit
+    onSplitAsDebt: (personName: String, splitAmount: Double, note: String) -> Unit,
+    onRefundExpense: ((Transaction, Double, String) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val financeColors = LocalFinanceColors.current
@@ -108,6 +110,11 @@ fun TransactionDetailSplitSheet(
     } else 0f
 
     var showSplitPanel by remember { mutableStateOf(false) }
+    var showRefundPanel by remember { mutableStateOf(false) }
+    var refundAmountText by remember(item.transaction.id) {
+        mutableStateOf(String.format(Locale.US, "%.2f", item.transaction.amount))
+    }
+    var refundNote by remember { mutableStateOf("") }
     var splitPresetIndex by remember { mutableIntStateOf(0) } // 0 = 50/50, 1 = 1/3, 2 = Custom
     var friendName by remember { mutableStateOf("") }
     var customAmountText by remember(item.transaction.id) {
@@ -261,18 +268,82 @@ fun TransactionDetailSplitSheet(
                 }
 
                 if (item.transaction.type == TransactionType.EXPENSE) {
-                    Button(
-                        onClick = { showSplitPanel = !showSplitPanel },
-                        shape = CornerLargeIncreasedShape,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    ExpressiveButton(
+                        onClick = {
+                            showSplitPanel = !showSplitPanel
+                            if (showSplitPanel) showRefundPanel = false
+                        },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                         modifier = Modifier
-                            .weight(1.3f)
-                            .heightIn(min = FinFlowSpacing.minTouchTarget)
+                            .weight(1.1f)
                             .testTag("detail_split_button")
                     ) {
-                        Icon(Icons.Rounded.CallSplit, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Rounded.CallSplit, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Split Expense", style = FinFlowEmphasizedType.labelLarge)
+                        Text("Split", style = FinFlowEmphasizedType.labelLarge)
+                    }
+                    if (onRefundExpense != null) {
+                        ExpressiveTonalButton(
+                            onClick = {
+                                showRefundPanel = !showRefundPanel
+                                if (showRefundPanel) showSplitPanel = false
+                            },
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .weight(1.1f)
+                                .testTag("detail_refund_button")
+                        ) {
+                            Icon(Icons.Rounded.Replay, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Refund", style = FinFlowEmphasizedType.labelLarge)
+                        }
+                    }
+                }
+            }
+
+            // Inline Refund Panel
+            AnimatedVisibility(
+                visible = showRefundPanel && onRefundExpense != null,
+                enter = expandVertically(animationSpec = sizeSpatialSpec) + fadeIn(),
+                exit = shrinkVertically(animationSpec = sizeSpatialSpec) + fadeOut()
+            ) {
+                val parsedRefund = refundAmountText.toDoubleOrNull() ?: 0.0
+                Column(verticalArrangement = Arrangement.spacedBy(FinFlowSpacing.md)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text(
+                        text = "Record Refund / Reimbursement",
+                        style = FinFlowEmphasizedType.titleSmall
+                    )
+                    OutlinedTextField(
+                        value = refundAmountText,
+                        onValueChange = { refundAmountText = it },
+                        label = { Text("Refund amount ($currencySymbol)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = CornerLargeShape,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = refundNote,
+                        onValueChange = { refundNote = it },
+                        label = { Text("Note (optional)") },
+                        singleLine = true,
+                        shape = CornerLargeShape,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    ExpressiveButton(
+                        onClick = {
+                            onRefundExpense?.invoke(item.transaction, parsedRefund, refundNote)
+                            onDismiss()
+                        },
+                        enabled = parsedRefund > 0.0 && parsedRefund <= item.transaction.amount + 0.005,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("confirm_refund_button")
+                    ) {
+                        Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save Refund", style = FinFlowEmphasizedType.labelLarge)
                     }
                 }
             }

@@ -81,6 +81,7 @@ fun TransactionsScreen(
     onEditTransaction: (Transaction) -> Unit,
     onDeleteTransaction: (Transaction) -> Unit,
     onSplitTransaction: (personName: String, splitAmount: Double, note: String) -> Unit = { _, _, _ -> },
+    onRefundTransaction: ((Transaction, Double, String) -> Unit)? = null,
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -377,7 +378,8 @@ fun TransactionsScreen(
             onDismiss = { selectedDetailItem = null },
             onEdit = onEditTransaction,
             onDelete = onDeleteTransaction,
-            onSplitAsDebt = onSplitTransaction
+            onSplitAsDebt = onSplitTransaction,
+            onRefundExpense = onRefundTransaction
         )
     }
 }
