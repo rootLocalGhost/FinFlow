@@ -1,26 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Subtle expressive clover aura behind mark -->
-    <path
-        android:fillColor="#26162B04"
-        android:pathData="M54,23 C61,23 64,28 69,28 C76,28 80,34 80,41 C80,46 85,49 85,54 C85,59 80,62 80,67 C80,74 76,80 69,80 C64,80 61,85 54,85 C47,85 44,80 39,80 C32,80 28,74 28,67 C28,62 23,59 23,54 C23,49 28,46 28,41 C28,34 32,28 39,28 C44,28 47,23 54,23 Z" />
-
-    <!-- Primary sweeping Flow Spine & Top Crest -->
-    <path
-        android:fillColor="#FF162B04"
-        android:pathData="M35,71 C35,74.8 38.1,78 42,78 C45.9,78 49,74.8 49,71 L49,47 C49,44.8 50.8,43 53,43 L70,43 C73.9,43 77,39.9 77,36 C77,32.1 73.9,29 70,29 L46,29 C39.9,29 35,33.9 35,40 Z" />
-
-    <!-- Secondary Kinetic Mid-Wave Pill -->
-    <path
-        android:fillColor="#FF2D5308"
-        android:pathData="M51,54.5 C51,51.5 53.5,49 56.5,49 L68.5,49 C71.5,49 74,51.5 74,54.5 C74,57.5 71.5,60 68.5,60 L56.5,60 C53.5,60 51,57.5 51,54.5 Z" />
-
-    <!-- Expressive 4-Point Spark / Growth Node -->
-    <path
-        android:fillColor="#FF162B04"
-        android:pathData="M65,63.5 C67.2,63.5 67.8,64.1 67.8,66.3 C67.8,67.5 68.5,68.2 69.7,68.2 C71.9,68.2 72.5,68.8 72.5,71 C72.5,73.2 71.9,73.8 69.7,73.8 C68.5,73.8 67.8,74.5 67.8,75.7 C67.8,77.9 67.2,78.5 65,78.5 C62.8,78.5 62.2,77.9 62.2,75.7 C62.2,74.5 61.5,73.8 60.3,73.8 C58.1,73.8 57.5,73.2 57.5,71 C57.5,68.8 58.1,68.2 60.3,68.2 C61.5,68.2 62.2,67.5 62.2,66.3 C62.2,64.1 62.8,63.5 65,63.5 Z" />
-</vector>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+</adaptive-icon>
