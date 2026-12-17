@@ -1,6 +1,14 @@
 package com.example.domain.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+internal val backupJson = Json {
+    prettyPrint = true
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+    coerceInputValues = true
+}
 
 @Serializable
 data class BackupPayload(

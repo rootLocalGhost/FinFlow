@@ -28,6 +28,7 @@ import com.example.domain.model.BackupPayload
 import com.example.domain.model.BackupPreferencesDto
 import com.example.domain.model.BackupRecurringBillDto
 import com.example.domain.model.BackupTransactionDto
+import com.example.domain.model.backupJson
 import com.example.domain.model.BalanceAdjustment
 import com.example.domain.model.BudgetAlertLevel
 import com.example.domain.model.Category
@@ -53,7 +54,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.Calendar
 import java.util.Locale
@@ -66,12 +66,6 @@ class FinanceRepository(
     @Volatile
     private var database: FinFlowDatabase = FinFlowDatabase.getInstance(appContext)
     private val dbRevision = MutableStateFlow(0)
-
-    private val json = Json {
-        prettyPrint = true
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
 
     private fun categoryDao() = database.categoryDao()
     private fun transactionDao() = database.transactionDao()
@@ -791,7 +785,7 @@ class FinanceRepository(
                 }
             )
 
-            val serialized = json.encodeToString(BackupPayload.serializer(), payload)
+            val serialized = backupJson.encodeToString(BackupPayload.serializer(), payload)
             context.contentResolver.openOutputStream(uri)?.use { stream ->
                 stream.bufferedWriter(Charsets.UTF_8).use { writer ->
                     writer.write(serialized)
@@ -808,7 +802,7 @@ class FinanceRepository(
                 stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             } ?: error("Unable to open backup file for reading.")
 
-            val payload = json.decodeFromString(BackupPayload.serializer(), rawJson)
+            val payload = backupJson.decodeFromString(BackupPayload.serializer(), rawJson)
             require(payload.categories.isNotEmpty()) {
                 "Backup file does not contain valid category records."
             }
