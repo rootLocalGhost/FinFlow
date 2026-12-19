@@ -52,6 +52,6 @@ export KEY_PASSWORD=your_key_password
 ## Open-Source App Store Packaging (Orion Store / GitHub Releases)
 
 - **GitHub Releases**: Tagging `v1.0.0` produces `FinFlow-v1.0.0-release.apk` and `SHA256SUMS.txt` for direct resolution by **Orion Store** (and Obtainium).
-- **Package ID**: `com.aistudio.finflow.kxmpzq` (`versionCode = 1`, `versionName = "1.0.0"`).
+- **Package ID**: `com.rootlocalghost.finflow` (`versionCode = 1`, `versionName = "1.0.0"`).
 - **Store Metadata**: Fastlane metadata lives in `fastlane/metadata/android/en-US/` (`title.txt`, `short_description.txt`, `full_description.txt`, `changelogs/1.txt`).
 - **Clean APK**: `dependenciesInfo.includeInApk = false` is configured in `app/build.gradle.kts`.

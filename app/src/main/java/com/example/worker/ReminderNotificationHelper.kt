@@ -24,9 +24,9 @@ object ReminderNotificationHelper {
     private const val BUDGET_ALERT_BASE_ID = 4200
     private const val AUTO_BILL_NOTIFICATION_ID = 4199
     private const val OVERDUE_DEBT_NOTIFICATION_ID = 4299
-    const val ACTION_SNOOZE_30M = "com.aistudio.finflow.ACTION_SNOOZE_30M"
-    const val ACTION_DISMISS_BUDGET_ALERT = "com.aistudio.finflow.ACTION_DISMISS_BUDGET_ALERT"
-    const val EXTRA_NOTIFICATION_ID = "com.aistudio.finflow.EXTRA_NOTIFICATION_ID"
+    const val ACTION_SNOOZE_30M = "com.rootlocalghost.finflow.ACTION_SNOOZE_30M"
+    const val ACTION_DISMISS_BUDGET_ALERT = "com.rootlocalghost.finflow.ACTION_DISMISS_BUDGET_ALERT"
+    const val EXTRA_NOTIFICATION_ID = "com.rootlocalghost.finflow.EXTRA_NOTIFICATION_ID"
 
     fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

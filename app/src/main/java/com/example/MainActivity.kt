@@ -105,8 +105,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        const val EXTRA_OPEN_QUICK_LOG = "com.aistudio.finflow.EXTRA_OPEN_QUICK_LOG"
-        const val EXTRA_OPEN_CHAT = "com.aistudio.finflow.EXTRA_OPEN_CHAT"
-        const val EXTRA_OPEN_DEBTS = "com.aistudio.finflow.EXTRA_OPEN_DEBTS"
+        const val EXTRA_OPEN_QUICK_LOG = "com.rootlocalghost.finflow.EXTRA_OPEN_QUICK_LOG"
+        const val EXTRA_OPEN_CHAT = "com.rootlocalghost.finflow.EXTRA_OPEN_CHAT"
+        const val EXTRA_OPEN_DEBTS = "com.rootlocalghost.finflow.EXTRA_OPEN_DEBTS"
     }
 }
