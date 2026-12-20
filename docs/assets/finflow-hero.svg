@@ -51,7 +51,7 @@
   <text x="296" y="176" fill="#ECFDF5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="68" font-weight="800" letter-spacing="-1.5">FinFlow</text>
 
   <rect x="556" y="130" width="102" height="38" rx="19" fill="#A7F3D0" />
-  <text x="607" y="155" text-anchor="middle" fill="#043A28" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="800">v1.0.0</text>
+  <text x="607" y="155" text-anchor="middle" fill="#043A28" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="800">v1.6.3</text>
 
   <!-- Subtitle -->
   <text x="296" y="224" fill="#D1FAE5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="24" font-weight="500">
