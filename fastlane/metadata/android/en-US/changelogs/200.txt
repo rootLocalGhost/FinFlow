@@ -1,0 +1,5 @@
+v2.0.0 Release & Package Migration:
+- Migrated package namespace and path structure to com.rootlocalghost.finflow
+- Added SVG and PNG logo files in assets/ folder
+- Removed legacy AI Studio export metadata and cleaned up codebase
+- Version 2.0.0 build stability verified with all tests passing

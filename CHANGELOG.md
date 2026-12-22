@@ -4,6 +4,13 @@ All notable changes to **FinFlow** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-18
+
+### Added / Refactored
+- **Version 2.0.0 Release**: Re-architected package structure to `com.rootlocalghost.finflow`.
+- **Branding & Assets**: Added proper PNG and SVG logo files (`logo.svg`, `logo.png`, `finflow_logo.svg`, `finflow_logo.png`) in the root `assets/` folder.
+- **Cleanup**: Removed legacy AI Studio export metadata (`metadata.json`).
+
 ## [1.6.1] - 2026-12-17
 - Restored JSON backup compatibility with older releases that saved retired balance-card animation enum values.
 
