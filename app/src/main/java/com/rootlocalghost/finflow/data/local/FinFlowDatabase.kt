@@ -49,7 +49,7 @@ import java.io.File
         BudgetAlertStateEntity::class
     ],
     version = 6,
-    exportSchema = false
+    exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
 abstract class FinFlowDatabase : RoomDatabase() {
