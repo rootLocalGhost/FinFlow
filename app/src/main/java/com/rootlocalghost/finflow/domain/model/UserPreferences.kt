@@ -107,11 +107,11 @@ enum class BalanceCardGradientPreset(
     val angleDeg: Float
 ) {
     THEME_PRIMARY(
-        label = "Material You",
-        color1Hex = 0xFF0B6E4F,
-        color2Hex = 0xFF2E6173,
-        color3Hex = 0xFF3E6355,
-        useThreeStops = false,
+        label = "Signature Lime",
+        color1Hex = 0xFF1F2918,
+        color2Hex = 0xFF2C3B22,
+        color3Hex = 0xFF3B6300,
+        useThreeStops = true,
         angleDeg = 135f
     ),
     EMERALD_OCEAN(
@@ -164,6 +164,13 @@ enum class AccentPalette(
     val secondaryHex: Long,
     val tertiaryHex: Long
 ) {
+    SIGNATURE_LIME(
+        label = "Signature Lime",
+        subtitle = "Electric lime, botanical forest & pure obsidian",
+        seedHex = 0xFFB8F229,
+        secondaryHex = 0xFF3B6300,
+        tertiaryHex = 0xFF1E7E34
+    ),
     EMERALD_MINT(
         label = "Aurora Jade",
         subtitle = "Luminous jade, seafoam & cerulean",
@@ -229,23 +236,23 @@ enum class AppFontStyle(
     val specimen: String
 ) {
     GOOGLE_SANS_FLEX(
-        label = "Google Sans Flex",
-        tagline = "Funky rounded font · ROND enabled maximum rounding",
-        specimen = "৳ 48,250.00"
-    ),
-    SPACE_GROTESK(
-        label = "Space Grotesk",
-        tagline = "Geometric precision · Default universal typeface",
+        label = "Google Sans Rounded",
+        tagline = "Default rounded expressive typeface",
         specimen = "৳ 48,250.00"
     ),
     MODERN_SANS(
-        label = "Plus Jakarta Sans",
-        tagline = "Clean modern humanist sans",
+        label = "Jakarta + Inter + Mono",
+        tagline = "Signature Lime pairing · Headings, body & tabular numbers",
         specimen = "৳ 48,250.00"
     ),
-    ROUNDED_EXPRESSIVE(
-        label = "Nunito Rounded",
-        tagline = "Soft friendly M3 Expressive feel",
+    INTER(
+        label = "Inter",
+        tagline = "Clean, neutral sans-serif for crisp readability",
+        specimen = "৳ 48,250.00"
+    ),
+    JETBRAINS_MONO(
+        label = "JetBrains Mono",
+        tagline = "Technical monospace with crisp tabular alignment",
         specimen = "৳ 48,250.00"
     ),
     SYSTEM_DEFAULT(
@@ -330,13 +337,13 @@ data class SavingsGoal(
 data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val amoledBlack: Boolean = false,
-    val useDynamicColor: Boolean = true,
+    val useDynamicColor: Boolean = false,
     val paletteStyle: PaletteStyle = PaletteStyle.TONAL_SPOT,
-    val accentPalette: AccentPalette = AccentPalette.EMERALD_MINT,
+    val accentPalette: AccentPalette = AccentPalette.SIGNATURE_LIME,
     val useCustomPalette: Boolean = false,
-    val customPrimaryHex: Long = 0xFF0B6E4F,
-    val customSecondaryHex: Long = 0xFF3E6355,
-    val customTertiaryHex: Long = 0xFF2E6173,
+    val customPrimaryHex: Long = 0xFFB8F229,
+    val customSecondaryHex: Long = 0xFF3B6300,
+    val customTertiaryHex: Long = 0xFF1E7E34,
     val harmonizeCategoryColors: Boolean = true,
     val geminiModelTier: GeminiModelTier = GeminiModelTier.FLASH,
     val selectedGeminiModelId: String = GeminiModelTier.FLASH.modelId,

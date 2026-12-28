@@ -99,7 +99,8 @@ class PreferencesDataStore(private val context: Context) {
     }
 
     private fun parseFontStyle(raw: String?): AppFontStyle = when (raw) {
-        "DEFAULT_SANS", "EDITORIAL_SERIF", null -> AppFontStyle.GOOGLE_SANS_FLEX
+        "DEFAULT_SANS", "EDITORIAL_SERIF", "SPACE_GROTESK", "ROUNDED_EXPRESSIVE", null ->
+            AppFontStyle.GOOGLE_SANS_FLEX
         else -> runCatching { AppFontStyle.valueOf(raw) }.getOrDefault(AppFontStyle.GOOGLE_SANS_FLEX)
     }
 
@@ -148,17 +149,17 @@ class PreferencesDataStore(private val context: Context) {
                 ?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
                 ?: ThemeMode.SYSTEM,
             amoledBlack = prefs[Keys.AMOLED_BLACK] ?: false,
-            useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: true,
+            useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: false,
             paletteStyle = prefs[Keys.PALETTE_STYLE]
                 ?.let { runCatching { PaletteStyle.valueOf(it) }.getOrNull() }
                 ?: PaletteStyle.TONAL_SPOT,
             accentPalette = prefs[Keys.ACCENT_PALETTE]
                 ?.let { runCatching { AccentPalette.valueOf(it) }.getOrNull() }
-                ?: AccentPalette.EMERALD_MINT,
+                ?: AccentPalette.SIGNATURE_LIME,
             useCustomPalette = prefs[Keys.USE_CUSTOM_PALETTE] ?: false,
-            customPrimaryHex = prefs[Keys.CUSTOM_PRIMARY_HEX] ?: 0xFF0B6E4F,
-            customSecondaryHex = prefs[Keys.CUSTOM_SECONDARY_HEX] ?: 0xFF3E6355,
-            customTertiaryHex = prefs[Keys.CUSTOM_TERTIARY_HEX] ?: 0xFF2E6173,
+            customPrimaryHex = prefs[Keys.CUSTOM_PRIMARY_HEX] ?: 0xFFB8F229,
+            customSecondaryHex = prefs[Keys.CUSTOM_SECONDARY_HEX] ?: 0xFF3B6300,
+            customTertiaryHex = prefs[Keys.CUSTOM_TERTIARY_HEX] ?: 0xFF1E7E34,
             harmonizeCategoryColors = prefs[Keys.HARMONIZE_CATEGORY_COLORS] ?: true,
             geminiModelTier = legacyTier,
             selectedGeminiModelId = selectedModelId,

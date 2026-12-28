@@ -15,6 +15,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.rootlocalghost.finflow.domain.model.AccentPalette
 import com.rootlocalghost.finflow.domain.model.ThemeMode
 import com.rootlocalghost.finflow.domain.model.UserPreferences
 
@@ -51,14 +52,21 @@ fun FinFlowTheme(
 
     val styledColorScheme = baseColorScheme.applyPaletteStyle(preferences.paletteStyle, darkTheme)
 
-    val finalColorScheme = if (darkTheme && preferences.amoledBlack) {
-        styledColorScheme.withAmoledBlack()
-    } else {
-        styledColorScheme
+    val isSignatureBlack = darkTheme &&
+        preferences.amoledBlack &&
+        !preferences.useDynamicColor &&
+        !preferences.useCustomPalette &&
+        preferences.accentPalette == AccentPalette.SIGNATURE_LIME
+
+    val finalColorScheme = when {
+        isSignatureBlack -> SignatureLimeBlackScheme.applyPaletteStyle(preferences.paletteStyle, true)
+        darkTheme && preferences.amoledBlack -> styledColorScheme.withAmoledBlack()
+        else -> styledColorScheme
     }.ensureAccessibleContrast(darkTheme)
 
     val financeColors = when {
         preferences.harmonizeCategoryColors -> harmonizedFinanceColors(finalColorScheme)
+        isSignatureBlack -> BlackFinanceColors.ensureReadableOnSurface(finalColorScheme)
         darkTheme -> DarkFinanceColors.ensureReadableOnSurface(finalColorScheme)
         else -> LightFinanceColors.ensureReadableOnSurface(finalColorScheme)
     }

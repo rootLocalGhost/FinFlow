@@ -36,35 +36,44 @@ data class FinanceSemanticColors(
 )
 
 val LightFinanceColors = FinanceSemanticColors(
-    income = Color(0xFF0B6E4F),
+    income = Color(0xFF1E7E34),
     onIncome = Color.White,
-    incomeContainer = Color(0xFFD5F5E7),
-    onIncomeContainer = Color(0xFF043A28),
-    expense = Color(0xFFC0392B),
+    incomeContainer = Color(0xFFE9F9C6),
+    onIncomeContainer = Color(0xFF141F0D),
+    expense = Color(0xFFC62828),
     onExpense = Color.White,
     expenseContainer = Color(0xFFFFE0DA),
     onExpenseContainer = Color(0xFF4A1208),
-    savings = Color(0xFF0D639B),
+    savings = Color(0xFF3B6300),
     onSavings = Color.White,
-    savingsContainer = Color(0xFFD6EEFF),
-    onSavingsContainer = Color(0xFF052E4A),
+    savingsContainer = Color(0xFFE9F9C6),
+    onSavingsContainer = Color(0xFF141F0D),
     warning = Color(0xFFB45309)
 )
 
 val DarkFinanceColors = FinanceSemanticColors(
-    income = Color(0xFF6CE5B6),
-    onIncome = Color(0xFF003826),
-    incomeContainer = Color(0xFF0A3D2C),
-    onIncomeContainer = Color(0xFFBDF7DF),
-    expense = Color(0xFFFF8F7A),
-    onExpense = Color(0xFF4A1208),
+    income = Color(0xFF5CE07B),
+    onIncome = Color(0xFF0D110A),
+    incomeContainer = Color(0xFF253614),
+    onIncomeContainer = Color(0xFFC3FF38),
+    expense = Color(0xFFFF6B6B),
+    onExpense = Color(0xFF0D110A),
     expenseContainer = Color(0xFF4D1A12),
     onExpenseContainer = Color(0xFFFFD8D0),
-    savings = Color(0xFF7AC9FF),
-    onSavings = Color(0xFF052E4A),
-    savingsContainer = Color(0xFF0B3452),
-    onSavingsContainer = Color(0xFFCDEAFF),
+    savings = Color(0xFFC3FF38),
+    onSavings = Color(0xFF0D110A),
+    savingsContainer = Color(0xFF253614),
+    onSavingsContainer = Color(0xFFF1F6EA),
     warning = Color(0xFFFBBF24)
+)
+
+val BlackFinanceColors = DarkFinanceColors.copy(
+    onIncome = Color(0xFF000000),
+    incomeContainer = Color(0xFF1A240E),
+    onExpense = Color(0xFF000000),
+    onSavings = Color(0xFF000000),
+    savingsContainer = Color(0xFF1A240E),
+    onSavingsContainer = Color(0xFFF5F5F5)
 )
 
 val LocalFinanceColors = staticCompositionLocalOf { LightFinanceColors }
@@ -356,7 +365,122 @@ private val DarkOnErrorColor = Color(0xFF690005)
 private val DarkErrorContainerColor = Color(0xFF93000A)
 private val DarkOnErrorContainerColor = Color(0xFFFFDAD6)
 
-// 1. Emerald Mint (Default)
+// 0. Signature Lime (Default)
+private val SignatureLimeLightScheme = lightColorScheme(
+    primary = Color(0xFFB8F229),
+    onPrimary = Color(0xFF141F0D),
+    primaryContainer = Color(0xFFE9F9C6),
+    onPrimaryContainer = Color(0xFF141F0D),
+    secondary = Color(0xFF3B6300),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFEFF4E8),
+    onSecondaryContainer = Color(0xFF141F0D),
+    tertiary = Color(0xFF1E7E34),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFD8E2CA),
+    onTertiaryContainer = Color(0xFF141F0D),
+    background = Color(0xFFF7F9F4),
+    onBackground = Color(0xFF141F0D),
+    surface = Color(0xFFF7F9F4),
+    onSurface = Color(0xFF141F0D),
+    surfaceVariant = Color(0xFFEFF4E8),
+    onSurfaceVariant = Color(0xFF4A5A3E),
+    surfaceDim = Color(0xFFD8E2CA),
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF3F6EE),
+    surfaceContainer = Color(0xFFEFF4E8),
+    surfaceContainerHigh = Color(0xFFE6ECDD),
+    surfaceContainerHighest = Color(0xFFD8E2CA),
+    outline = Color(0xFF4A5A3E),
+    outlineVariant = Color(0xFFD8E2CA),
+    inverseSurface = Color(0xFF151C10),
+    inverseOnSurface = Color(0xFFF1F6EA),
+    inversePrimary = Color(0xFFC3FF38),
+    scrim = Color(0xFF000000),
+    error = Color(0xFFC62828),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002)
+)
+
+private val SignatureLimeDarkScheme = darkColorScheme(
+    primary = Color(0xFFC3FF38),
+    onPrimary = Color(0xFF0D110A),
+    primaryContainer = Color(0xFF253614),
+    onPrimaryContainer = Color(0xFFC3FF38),
+    secondary = Color(0xFFD2FF66),
+    onSecondary = Color(0xFF0D110A),
+    secondaryContainer = Color(0xFF1F2918),
+    onSecondaryContainer = Color(0xFFF1F6EA),
+    tertiary = Color(0xFF5CE07B),
+    onTertiary = Color(0xFF0D110A),
+    tertiaryContainer = Color(0xFF1F2918),
+    onTertiaryContainer = Color(0xFF5CE07B),
+    background = Color(0xFF0D110A),
+    onBackground = Color(0xFFF1F6EA),
+    surface = Color(0xFF0D110A),
+    onSurface = Color(0xFFF1F6EA),
+    surfaceVariant = Color(0xFF1F2918),
+    onSurfaceVariant = Color(0xFF9DB08E),
+    surfaceDim = Color(0xFF0D110A),
+    surfaceBright = Color(0xFF2C3B22),
+    surfaceContainerLowest = Color(0xFF0D110A),
+    surfaceContainerLow = Color(0xFF151C10),
+    surfaceContainer = Color(0xFF151C10),
+    surfaceContainerHigh = Color(0xFF1F2918),
+    surfaceContainerHighest = Color(0xFF2C3B22),
+    outline = Color(0xFF9DB08E),
+    outlineVariant = Color(0xFF2C3B22),
+    inverseSurface = Color(0xFFF7F9F4),
+    inverseOnSurface = Color(0xFF141F0D),
+    inversePrimary = Color(0xFF3B6300),
+    scrim = Color(0xFF000000),
+    error = Color(0xFFFF6B6B),
+    onError = Color(0xFF0D110A),
+    errorContainer = Color(0xFF4D1A12),
+    onErrorContainer = Color(0xFFFFDAD6)
+)
+
+internal val SignatureLimeBlackScheme = darkColorScheme(
+    primary = Color(0xFFC3FF38),
+    onPrimary = Color(0xFF000000),
+    primaryContainer = Color(0xFF1A240E),
+    onPrimaryContainer = Color(0xFFC3FF38),
+    secondary = Color(0xFFD2FF66),
+    onSecondary = Color(0xFF000000),
+    secondaryContainer = Color(0xFF141414),
+    onSecondaryContainer = Color(0xFFF5F5F5),
+    tertiary = Color(0xFF5CE07B),
+    onTertiary = Color(0xFF000000),
+    tertiaryContainer = Color(0xFF141414),
+    onTertiaryContainer = Color(0xFF5CE07B),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFF5F5F5),
+    surface = Color(0xFF000000),
+    onSurface = Color(0xFFF5F5F5),
+    surfaceVariant = Color(0xFF141414),
+    onSurfaceVariant = Color(0xFFA3A3A3),
+    surfaceDim = Color(0xFF000000),
+    surfaceBright = Color(0xFF262626),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF0A0A0A),
+    surfaceContainer = Color(0xFF0A0A0A),
+    surfaceContainerHigh = Color(0xFF141414),
+    surfaceContainerHighest = Color(0xFF262626),
+    outline = Color(0xFFA3A3A3),
+    outlineVariant = Color(0xFF262626),
+    inverseSurface = Color(0xFFF5F5F5),
+    inverseOnSurface = Color(0xFF000000),
+    inversePrimary = Color(0xFF3B6300),
+    scrim = Color(0xFF000000),
+    error = Color(0xFFFF6B6B),
+    onError = Color(0xFF000000),
+    errorContainer = Color(0xFF4D1A12),
+    onErrorContainer = Color(0xFFFFDAD6)
+)
+
+// 1. Emerald Mint
 private val EmeraldLightScheme = lightColorScheme(
     primary = Color(0xFF0B6E4F),
     onPrimary = Color(0xFFFFFFFF),
@@ -665,6 +789,9 @@ private val PlumDarkScheme = darkColorScheme(
 )
 
 fun paletteColorScheme(palette: AccentPalette, darkTheme: Boolean): ColorScheme {
+    if (palette == AccentPalette.SIGNATURE_LIME) {
+        return if (darkTheme) SignatureLimeDarkScheme else SignatureLimeLightScheme
+    }
     return customSeedColorScheme(
         primarySeedHex = palette.seedHex,
         secondarySeedHex = palette.secondaryHex,
@@ -783,12 +910,17 @@ fun ColorScheme.withAmoledBlack(): ColorScheme = copy(
     background = Color(0xFF000000),
     surface = Color(0xFF000000),
     surfaceDim = Color(0xFF000000),
-    surfaceBright = Color(0xFF282D2B),
+    surfaceBright = Color(0xFF262626),
     surfaceContainerLowest = Color(0xFF000000),
-    surfaceContainerLow = Color(0xFF0B0D0C),
-    surfaceContainer = Color(0xFF121514),
-    surfaceContainerHigh = Color(0xFF1A1E1C),
-    surfaceContainerHighest = Color(0xFF232826)
+    surfaceContainerLow = Color(0xFF0A0A0A),
+    surfaceContainer = Color(0xFF0A0A0A),
+    surfaceContainerHigh = Color(0xFF141414),
+    surfaceContainerHighest = Color(0xFF262626),
+    outlineVariant = Color(0xFF262626),
+    onBackground = Color(0xFFF5F5F5),
+    onSurface = Color(0xFFF5F5F5),
+    onSurfaceVariant = Color(0xFFA3A3A3),
+    onPrimary = Color(0xFF000000)
 ).ensureAccessibleContrast(darkTheme = true)
 
 private fun Color.transformHsl(

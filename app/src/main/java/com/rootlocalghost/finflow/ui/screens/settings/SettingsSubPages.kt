@@ -349,7 +349,7 @@ fun AppearanceSettingsScreen(
                 Triple("Light", Icons.Rounded.LightMode) {
                     onSetThemeMode(ThemeMode.LIGHT); onSetAmoledBlack(false)
                 },
-                Triple("Amoled", Icons.Rounded.Contrast) {
+                Triple("Black", Icons.Rounded.Contrast) {
                     onSetThemeMode(ThemeMode.DARK); onSetAmoledBlack(true)
                 }
             )
@@ -884,6 +884,12 @@ fun DataSecuritySettingsScreen(
         }
 
         SettingsGroupCard(title = "Backup & Restore") {
+            Text(
+                text = "Cloud backup is disabled for privacy. FinFlow saves automatic local SQLite snapshots when you close the app and keeps the latest 7 files.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 FilledTonalButton(
                     onClick = { exportJsonLauncher.launch("finflow_backup.json") },

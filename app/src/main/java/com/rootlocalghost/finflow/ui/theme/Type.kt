@@ -40,37 +40,8 @@ private fun variableFontFamily(resId: Int, weightOffset: Int = 0): FontFamily {
     }
 }
 
-@OptIn(ExperimentalTextApi::class)
-fun googleSansFlexFamily(weightOffset: Int = 0): FontFamily {
-    val weights = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        FontFamily(
-            weights.map { base ->
-                val adjusted = (base.weight + weightOffset).coerceIn(100, 900)
-                Font(
-                    resId = R.font.nunito,
-                    weight = base,
-                    variationSettings = FontVariation.Settings(
-                        FontVariation.Setting("ROND", 100f),
-                        FontVariation.weight(adjusted)
-                    )
-                )
-            }
-        )
-    } else {
-        NunitoFamily
-    }
-}
-
 val GoogleSansRoundedFamily = FontFamily(
     Font(R.font.google_sans_rounded)
-)
-
-val SpaceGroteskFamily = FontFamily(
-    Font(R.font.space_grotesk, FontWeight.Normal),
-    Font(R.font.space_grotesk, FontWeight.Medium),
-    Font(R.font.space_grotesk, FontWeight.SemiBold),
-    Font(R.font.space_grotesk, FontWeight.Bold)
 )
 
 val PlusJakartaSansFamily = FontFamily(
@@ -80,14 +51,21 @@ val PlusJakartaSansFamily = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Bold)
 )
 
-val NunitoFamily = FontFamily(
-    Font(R.font.nunito, FontWeight.Normal),
-    Font(R.font.nunito, FontWeight.Medium),
-    Font(R.font.nunito, FontWeight.SemiBold),
-    Font(R.font.nunito, FontWeight.Bold)
+val InterFamily = FontFamily(
+    Font(R.font.inter, FontWeight.Normal),
+    Font(R.font.inter, FontWeight.Medium),
+    Font(R.font.inter, FontWeight.SemiBold),
+    Font(R.font.inter, FontWeight.Bold)
 )
 
-val LocalNumericFontFamily = staticCompositionLocalOf<FontFamily> { SpaceGroteskFamily }
+val JetBrainsMonoFamily = FontFamily(
+    Font(R.font.jetbrains_mono, FontWeight.Normal),
+    Font(R.font.jetbrains_mono, FontWeight.Medium),
+    Font(R.font.jetbrains_mono, FontWeight.SemiBold),
+    Font(R.font.jetbrains_mono, FontWeight.Bold)
+)
+
+val LocalNumericFontFamily = staticCompositionLocalOf<FontFamily> { JetBrainsMonoFamily }
 
 fun fontFamilyForStyle(
     style: AppFontStyle,
@@ -97,22 +75,25 @@ fun fontFamilyForStyle(
         AppFontStyle.GOOGLE_SANS_FLEX -> {
             Triple(GoogleSansRoundedFamily, GoogleSansRoundedFamily, GoogleSansRoundedFamily)
         }
-        AppFontStyle.SPACE_GROTESK -> {
-            val fam = variableFontFamily(R.font.space_grotesk, fontWeightOffset)
-            Triple(fam, fam, fam)
-        }
         AppFontStyle.MODERN_SANS -> {
-            val fam = variableFontFamily(R.font.plus_jakarta_sans, fontWeightOffset)
-            Triple(fam, fam, fam)
+            val heading = variableFontFamily(R.font.plus_jakarta_sans, fontWeightOffset)
+            val body = variableFontFamily(R.font.inter, fontWeightOffset)
+            val mono = variableFontFamily(R.font.jetbrains_mono, fontWeightOffset)
+            Triple(heading, body, mono)
         }
-        AppFontStyle.ROUNDED_EXPRESSIVE -> {
-            val fam = variableFontFamily(R.font.nunito, fontWeightOffset)
-            Triple(fam, fam, fam)
+        AppFontStyle.INTER -> {
+            val body = variableFontFamily(R.font.inter, fontWeightOffset)
+            val mono = variableFontFamily(R.font.jetbrains_mono, fontWeightOffset)
+            Triple(body, body, mono)
+        }
+        AppFontStyle.JETBRAINS_MONO -> {
+            val mono = variableFontFamily(R.font.jetbrains_mono, fontWeightOffset)
+            Triple(mono, mono, mono)
         }
         AppFontStyle.SYSTEM_DEFAULT -> Triple(
             FontFamily.Default,
             FontFamily.Default,
-            FontFamily.Default
+            FontFamily.Monospace
         )
     }
 }
