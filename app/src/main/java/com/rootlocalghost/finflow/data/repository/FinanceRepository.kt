@@ -1003,6 +1003,25 @@ class FinanceRepository(
         }
     }
 
+    suspend fun restoreSqliteBackupFromFile(context: Context, candidateFile: File): Result<Int> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                require(candidateFile.exists() && candidateFile.isFile) {
+                    "Backup snapshot no longer exists."
+                }
+                FinFlowDatabase.validateCandidateSqliteFile(candidateFile)
+                val freshDb = FinFlowDatabase.replaceWithVerifiedDatabaseFile(context, candidateFile)
+                database = freshDb
+                dbRevision.value += 1
+
+                ensureDefaultCategories()
+                evaluateBudgetThresholdsForCurrentMonth()
+                val txCount = transactionDao().getAllTransactionsOnce().size
+                FinFlowGlanceWidget.requestUpdate(appContext)
+                txCount
+            }
+        }
+
     companion object {
         private fun normalizeCatName(name: String): String =
             name.trim().lowercase().replace(Regex("\\s+"), " ")

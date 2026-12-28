@@ -828,6 +828,9 @@ private fun MainAdaptiveShell(
                                 onImportBackup = viewModel::importBackup,
                                 onExportSqliteBackup = viewModel::exportSqliteBackup,
                                 onImportSqliteBackup = viewModel::importSqliteBackup,
+                                onCreateLocalBackupNow = viewModel::createLocalAutoBackupNow,
+                                onRestoreLocalBackup = viewModel::restoreLocalAutoBackup,
+                                onDeleteLocalBackup = viewModel::deleteLocalAutoBackup,
                                 onNavigateBack = { navController.popBackStack() }
                             )
                         }

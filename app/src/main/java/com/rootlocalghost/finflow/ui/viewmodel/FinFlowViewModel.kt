@@ -1676,6 +1676,47 @@ class FinFlowViewModel(
             }
     }
 
+    fun createLocalAutoBackupNow(onComplete: () -> Unit = {}) = viewModelScope.launch {
+        LocalAutoBackupManager.createAutoBackupIfDue(getApplication(), force = true)
+            .onSuccess { file ->
+                if (file != null) {
+                    val kb = (file.length() / 1024L).coerceAtLeast(1L)
+                    _events.emit(UiEvent.ShowMessage("Saved local snapshot ($kb KB)"))
+                } else {
+                    _events.emit(UiEvent.ShowMessage("No database file ready to back up yet"))
+                }
+                onComplete()
+            }
+            .onFailure { err ->
+                _events.emit(UiEvent.ShowMessage("Local backup failed: ${err.message ?: "Unknown error"}"))
+                onComplete()
+            }
+    }
+
+    fun restoreLocalAutoBackup(file: java.io.File, onComplete: () -> Unit = {}) = viewModelScope.launch {
+        repository.restoreSqliteBackupFromFile(getApplication(), file)
+            .onSuccess { count ->
+                _events.emit(UiEvent.ShowMessage("Restored local snapshot ($count transactions)"))
+                onComplete()
+            }
+            .onFailure { err ->
+                _events.emit(UiEvent.ShowMessage("Restore failed: ${err.message ?: "Invalid snapshot"}"))
+                onComplete()
+            }
+    }
+
+    fun deleteLocalAutoBackup(file: java.io.File, onComplete: () -> Unit = {}) = viewModelScope.launch {
+        val deleted = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            file.delete()
+        }
+        if (deleted) {
+            _events.emit(UiEvent.ShowMessage("Deleted local snapshot"))
+        } else {
+            _events.emit(UiEvent.ShowMessage("Could not delete snapshot"))
+        }
+        onComplete()
+    }
+
     private fun computeBreakdown(
         items: List<TransactionWithCategory>,
         type: TransactionType

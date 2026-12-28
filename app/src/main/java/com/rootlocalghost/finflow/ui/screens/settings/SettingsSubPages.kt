@@ -37,7 +37,19 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import com.rootlocalghost.finflow.data.local.LocalAutoBackupManager
+import com.rootlocalghost.finflow.ui.theme.JetBrainsMonoFamily
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LightMode
@@ -64,6 +76,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -822,11 +835,23 @@ fun DataSecuritySettingsScreen(
     onImportBackup: (Uri) -> Unit,
     onExportSqliteBackup: (Uri) -> Unit,
     onImportSqliteBackup: (Uri) -> Unit,
+    onCreateLocalBackupNow: (() -> Unit) -> Unit = {},
+    onRestoreLocalBackup: (File, () -> Unit) -> Unit = { _, _ -> },
+    onDeleteLocalBackup: (File, () -> Unit) -> Unit = { _, _ -> },
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
     val activity = context as? FragmentActivity
     val canUseBiometrics = remember(context) { BiometricHelper.canAuthenticate(context) }
+
+    var backupRefreshTick by remember { mutableIntStateOf(0) }
+    val localBackups = remember(context, backupRefreshTick) {
+        LocalAutoBackupManager.listBackups(context)
+    }
+    val totalBackupBytes = remember(localBackups) {
+        localBackups.sumOf { it.length() }
+    }
+    var pendingRestoreFile by remember { mutableStateOf<File?>(null) }
 
     val exportJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) onExportBackup(uri)
@@ -931,5 +956,136 @@ fun DataSecuritySettingsScreen(
                 }
             }
         }
+
+        SettingsGroupCard(title = "Local Auto-Backups") {
+            val totalKb = (totalBackupBytes / 1024L).coerceAtLeast(if (localBackups.isEmpty()) 0L else 1L)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "${localBackups.size}/7 · ${totalKb} KB",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                FilledTonalButton(
+                    onClick = { onCreateLocalBackupNow { backupRefreshTick++ } },
+                    shape = CircleShape
+                ) {
+                    Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Save Now")
+                }
+            }
+
+            if (localBackups.isEmpty()) {
+                Text(
+                    text = "No automatic snapshots yet. Tap Save Now or close the app to create your first local backup.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                val dateFmt = remember { SimpleDateFormat("MMM d, yyyy · h:mm a", Locale.getDefault()) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    localBackups.forEach { file ->
+                        val sizeKb = (file.length() / 1024L).coerceAtLeast(1L)
+                        val timestampLabel = dateFmt.format(Date(file.lastModified()))
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = timestampLabel,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${sizeKb} KB · Local SQLite",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFamily
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                FilledTonalButton(
+                                    onClick = { pendingRestoreFile = file },
+                                    shape = CircleShape
+                                ) {
+                                    Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Restore")
+                                }
+                                IconButton(
+                                    onClick = { onDeleteLocalBackup(file) { backupRefreshTick++ } }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Delete snapshot",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pendingRestoreFile?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingRestoreFile = null },
+            title = { Text("Restore local snapshot?") },
+            text = {
+                Text("This replaces your current ledger data with the selected local backup. Consider saving a new snapshot first.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingRestoreFile = null
+                        onRestoreLocalBackup(target) { backupRefreshTick++ }
+                    }
+                ) {
+                    Text("Restore", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestoreFile = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
