@@ -12,6 +12,7 @@ import com.google.crypto.tink.KeyTemplates
 import com.google.crypto.tink.RegistryConfiguration
 import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
+import java.security.GeneralSecurityException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -115,9 +116,16 @@ class TinkGeminiKeyVault(private val context: Context) {
             val ciphertext = Base64.decode(encoded, Base64.NO_WRAP)
             val plaintext = aead.decrypt(ciphertext, associatedData)
             String(plaintext, Charsets.UTF_8).trim().takeIf { it.isNotEmpty() }
-        } catch (_: Exception) {
-            // Gracefully handle unreadable ciphertext (e.g., keystore invalidation)
+        } catch (_: GeneralSecurityException) {
+            // Clear only when the Keystore key or ciphertext is permanently invalid.
             clearApiKey()
+            null
+        } catch (_: IllegalArgumentException) {
+            // Clear malformed Base64 payload.
+            clearApiKey()
+            null
+        } catch (_: Exception) {
+            // Preserve the stored key on transient I/O or system errors.
             null
         }
     }

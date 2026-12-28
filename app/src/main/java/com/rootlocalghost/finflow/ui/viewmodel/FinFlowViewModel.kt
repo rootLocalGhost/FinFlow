@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.rootlocalghost.finflow.BuildConfig
 import com.rootlocalghost.finflow.FinFlowApplication
+import com.rootlocalghost.finflow.data.local.LocalAutoBackupManager
+import kotlinx.coroutines.launch
 import com.rootlocalghost.finflow.data.ai.ByokGeminiClient
 import com.rootlocalghost.finflow.data.preferences.PreferencesDataStore
 import com.rootlocalghost.finflow.data.repository.FinanceRepository
@@ -533,6 +535,10 @@ class FinFlowViewModel(
     fun onAppBackgrounded() {
         if (uiState.value.preferences.biometricLockEnabled && _isUnlocked.value) {
             backgroundedAtElapsedMs = android.os.SystemClock.elapsedRealtime()
+        }
+        val app = getApplication<FinFlowApplication>()
+        app.applicationScope.launch {
+            LocalAutoBackupManager.createAutoBackupIfDue(app)
         }
     }
 
