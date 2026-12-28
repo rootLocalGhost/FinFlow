@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - **Signature Lime Theme (Default)**: Added the new Signature Lime theme across **Light**, **Dark**, and **Black** modes with System theme support. Dynamic colors are now off by default and can be enabled in Settings.
 - **Bundled Offline-First Fonts**: Added full variable TTF files for `Plus Jakarta Sans`, `Inter`, and `JetBrains Mono` in `app/src/main/res/font/`. Kept `Google Sans Rounded` as the default font and kept `System Default` selectable.
-- **Local Automatic Backups**: Added `LocalAutoBackupManager` to save checkpointed SQLite snapshots into app-private storage (`filesDir/auto_backups`) when the app enters the background. Old backups beyond the latest 7 files are deleted automatically.
+- **Local Automatic Backups**: Added `LocalAutoBackupManager` to save checkpointed SQLite snapshots into app-private storage (`filesDir/auto_backups`) when the app enters the background. Old backups beyond the latest 7 files are deleted automatically. Added a **Local Auto-Backups** section in **Data & Lock** settings with Save Now, confirmed Restore, and Delete controls.
 - **In-App Release Changelog**: Updated `WhatsNewBottomSheet` to show release notes for `v2.0.0` and `v1.6.3` inside the app.
 - **Single-Command Dependency Check**: Added `scripts/update-deps.ps1` and `scripts/update-deps.sh`.
 - **Agent Guides & Memory**: Added `.agents/AGENTS.md` and `.agents/HISTORY.md`.

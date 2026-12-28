@@ -12,3 +12,9 @@
 - Hardened `TinkGeminiKeyVault` to avoid deleting keys on transient exceptions.
 - Updated `WhatsNewBottomSheet` with structured `v2.0.0` and `v1.6.3` in-app changelog cards.
 - Updated `CHANGELOG.md`, `README.md`, and created `.agents/AGENTS.md` + `.agents/HISTORY.md`.
+- Kept `TinkGeminiKeyVault` for local Gemini API key encryption and locked down `backup_rules.xml` / `data_extraction_rules.xml` to block all cloud and device-transfer domains.
+- Added **Local Auto-Backups** management UI inside **Data & Lock** settings (`N/7` pill, Save Now, confirmed Restore, Delete).
+- Added `restoreSqliteBackupFromFile()` in `FinanceRepository` and ViewModel actions for local snapshot management.
+- Enabled Room schema export (`exportSchema = true`, exported `6.json`) and removed duplicate `assets/logo.png`.
+- Fixed unnecessary `!!` compiler warnings in `ExpressiveCalculatorSheet.kt` and `FinFlowChatViewModel.kt`.
+- Added Robolectric unit tests in `LocalAutoBackupTest.kt` (27/27 tests pass).
