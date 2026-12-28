@@ -1596,7 +1596,7 @@ class FinFlowChatViewModel(
                 if (!exists) {
                     buildJsonObject { put("status", "not_found"); put("message", "Transaction #$txId not found.") } to null
                 } else {
-                    repository.deleteTransaction(txId!!)
+                    repository.deleteTransaction(txId)
                     buildJsonObject { put("status", "ok"); put("deleted_id", txId) } to "Deleted transaction #$txId"
                 }
             }

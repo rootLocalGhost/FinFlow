@@ -367,7 +367,7 @@ fun ExpressiveCalculatorSheet(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (canLog) {
-                            "Log ${Formatters.formatMoney(evaluated!!, currencySymbol)} Expense"
+                            "Log ${Formatters.formatMoney(evaluated, currencySymbol)} Expense"
                         } else {
                             "Log Expense"
                         },
