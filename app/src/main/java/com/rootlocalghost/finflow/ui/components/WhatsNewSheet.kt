@@ -14,16 +14,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DocumentScanner
+import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.Insights
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -43,33 +43,57 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rootlocalghost.finflow.BuildConfig
 import com.rootlocalghost.finflow.R
+import com.rootlocalghost.finflow.ui.theme.JetBrainsMonoFamily
 
-private data class WhatsNewHighlight(
+private data class ChangelogHighlight(
     val icon: ImageVector,
     val title: String,
     val description: String
 )
 
-private val WhatsNewItems = listOf(
-    WhatsNewHighlight(
-        icon = Icons.Rounded.AutoAwesome,
-        title = "Redesigned FinFlow Coach & Full Tooling",
-        description = "A sleek new AI studio header, Gemini Flash-Lite Latest default, searchable model picker, fixed Auto-Execute Tools, plus full Recurring Bill, Debt, Income, and Category management."
+private data class ChangelogRelease(
+    val versionTag: String,
+    val dateLabel: String,
+    val items: List<ChangelogHighlight>
+)
+
+private val ChangelogReleases = listOf(
+    ChangelogRelease(
+        versionTag = "v2.0.0",
+        dateLabel = "Current Release",
+        items = listOf(
+            ChangelogHighlight(
+                icon = Icons.Rounded.Brush,
+                title = "Signature Lime Theme & Black Mode",
+                description = "Signature Lime is now the default palette across Light, Dark, and pure Black modes. You can enable wallpaper dynamic colors anytime in Settings."
+            ),
+            ChangelogHighlight(
+                icon = Icons.Rounded.FontDownload,
+                title = "Offline-First Bundled Fonts",
+                description = "Plus Jakarta Sans, Inter, and JetBrains Mono are bundled locally in the app. Google Sans Rounded stays as the default, with System Default supported."
+            ),
+            ChangelogHighlight(
+                icon = Icons.Rounded.Security,
+                title = "Local Auto-Backup & Stronger Vault",
+                description = "Cloud backup is disabled for strict local-only privacy. FinFlow saves automatic SQLite snapshots locally when you leave the app and removes old backups automatically."
+            )
+        )
     ),
-    WhatsNewHighlight(
-        icon = Icons.Rounded.Brush,
-        title = "v1.0 Launch, Onboarding & Signature Palettes",
-        description = "Brand-new kinetic 1.0 launch animation, currency-agnostic onboarding with tri-color palette previews, 8 curated palettes, and Harmonize Charts enabled by default."
-    ),
-    WhatsNewHighlight(
-        icon = Icons.Rounded.CheckCircle,
-        title = "Compact Income Card & Floating Pill Polish",
-        description = "Tighter Monthly Inflows card with zero badge wrapping, zero-gap floating Gemini pill border, and a new Transparent Pill toggle in Home & Nav."
-    ),
-    WhatsNewHighlight(
-        icon = Icons.Rounded.Insights,
-        title = "Bank-Account Overdraft & Swipeable Months",
-        description = "Swipe Balance and Hero cards left/right to switch months, filter with 3-up Bento toggles, and resolve negative balances from Savings, Income, or Debts."
+    ChangelogRelease(
+        versionTag = "v1.6.3",
+        dateLabel = "Previous Release",
+        items = listOf(
+            ChangelogHighlight(
+                icon = Icons.Rounded.AutoAwesome,
+                title = "FinFlow Coach & Full Tooling",
+                description = "Improved AI studio header, Gemini Flash-Lite Latest default, searchable model picker, and full management for bills, debts, income, and categories."
+            ),
+            ChangelogHighlight(
+                icon = Icons.Rounded.Insights,
+                title = "Overdraft Tools & Swipeable Months",
+                description = "Swipe balance cards to switch months, filter with Bento toggles, and resolve negative balances from savings, income, or debts."
+            )
+        )
     )
 )
 
@@ -94,7 +118,7 @@ fun WhatsNewBottomSheet(
                 .navigationBarsPadding()
                 .padding(bottom = 22.dp)
                 .testTag("whats_new_sheet"),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -128,46 +152,73 @@ fun WhatsNewBottomSheet(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                WhatsNewItems.forEach { item ->
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth()
+            ChangelogReleases.forEach { release ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Text(
-                                    text = item.title,
-                                    style = MaterialTheme.typography.titleSmall,
+                            Text(
+                                text = release.versionTag,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFamily,
                                     fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = item.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                ),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Text(
+                            text = release.dateLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    release.items.forEach { item ->
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = item.icon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = item.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
