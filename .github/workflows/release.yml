@@ -75,7 +75,14 @@ jobs:
       - name: Resolve Version and Tag
         id: meta
         run: |
-          VERSION_NAME=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          MAJOR=$(grep -m1 'const val MAJOR' app/build.gradle.kts | sed -E 's/.*=\s*([0-9]+).*/\1/')
+          MINOR=$(grep -m1 'const val MINOR' app/build.gradle.kts | sed -E 's/.*=\s*([0-9]+).*/\1/')
+          PATCH=$(grep -m1 'const val PATCH' app/build.gradle.kts | sed -E 's/.*=\s*([0-9]+).*/\1/')
+          if [ -n "$MAJOR" ] && [ -n "$MINOR" ] && [ -n "$PATCH" ]; then
+            VERSION_NAME="${MAJOR}.${MINOR}.${PATCH}"
+          else
+            VERSION_NAME=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          fi
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           if [ "${{ github.event_name }}" = "push" ]; then
             TAG="${GITHUB_REF_NAME}"
