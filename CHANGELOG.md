@@ -4,12 +4,28 @@ All notable changes to **FinFlow** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.0] - 2026-12-18
+## [2.0.0] - 2026-12-29
 
-### Added / Refactored
-- **Version 2.0.0 Release**: Re-architected package structure to `com.rootlocalghost.finflow`.
-- **Branding & Assets**: Added proper PNG and SVG logo files (`logo.svg`, `logo.png`, `finflow_logo.svg`, `finflow_logo.png`) in the root `assets/` folder.
-- **Cleanup**: Removed legacy AI Studio export metadata (`metadata.json`).
+### Added
+- **Signature Lime Theme (Default)**: Added the new Signature Lime theme across **Light**, **Dark**, and **Black** modes with System theme support. Dynamic colors are now off by default and can be enabled in Settings.
+- **Bundled Offline-First Fonts**: Added full variable TTF files for `Plus Jakarta Sans`, `Inter`, and `JetBrains Mono` in `app/src/main/res/font/`. Kept `Google Sans Rounded` as the default font and kept `System Default` selectable.
+- **Local Automatic Backups**: Added `LocalAutoBackupManager` to save checkpointed SQLite snapshots into app-private storage (`filesDir/auto_backups`) when the app enters the background. Old backups beyond the latest 7 files are deleted automatically.
+- **In-App Release Changelog**: Updated `WhatsNewBottomSheet` to show release notes for `v2.0.0` and `v1.6.3` inside the app.
+- **Single-Command Dependency Check**: Added `scripts/update-deps.ps1` and `scripts/update-deps.sh`.
+- **Agent Guides & Memory**: Added `.agents/AGENTS.md` and `.agents/HISTORY.md`.
+
+### Changed
+- **Simplified Versioning**: Added a single `AppVersion` block in `app/build.gradle.kts` (`versionName = "2.0.0"`, `versionCode = 201`) so in-place updates from `v1.6.3` succeed cleanly.
+- **Splash Screen & Branding**: Renamed `Theme.MyApplication` to `Theme.FinFlow`. Aligned Android 12+ and legacy splash screens, adaptive launcher icons, `assets/finflow_logo.svg`, and the animated `docs/assets/finflow-hero.svg` with the Signature Lime palette and removed version clutter from the hero SVG.
+- **Release APK Only**: Disabled bundle metadata in `dependenciesInfo` (`includeInBundle = false`).
+- **Font Cleanup**: Replaced unused `space_grotesk.ttf` and `nunito.ttf` with `inter.ttf` and `jetbrains_mono.ttf`.
+- **Dependency Cleanup**: Removed 14 unused library and plugin declarations from `gradle/libs.versions.toml` and commented-out dependencies from `app/build.gradle.kts`. Updated `okhttp` from `4.10.0` to `4.12.0`.
+
+### Fixed & Secured
+- **Cloud Backup Disabled**: Set `android:allowBackup="false"` in `AndroidManifest.xml` for strict local-only financial data privacy.
+- **Keystore Vault Hardening**: Updated `TinkGeminiKeyVault` to clear the encrypted API key only on `GeneralSecurityException` or `IllegalArgumentException` instead of every transient exception.
+- **Asset Cleanup**: Removed duplicate `assets/logo.svg`.
+- **Package Refactor**: Re-architected package structure to `com.rootlocalghost.finflow` and removed legacy `metadata.json`.
 
 ## [1.6.1] - 2026-12-17
 - Restored JSON backup compatibility with older releases that saved retired balance-card animation enum values.

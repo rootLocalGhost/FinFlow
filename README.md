@@ -6,14 +6,14 @@
 
 <p>
   <a href="https://github.com/rootLocalGhost/FinFlow/releases">
-    <img src="https://img.shields.io/badge/Version-v1.6.3-0B6E4F?style=for-the-badge&labelColor=062E24" alt="Version v1.6.3" />
+    <img src="https://img.shields.io/badge/Version-v2.0.0-B8F229?style=for-the-badge&labelColor=0D110A&logoColor=0D110A" alt="Version v2.0.0" />
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-0D9488?style=for-the-badge&labelColor=062E24" alt="PolyForm Noncommercial 1.0.0 License" />
+    <img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-3B6300?style=for-the-badge&labelColor=0D110A" alt="PolyForm Noncommercial 1.0.0 License" />
   </a>
-  <img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024%E2%80%9336)-0284C7?style=for-the-badge&labelColor=062E24" alt="Android API 24-36" />
-  <img src="https://img.shields.io/badge/Design-Material%203%20Expressive-6B3FA0?style=for-the-badge&labelColor=062E24" alt="Material 3 Expressive" />
-  <img src="https://img.shields.io/badge/Storage-100%25%20Local--First-059669?style=for-the-badge&labelColor=062E24" alt="100% Local-First" />
+  <img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024%E2%80%9336)-5CE07B?style=for-the-badge&labelColor=0D110A" alt="Android API 24-36" />
+  <img src="https://img.shields.io/badge/Design-Material%203%20Expressive-C3FF38?style=for-the-badge&labelColor=0D110A" alt="Material 3 Expressive" />
+  <img src="https://img.shields.io/badge/Storage-100%25%20Local--First-1E7E34?style=for-the-badge&labelColor=0D110A" alt="100% Local-First" />
 </p>
 
 <p>
@@ -94,9 +94,9 @@ FinFlow embraces Material 3 Expressive (`MaterialExpressiveTheme`, `MotionScheme
 
 | Surface / Token | Options Included |
 | :--- | :--- |
-| **Dynamic & Curated Palettes** | Android 12+ Material You Dynamic Color, **8 curated tri-color palettes** (*Aurora Jade*, *Electric Cobalt*, *Sunset Vermilion*, *Velvet Amethyst*, *Cyber Lagoon*, *Saffron Dusk*, *Blossom Berry*, *Midnight Graphite*), plus a custom 3-seed hex picker |
-| **Palette Styles** | `Tonal spot`, `Expressive`, `Vibrant`, `Fidelity`, `Monochrome` + **AMOLED Pure Black** dark mode |
-| **Expressive Typography** | `Google Sans Flex`, `Space Grotesk`, `Plus Jakarta Sans`, `Nunito Rounded`, `System Default` + weight offset tuning |
+| **Default & Curated Palettes** | **Signature Lime** (default across Light, Dark, and Black modes), optional Android 12+ Material You Dynamic Color, curated tri-color palettes, and a custom 3-seed hex picker |
+| **Palette Styles** | `Tonal spot`, `Expressive`, `Vibrant`, `Fidelity`, `Monochrome` + **Light**, **Dark**, **Black (AMOLED)**, and **System** modes |
+| **Offline-First Typography** | `Google Sans Rounded` (default), `Jakarta + Inter + Mono`, `Inter`, `JetBrains Mono`, and `System Default` — all TTF fonts bundled locally in `res/font` |
 | **Balance Card Studio** | **9 shader-like Canvas animations** (*Aurora Mesh*, *Prism Wave*, *3D Holo Tilt*, *Kinetic Flow*, *Liquid Waves*, *Plasma Orbs*, *Starfield Glow*, *Geo Pulse*, *Clean Satin*), 6 gradient presets, and angle control |
 | **Adaptive Navigation** | Reorder or hide bottom navigation tabs, toggle the floating AI Coach pill (with transparent mode), and customize home dashboard cards |
 
