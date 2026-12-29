@@ -33,6 +33,16 @@
 
 </div>
 
+## Screenshots
+
+<div align="center">
+  <img src="assets/screenshots/home_screen.png" alt="Arca Main Browser" width="18%" />
+  <img src="assets/screenshots/add_finance_screen.png" alt="File Actions Sheet" width="18%" />
+  <img src="assets/screenshots/ledger_screen.png" alt="Archive Actions Sheet" width="18%" />
+  <img src="assets/screenshots/calculator_screen.png" alt="Android/data via Shizuku" width="18%" />
+  <img src="assets/screenshots/settings_screen.png" alt="Root Traversal" width="18%" />
+</div>
+
 ---
 
 > [!NOTE]
