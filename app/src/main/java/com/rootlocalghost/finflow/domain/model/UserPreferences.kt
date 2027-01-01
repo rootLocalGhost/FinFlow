@@ -88,6 +88,7 @@ enum class BalanceCardAnimation(
 enum class HomeSection(val title: String, val subtitle: String) {
     BALANCE_CARD("Hero Balance Card", "Net balance wallet card and Add Balance shortcut"),
     MONEY_STUDIO("Money Studio", "Interactive AI expense plans, pie, bars & table"),
+    PINNED_STUDIO("Pinned Studio Cards", "Plans and insights pinned from Money Studio"),
     QUICK_ACTIONS("Quick Action Buttons", "Expense, Income & Savings shortcut buttons"),
     QUICK_METRICS("Income, Expense & Savings", "Monthly summary tiles at a glance"),
     SAFE_TO_SPEND("Safe-to-Spend Pulse", "Daily safe spending allowance card"),
@@ -389,6 +390,7 @@ data class UserPreferences(
     val balanceCardAngleDeg: Float = 135f,
     val homeShowBalanceCard: Boolean = true,
     val homeShowMoneyStudio: Boolean = true,
+    val homeShowPinnedStudio: Boolean = true,
     val homeShowQuickActions: Boolean = true,
     val homeShowQuickMetrics: Boolean = true,
     val homeShowSafeToSpend: Boolean = true,

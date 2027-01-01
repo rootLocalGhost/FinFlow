@@ -436,9 +436,10 @@ class ExampleUnitTest {
     @Test
     fun homeSectionPreferences_defaultAllVisibleAndDistinctHarmonizedSlots() {
         val defaults = UserPreferences()
-        assertEquals(13, HomeSection.entries.size)
+        assertEquals(14, HomeSection.entries.size)
         assertTrue(defaults.homeShowBalanceCard)
         assertTrue(defaults.homeShowMoneyStudio)
+        assertTrue(defaults.homeShowPinnedStudio)
         assertTrue(defaults.homeShowQuickActions)
         assertTrue(defaults.homeShowQuickMetrics)
         assertTrue(defaults.homeShowSafeToSpend)

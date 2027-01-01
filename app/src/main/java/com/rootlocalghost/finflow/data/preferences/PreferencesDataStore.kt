@@ -95,6 +95,7 @@ class PreferencesDataStore(private val context: Context) {
         val BALANCE_CARD_ANGLE_DEG = floatPreferencesKey("balance_card_angle_deg")
         val HOME_SHOW_BALANCE_CARD = booleanPreferencesKey("home_show_balance_card")
         val HOME_SHOW_MONEY_STUDIO = booleanPreferencesKey("home_show_money_studio")
+        val HOME_SHOW_PINNED_STUDIO = booleanPreferencesKey("home_show_pinned_studio")
         val HOME_SHOW_QUICK_ACTIONS = booleanPreferencesKey("home_show_quick_actions")
         val HOME_SHOW_QUICK_METRICS = booleanPreferencesKey("home_show_quick_metrics")
         val HOME_SHOW_SAFE_TO_SPEND = booleanPreferencesKey("home_show_safe_to_spend")
@@ -127,7 +128,17 @@ class PreferencesDataStore(private val context: Context) {
         val parsed = raw?.split(",")
             ?.mapNotNull { token -> runCatching { HomeSection.valueOf(token.trim()) }.getOrNull() }
             ?.distinct()
-            .orEmpty()
+            ?.toMutableList()
+            ?: return HomeSection.entries
+        if (HomeSection.PINNED_STUDIO !in parsed) {
+            val studioIdx = parsed.indexOf(HomeSection.MONEY_STUDIO)
+            if (studioIdx >= 0) {
+                parsed.add(studioIdx + 1, HomeSection.PINNED_STUDIO)
+            } else {
+                val heroIdx = parsed.indexOf(HomeSection.BALANCE_CARD)
+                parsed.add((heroIdx + 1).coerceAtLeast(0), HomeSection.PINNED_STUDIO)
+            }
+        }
         val missing = HomeSection.entries.filterNot { it in parsed }
         return parsed + missing
     }
@@ -227,6 +238,7 @@ class PreferencesDataStore(private val context: Context) {
             balanceCardAngleDeg = (prefs[Keys.BALANCE_CARD_ANGLE_DEG] ?: 135f).coerceIn(0f, 360f),
             homeShowBalanceCard = prefs[Keys.HOME_SHOW_BALANCE_CARD] ?: true,
             homeShowMoneyStudio = prefs[Keys.HOME_SHOW_MONEY_STUDIO] ?: true,
+            homeShowPinnedStudio = prefs[Keys.HOME_SHOW_PINNED_STUDIO] ?: true,
             homeShowQuickActions = prefs[Keys.HOME_SHOW_QUICK_ACTIONS] ?: true,
             homeShowQuickMetrics = prefs[Keys.HOME_SHOW_QUICK_METRICS] ?: true,
             homeShowSafeToSpend = prefs[Keys.HOME_SHOW_SAFE_TO_SPEND] ?: true,
@@ -380,6 +392,7 @@ class PreferencesDataStore(private val context: Context) {
             when (section) {
                 HomeSection.BALANCE_CARD -> it[Keys.HOME_SHOW_BALANCE_CARD] = visible
                 HomeSection.MONEY_STUDIO -> it[Keys.HOME_SHOW_MONEY_STUDIO] = visible
+                HomeSection.PINNED_STUDIO -> it[Keys.HOME_SHOW_PINNED_STUDIO] = visible
                 HomeSection.QUICK_ACTIONS -> it[Keys.HOME_SHOW_QUICK_ACTIONS] = visible
                 HomeSection.QUICK_METRICS -> it[Keys.HOME_SHOW_QUICK_METRICS] = visible
                 HomeSection.SAFE_TO_SPEND -> it[Keys.HOME_SHOW_SAFE_TO_SPEND] = visible
@@ -403,6 +416,7 @@ class PreferencesDataStore(private val context: Context) {
         context.finFlowDataStore.edit {
             it[Keys.HOME_SHOW_BALANCE_CARD] = true
             it[Keys.HOME_SHOW_MONEY_STUDIO] = !minimal
+            it[Keys.HOME_SHOW_PINNED_STUDIO] = true
             it[Keys.HOME_SHOW_QUICK_ACTIONS] = true
             it[Keys.HOME_SHOW_QUICK_METRICS] = true
             it[Keys.HOME_SHOW_SAFE_TO_SPEND] = !minimal
@@ -594,6 +608,7 @@ class PreferencesDataStore(private val context: Context) {
             it[Keys.BALANCE_CARD_ANGLE_DEG] = dto.balanceCardAngleDeg
             it[Keys.HOME_SHOW_BALANCE_CARD] = dto.homeShowBalanceCard
             it[Keys.HOME_SHOW_MONEY_STUDIO] = dto.homeShowMoneyStudio
+            it[Keys.HOME_SHOW_PINNED_STUDIO] = dto.homeShowPinnedStudio
             it[Keys.HOME_SHOW_QUICK_ACTIONS] = dto.homeShowQuickActions
             it[Keys.HOME_SHOW_QUICK_METRICS] = dto.homeShowQuickMetrics
             it[Keys.HOME_SHOW_SAFE_TO_SPEND] = dto.homeShowSafeToSpend

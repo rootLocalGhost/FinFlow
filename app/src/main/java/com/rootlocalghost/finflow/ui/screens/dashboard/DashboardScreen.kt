@@ -177,6 +177,7 @@ fun DashboardScreen(
     val hasTransactions = uiState.monthTransactions.isNotEmpty()
     val hasAnyHomeSection = prefs.homeShowBalanceCard ||
         prefs.homeShowMoneyStudio ||
+        (prefs.homeShowPinnedStudio && (pinnedExpensePlans.isNotEmpty() || moneyStudioState.pinnedCards.isNotEmpty())) ||
         prefs.homeShowQuickActions ||
         prefs.homeShowQuickMetrics ||
         prefs.homeShowSafeToSpend ||
@@ -300,21 +301,6 @@ fun DashboardScreen(
                 }
             }
 
-            // Pinned Money Studio Artifacts stay visible outside Money Studio
-            if (pinnedExpensePlans.isNotEmpty() || moneyStudioState.pinnedCards.isNotEmpty()) {
-                item(key = "pinned_studio_artifacts") {
-                    PinnedStudioArtifactsSection(
-                        pinnedPlans = pinnedExpensePlans,
-                        pinnedCards = moneyStudioState.pinnedCards,
-                        currencySymbol = currency,
-                        isLoading = moneyStudioState.isLoading,
-                        onUnpinPlan = onTogglePinExpensePlan,
-                        onUnpinCard = onUnpinStudioCard,
-                        onModifyPrompt = onSendMoneyStudioPrompt
-                    )
-                }
-            }
-
             // Render all Home sections strictly in the user's configured order
             prefs.homeSectionOrder.forEach { section ->
                 when (section) {
@@ -355,6 +341,22 @@ fun DashboardScreen(
                         onTogglePinPlan = onTogglePinExpensePlan,
                         onPinNoteCard = onPinStudioCard,
                         onDismissProactivePrompt = onDismissProactiveMoneyPrompt
+                    )
+                }
+            }
+
+            HomeSection.PINNED_STUDIO ->
+            // Pinned Money Studio Artifacts (default right below Money Studio; user-reorderable in Settings)
+            if (prefs.homeShowPinnedStudio && (pinnedExpensePlans.isNotEmpty() || moneyStudioState.pinnedCards.isNotEmpty())) {
+                item(key = "pinned_studio_artifacts") {
+                    PinnedStudioArtifactsSection(
+                        pinnedPlans = pinnedExpensePlans,
+                        pinnedCards = moneyStudioState.pinnedCards,
+                        currencySymbol = currency,
+                        isLoading = moneyStudioState.isLoading,
+                        onUnpinPlan = onTogglePinExpensePlan,
+                        onUnpinCard = onUnpinStudioCard,
+                        onModifyPrompt = onSendMoneyStudioPrompt
                     )
                 }
             }

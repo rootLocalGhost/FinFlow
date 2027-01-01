@@ -982,6 +982,7 @@ fun NavigationSettingsScreen(
                     val checked = when (section) {
                         HomeSection.BALANCE_CARD -> preferences.homeShowBalanceCard
                         HomeSection.MONEY_STUDIO -> preferences.homeShowMoneyStudio
+                        HomeSection.PINNED_STUDIO -> preferences.homeShowPinnedStudio
                         HomeSection.QUICK_ACTIONS -> preferences.homeShowQuickActions
                         HomeSection.QUICK_METRICS -> preferences.homeShowQuickMetrics
                         HomeSection.SAFE_TO_SPEND -> preferences.homeShowSafeToSpend
