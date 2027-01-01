@@ -36,7 +36,21 @@ import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
@@ -759,6 +773,8 @@ fun NavigationSettingsScreen(
     onSetBalanceCardAnimation: (BalanceCardAnimation) -> Unit,
     onSetBalanceCardGradientPreset: (BalanceCardGradientPreset) -> Unit,
     onSetHomeSectionVisible: (HomeSection, Boolean) -> Unit,
+    onApplyHomeLayoutPreset: (Boolean) -> Unit = {},
+    onSetConfirmBeforeDelete: (Boolean) -> Unit = {},
     onNavigateBack: () -> Unit
 ) {
     SettingsSubPageScaffold(title = "Home & Nav", onNavigateBack = onNavigateBack) {
@@ -774,47 +790,110 @@ fun NavigationSettingsScreen(
             checked = preferences.floatingGeminiPillTransparent,
             onCheckedChange = onSetFloatingGeminiPillTransparent
         )
+        SettingsSwitchRow(
+            title = "Confirm Before Delete",
+            subtitle = "Ask for confirmation before removing records",
+            checked = preferences.confirmBeforeDelete,
+            onCheckedChange = onSetConfirmBeforeDelete
+        )
 
-        SettingsGroupCard(title = "Bottom Bar Tabs") {
-            val order = preferences.navTabOrder
-            order.forEachIndexed { idx, tab ->
-                val visible = tab == NavTabId.DASHBOARD || tab !in preferences.hiddenNavTabs
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(tab.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = {
-                                if (idx > 0) {
-                                    val mutable = order.toMutableList()
-                                    mutable[idx] = mutable[idx - 1].also { mutable[idx - 1] = mutable[idx] }
-                                    onSetNavTabOrder(mutable)
-                                }
-                            },
-                            enabled = idx > 0
+        SettingsGroupCard(title = "Bottom Bar Tabs (Hold & Drag)") {
+            val density = LocalDensity.current
+            val rowStepPx = with(density) { 58.dp.toPx() }
+            var draggingIndex by remember { mutableStateOf<Int?>(null) }
+            var dragOffsetY by remember { mutableFloatStateOf(0f) }
+            var workingOrder by remember(preferences.navTabOrder) {
+                mutableStateOf(preferences.navTabOrder)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                workingOrder.forEachIndexed { idx, tab ->
+                    val visible = tab == NavTabId.DASHBOARD || tab !in preferences.hiddenNavTabs
+                    val isDragging = draggingIndex == idx
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isDragging) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        tonalElevation = if (isDragging) 6.dp else 0.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .zIndex(if (isDragging) 10f else 0f)
+                            .graphicsLayer {
+                                translationY = if (isDragging) dragOffsetY else 0f
+                                scaleX = if (isDragging) 1.02f else 1f
+                                scaleY = if (isDragging) 1.02f else 1f
+                            }
+                            .pointerInput(workingOrder.size) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        draggingIndex = workingOrder.indexOf(tab)
+                                        dragOffsetY = 0f
+                                    },
+                                    onDragEnd = {
+                                        val finalOrder = workingOrder
+                                        draggingIndex = null
+                                        dragOffsetY = 0f
+                                        onSetNavTabOrder(finalOrder)
+                                    },
+                                    onDragCancel = {
+                                        draggingIndex = null
+                                        dragOffsetY = 0f
+                                        workingOrder = preferences.navTabOrder
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        val currentIdx = draggingIndex ?: return@detectDragGesturesAfterLongPress
+                                        dragOffsetY += dragAmount.y
+                                        val deltaSlots = (dragOffsetY / rowStepPx).toInt()
+                                        val targetIdx = (currentIdx + deltaSlots).coerceIn(0, workingOrder.lastIndex)
+                                        if (targetIdx != currentIdx) {
+                                            val updated = workingOrder.toMutableList()
+                                            val moved = updated.removeAt(currentIdx)
+                                            updated.add(targetIdx, moved)
+                                            workingOrder = updated
+                                            draggingIndex = targetIdx
+                                            dragOffsetY -= deltaSlots * rowStepPx
+                                        }
+                                    }
+                                )
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up", modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(
-                            onClick = {
-                                if (idx < order.lastIndex) {
-                                    val mutable = order.toMutableList()
-                                    mutable[idx] = mutable[idx + 1].also { mutable[idx + 1] = mutable[idx] }
-                                    onSetNavTabOrder(mutable)
+                            Icon(
+                                imageVector = Icons.Rounded.DragHandle,
+                                contentDescription = "Hold and drag to reorder ${tab.label}",
+                                tint = if (isDragging) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
                                 }
-                            },
-                            enabled = idx < order.lastIndex
-                        ) {
-                            Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down", modifier = Modifier.size(18.dp))
+                            )
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDragging) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ExpressiveSwitch(
+                                checked = visible,
+                                enabled = tab != NavTabId.DASHBOARD,
+                                onCheckedChange = { onSetNavTabVisible(tab, it) }
+                            )
                         }
-                        ExpressiveSwitch(
-                            checked = visible,
-                            enabled = tab != NavTabId.DASHBOARD,
-                            onCheckedChange = { onSetNavTabVisible(tab, it) }
-                        )
                     }
                 }
             }
@@ -870,10 +949,33 @@ fun NavigationSettingsScreen(
         }
 
         SettingsGroupCard(title = "Dashboard Sections") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { onApplyHomeLayoutPreset(true) },
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Minimal Preset", maxLines = 1)
+                }
+                FilledTonalButton(
+                    onClick = { onApplyHomeLayoutPreset(false) },
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Show All", maxLines = 1)
+                }
+            }
             HomeSection.entries.forEach { section ->
                 val checked = when (section) {
                     HomeSection.BALANCE_CARD -> preferences.homeShowBalanceCard
+                    HomeSection.MONEY_STUDIO -> preferences.homeShowMoneyStudio
+                    HomeSection.QUICK_ACTIONS -> preferences.homeShowQuickActions
                     HomeSection.QUICK_METRICS -> preferences.homeShowQuickMetrics
+                    HomeSection.SAFE_TO_SPEND -> preferences.homeShowSafeToSpend
+                    HomeSection.SAVINGS_GOALS -> preferences.homeShowSavingsGoals
                     HomeSection.SMART_ADVISORY -> preferences.homeShowSmartAdvisory
                     HomeSection.MONTHLY_BUDGETS -> preferences.monthlyBudgetsEnabled
                     HomeSection.RECURRING_BILLS -> preferences.homeShowRecurringBills
@@ -887,7 +989,10 @@ fun NavigationSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(section.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(section.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text(section.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     ExpressiveSwitch(checked = checked, onCheckedChange = { onSetHomeSectionVisible(section, it) })
                 }
             }

@@ -436,9 +436,13 @@ class ExampleUnitTest {
     @Test
     fun homeSectionPreferences_defaultAllVisibleAndDistinctHarmonizedSlots() {
         val defaults = UserPreferences()
-        assertEquals(9, HomeSection.entries.size)
+        assertEquals(13, HomeSection.entries.size)
         assertTrue(defaults.homeShowBalanceCard)
+        assertTrue(defaults.homeShowMoneyStudio)
+        assertTrue(defaults.homeShowQuickActions)
         assertTrue(defaults.homeShowQuickMetrics)
+        assertTrue(defaults.homeShowSafeToSpend)
+        assertTrue(defaults.homeShowSavingsGoals)
         assertTrue(defaults.homeShowSmartAdvisory)
         assertTrue(defaults.monthlyBudgetsEnabled)
         assertTrue(defaults.homeShowRecurringBills)
@@ -446,6 +450,7 @@ class ExampleUnitTest {
         assertTrue(defaults.homeShowSpendingChart)
         assertTrue(defaults.homeShowCashFlowTrend)
         assertTrue(defaults.homeShowRecentActivity)
+        assertTrue(defaults.floatingGeminiPillTransparent)
 
         val primary = 0xFF0B6E4F.toInt()
         val secondary = 0xFF436457.toInt()
