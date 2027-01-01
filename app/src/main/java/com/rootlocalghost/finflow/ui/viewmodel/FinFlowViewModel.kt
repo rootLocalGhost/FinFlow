@@ -1643,6 +1643,10 @@ class FinFlowViewModel(
         preferencesDataStore.setHomeShowMoneyStudio(enabled)
     }
 
+    fun setConfirmBeforeDelete(enabled: Boolean) = viewModelScope.launch {
+        preferencesDataStore.setConfirmBeforeDelete(enabled)
+    }
+
     private fun triggerMoneyAllocationPrompt(amount: Double, sourceName: String) {
         val sym = uiState.value.preferences.currencySymbol
         val formatted = Formatters.formatMoney(amount, sym)

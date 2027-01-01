@@ -68,6 +68,7 @@ class PreferencesDataStore(private val context: Context) {
         val VOICE_AUTO_SEND = booleanPreferencesKey("voice_auto_send")
         val SHOW_FLOATING_GEMINI_PILL = booleanPreferencesKey("show_floating_gemini_pill")
         val FLOATING_GEMINI_PILL_TRANSPARENT = booleanPreferencesKey("floating_gemini_pill_transparent")
+        val CONFIRM_BEFORE_DELETE = booleanPreferencesKey("confirm_before_delete")
         val NAV_TAB_ORDER = stringPreferencesKey("nav_tab_order")
         val HIDDEN_NAV_TABS = stringSetPreferencesKey("hidden_nav_tabs")
         val CURRENCY_SYMBOL = stringPreferencesKey("currency_symbol")
@@ -94,7 +95,10 @@ class PreferencesDataStore(private val context: Context) {
         val BALANCE_CARD_ANGLE_DEG = floatPreferencesKey("balance_card_angle_deg")
         val HOME_SHOW_BALANCE_CARD = booleanPreferencesKey("home_show_balance_card")
         val HOME_SHOW_MONEY_STUDIO = booleanPreferencesKey("home_show_money_studio")
+        val HOME_SHOW_QUICK_ACTIONS = booleanPreferencesKey("home_show_quick_actions")
         val HOME_SHOW_QUICK_METRICS = booleanPreferencesKey("home_show_quick_metrics")
+        val HOME_SHOW_SAFE_TO_SPEND = booleanPreferencesKey("home_show_safe_to_spend")
+        val HOME_SHOW_SAVINGS_GOALS = booleanPreferencesKey("home_show_savings_goals")
         val HOME_SHOW_SMART_ADVISORY = booleanPreferencesKey("home_show_smart_advisory")
         val HOME_SHOW_RECURRING_BILLS = booleanPreferencesKey("home_show_recurring_bills")
         val HOME_SHOW_DEBTS_SUMMARY = booleanPreferencesKey("home_show_debts_summary")
@@ -179,7 +183,8 @@ class PreferencesDataStore(private val context: Context) {
             aiProactivePromptsEnabled = prefs[Keys.AI_PROACTIVE_PROMPTS_ENABLED] ?: true,
             voiceAutoSend = prefs[Keys.VOICE_AUTO_SEND] ?: false,
             showFloatingGeminiPill = prefs[Keys.SHOW_FLOATING_GEMINI_PILL] ?: true,
-            floatingGeminiPillTransparent = prefs[Keys.FLOATING_GEMINI_PILL_TRANSPARENT] ?: false,
+            floatingGeminiPillTransparent = prefs[Keys.FLOATING_GEMINI_PILL_TRANSPARENT] ?: true,
+            confirmBeforeDelete = prefs[Keys.CONFIRM_BEFORE_DELETE] ?: true,
             navTabOrder = parseNavTabOrder(prefs[Keys.NAV_TAB_ORDER]),
             hiddenNavTabs = prefs[Keys.HIDDEN_NAV_TABS]
                 ?.mapNotNull { runCatching { NavTabId.valueOf(it) }.getOrNull() }
@@ -212,7 +217,10 @@ class PreferencesDataStore(private val context: Context) {
             balanceCardAngleDeg = (prefs[Keys.BALANCE_CARD_ANGLE_DEG] ?: 135f).coerceIn(0f, 360f),
             homeShowBalanceCard = prefs[Keys.HOME_SHOW_BALANCE_CARD] ?: true,
             homeShowMoneyStudio = prefs[Keys.HOME_SHOW_MONEY_STUDIO] ?: true,
+            homeShowQuickActions = prefs[Keys.HOME_SHOW_QUICK_ACTIONS] ?: true,
             homeShowQuickMetrics = prefs[Keys.HOME_SHOW_QUICK_METRICS] ?: true,
+            homeShowSafeToSpend = prefs[Keys.HOME_SHOW_SAFE_TO_SPEND] ?: true,
+            homeShowSavingsGoals = prefs[Keys.HOME_SHOW_SAVINGS_GOALS] ?: true,
             homeShowSmartAdvisory = prefs[Keys.HOME_SHOW_SMART_ADVISORY] ?: true,
             homeShowRecurringBills = prefs[Keys.HOME_SHOW_RECURRING_BILLS] ?: true,
             homeShowDebtsSummary = prefs[Keys.HOME_SHOW_DEBTS_SUMMARY] ?: true,
@@ -360,7 +368,11 @@ class PreferencesDataStore(private val context: Context) {
         context.finFlowDataStore.edit {
             when (section) {
                 HomeSection.BALANCE_CARD -> it[Keys.HOME_SHOW_BALANCE_CARD] = visible
+                HomeSection.MONEY_STUDIO -> it[Keys.HOME_SHOW_MONEY_STUDIO] = visible
+                HomeSection.QUICK_ACTIONS -> it[Keys.HOME_SHOW_QUICK_ACTIONS] = visible
                 HomeSection.QUICK_METRICS -> it[Keys.HOME_SHOW_QUICK_METRICS] = visible
+                HomeSection.SAFE_TO_SPEND -> it[Keys.HOME_SHOW_SAFE_TO_SPEND] = visible
+                HomeSection.SAVINGS_GOALS -> it[Keys.HOME_SHOW_SAVINGS_GOALS] = visible
                 HomeSection.SMART_ADVISORY -> it[Keys.HOME_SHOW_SMART_ADVISORY] = visible
                 HomeSection.MONTHLY_BUDGETS -> it[Keys.MONTHLY_BUDGETS_ENABLED] = visible
                 HomeSection.RECURRING_BILLS -> it[Keys.HOME_SHOW_RECURRING_BILLS] = visible
@@ -372,10 +384,18 @@ class PreferencesDataStore(private val context: Context) {
         }
     }
 
+    suspend fun setConfirmBeforeDelete(enabled: Boolean) {
+        context.finFlowDataStore.edit { it[Keys.CONFIRM_BEFORE_DELETE] = enabled }
+    }
+
     suspend fun applyHomeLayoutPreset(minimal: Boolean) {
         context.finFlowDataStore.edit {
             it[Keys.HOME_SHOW_BALANCE_CARD] = true
+            it[Keys.HOME_SHOW_MONEY_STUDIO] = !minimal
+            it[Keys.HOME_SHOW_QUICK_ACTIONS] = true
             it[Keys.HOME_SHOW_QUICK_METRICS] = true
+            it[Keys.HOME_SHOW_SAFE_TO_SPEND] = !minimal
+            it[Keys.HOME_SHOW_SAVINGS_GOALS] = !minimal
             it[Keys.HOME_SHOW_RECENT_ACTIVITY] = true
             if (minimal) {
                 it[Keys.HOME_SHOW_SMART_ADVISORY] = false

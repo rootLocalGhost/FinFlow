@@ -168,7 +168,11 @@ fun DashboardScreen(
     val summary = uiState.monthSummary
     val hasTransactions = uiState.monthTransactions.isNotEmpty()
     val hasAnyHomeSection = prefs.homeShowBalanceCard ||
+        prefs.homeShowMoneyStudio ||
+        prefs.homeShowQuickActions ||
         prefs.homeShowQuickMetrics ||
+        prefs.homeShowSafeToSpend ||
+        prefs.homeShowSavingsGoals ||
         prefs.homeShowSmartAdvisory ||
         prefs.monthlyBudgetsEnabled ||
         prefs.homeShowRecurringBills ||
@@ -326,11 +330,12 @@ fun DashboardScreen(
             }
 
             // Expressive Quick Action Strip
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+            if (prefs.homeShowQuickActions) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                     ExpressiveTonalButton(
                         onClick = { onQuickAddType(TransactionType.EXPENSE) },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -371,6 +376,7 @@ fun DashboardScreen(
                         Text("Stats", style = FinFlowEmphasizedType.labelMedium, maxLines = 1)
                     }
                 }
+            }
             }
 
             // 2x2 Expressive Bento Metric Grid: Income / Expense / Savings / Debts
@@ -447,7 +453,7 @@ fun DashboardScreen(
             }
 
             // Daily Safe-to-Spend & Monthly Pace Pulse Card
-            if (prefs.homeShowQuickMetrics || prefs.homeShowBalanceCard) {
+            if (prefs.homeShowSafeToSpend) {
                 item {
                     SafeToSpendPulseCard(
                         selectedMonth = uiState.selectedMonth,
@@ -459,14 +465,16 @@ fun DashboardScreen(
             }
 
             // Savings Goals / Envelopes
-            item {
-                SavingsGoalsCard(
-                    goals = prefs.savingsGoals,
-                    currencySymbol = currency,
-                    onUpsertGoal = onUpsertSavingsGoal,
-                    onContributeGoal = onContributeSavingsGoal,
-                    onDeleteGoal = onDeleteSavingsGoal
-                )
+            if (prefs.homeShowSavingsGoals) {
+                item {
+                    SavingsGoalsCard(
+                        goals = prefs.savingsGoals,
+                        currencySymbol = currency,
+                        onUpsertGoal = onUpsertSavingsGoal,
+                        onContributeGoal = onContributeSavingsGoal,
+                        onDeleteGoal = onDeleteSavingsGoal
+                    )
+                }
             }
 
             // Smart Financial Advisory & Debt Payoff Card
