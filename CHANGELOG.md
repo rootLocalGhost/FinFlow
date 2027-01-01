@@ -4,6 +4,23 @@ All notable changes to **FinFlow** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2027-01-01
+
+### Added
+- **AI Financial Profile & Memory System**: Added a dedicated **AI Profile & Memory** screen (reachable from AI Settings and FinFlow Coach Chat header) to store role, living situation, income stability, fixed obligations, goals, custom AI rules, and confirmation-gated durable memory facts.
+- **Accurate Transaction Classification (`FinancialFactClassifier`)**: Separates `RECURRING_INCOME` from `DEBT_RECOVERY`, `ONE_TIME_INFLOW`, `DEBT_REPAYMENT_OUT`, `REFUND`, and `SAVINGS_TRANSFER` across AI read tools so debt repayments are never counted as monthly recurring income.
+- **Unified Native Rich Visual Kit**: Added theme-matched native Compose renderers for **Flowcharts**, **Pie/Donut Charts**, **Bar Charts**, **Tables**, **Comparison Cards**, and **Checklists** inside both **Money Studio** and **FinFlow Coach Chat** (supporting fenced `finflow-visual` JSON and `mermaid` flowchart blocks).
+- **Persistent AI History (`AiStateStore`)**: Persisted Money Studio notes, pinned plans, pinned insight cards, Smart Advisory insights/history, FinFlow Coach chat transcripts, AI profile, and memory facts in `filesDir/finflow_ai_state.json`.
+- **Direct Audio Voice Prompts**: Added reusable AAC/M4A voice recording (`AudioClipRecorder`) to Money Studio that sends raw audio directly to Gemini AI without device speech-to-text.
+- **Pinned Studio Cards & Reorderable Home Layout**: Added `HomeSection.PINNED_STUDIO` (default directly below Money Studio), **Open in Studio** flow, delete protection for pinned plans, and hold-and-drag reordering for all 14 Home sections in Settings.
+- **Full Backup & Export v7**: Expanded `BackupPayload` (`schemaVersion = 7`) and `LocalAutoBackupManager` companion `.meta.json` snapshots to include all user preferences, expense plans, and full AI state/memory.
+
+### Improved & Fixed
+- **Money Studio Polish**: Layered tonal hero-style background distinct from the Hero Balance Card, auto-hiding suggestion chips after AI reply, and dynamic theme-matched chart colors.
+- **Smart Advisory & Debts UI**: Fixed narrow headline wrapping in Smart Advisory debt recommendations and polished equal-height **Owed to You** / **You Owe** cards with expressive icon badges and overdue pills.
+- **FinFlow Coach Chat UI**: Added a subtle tonal gradient backdrop, **AI Profile & Memory** top bar shortcut, and **Visuals** starter prompt chips.
+- **Build & Tooling**: Bumped KSP from `2.3.6` to `2.3.16` to eliminate the Gradle `Configuration.setVisible(boolean)` deprecation warning.
+
 ## [2.1.0] - 2027-01-01
 
 ### Added

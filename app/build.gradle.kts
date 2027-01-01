@@ -11,9 +11,9 @@ plugins {
  */
 private object AppVersion {
   const val MAJOR = 2
-  const val MINOR = 1
+  const val MINOR = 2
   const val PATCH = 0
-  const val CODE = 210
+  const val CODE = 220
   const val NAME = "$MAJOR.$MINOR.$PATCH"
 }
 
