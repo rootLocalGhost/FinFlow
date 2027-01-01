@@ -3,13 +3,17 @@ package com.rootlocalghost.finflow.data.repository
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
+import com.rootlocalghost.finflow.data.local.AiStateStore
 import com.rootlocalghost.finflow.data.local.FinFlowDatabase
+import com.rootlocalghost.finflow.data.local.LocalAutoBackupManager
 import com.rootlocalghost.finflow.data.local.entity.BalanceAdjustmentEntity
 import com.rootlocalghost.finflow.data.local.entity.Budget
 import com.rootlocalghost.finflow.data.local.entity.BudgetAlertStateEntity
 import com.rootlocalghost.finflow.data.local.entity.CategoryEntity
 import com.rootlocalghost.finflow.data.local.entity.Debt
 import com.rootlocalghost.finflow.data.local.entity.DebtPaymentEntity
+import com.rootlocalghost.finflow.data.local.entity.ExpensePlanEntity
+import com.rootlocalghost.finflow.data.local.entity.ExpensePlanItemEntity
 import com.rootlocalghost.finflow.data.local.entity.IncomeSourceEntity
 import com.rootlocalghost.finflow.data.local.entity.IncomeSourcePaymentEntity
 import com.rootlocalghost.finflow.data.local.entity.RecurringBillEntity
@@ -22,6 +26,8 @@ import com.rootlocalghost.finflow.domain.model.BackupBudgetDto
 import com.rootlocalghost.finflow.domain.model.BackupCategoryDto
 import com.rootlocalghost.finflow.domain.model.BackupDebtOwedDto
 import com.rootlocalghost.finflow.domain.model.BackupDebtPaymentDto
+import com.rootlocalghost.finflow.domain.model.BackupExpensePlanDto
+import com.rootlocalghost.finflow.domain.model.BackupExpensePlanItemDto
 import com.rootlocalghost.finflow.domain.model.BackupIncomeSourceDto
 import com.rootlocalghost.finflow.domain.model.BackupIncomeSourcePaymentDto
 import com.rootlocalghost.finflow.domain.model.BackupPayload
@@ -29,6 +35,7 @@ import com.rootlocalghost.finflow.domain.model.BackupPreferencesDto
 import com.rootlocalghost.finflow.domain.model.BackupRecurringBillDto
 import com.rootlocalghost.finflow.domain.model.BackupTransactionDto
 import com.rootlocalghost.finflow.domain.model.backupJson
+import com.rootlocalghost.finflow.domain.model.toBackupDto
 import com.rootlocalghost.finflow.domain.model.BalanceAdjustment
 import com.rootlocalghost.finflow.domain.model.BudgetAlertLevel
 import com.rootlocalghost.finflow.domain.model.Category
@@ -710,10 +717,12 @@ class FinanceRepository(
             val incomeSources = incomeSourceDao().getAllSourcesOnce()
             val incomePayments = incomeSourceDao().getAllPaymentsOnce()
             val recurringBills = recurringBillDao().getAllBillsOnce()
+            val expensePlans = expensePlanDao().getAllPlansWithItemsOnce()
             val prefs = preferencesDataStore.getPreferencesOnce()
+            val aiState = AiStateStore.getInstance(appContext).exportSnapshot()
 
             val payload = BackupPayload(
-                schemaVersion = 6,
+                schemaVersion = 7,
                 exportedAt = System.currentTimeMillis(),
                 categories = categories.map {
                     BackupCategoryDto(
@@ -740,49 +749,7 @@ class FinanceRepository(
                         exchangeRate = it.exchangeRate
                     )
                 },
-                preferences = BackupPreferencesDto(
-                    themeMode = prefs.themeMode,
-                    amoledBlack = prefs.amoledBlack,
-                    useDynamicColor = prefs.useDynamicColor,
-                    accentPalette = prefs.accentPalette,
-                    fontStyle = prefs.fontStyle,
-                    currencySymbol = prefs.currencySymbol,
-                    currencyCode = prefs.currencyCode,
-                    remindersEnabled = prefs.remindersEnabled,
-                    reminderFrequencyPerDay = prefs.reminderFrequencyPerDay,
-                    quietHoursStartHour = prefs.quietHoursStartHour,
-                    quietHoursStartMinute = prefs.quietHoursStartMinute,
-                    quietHoursEndHour = prefs.quietHoursEndHour,
-                    quietHoursEndMinute = prefs.quietHoursEndMinute,
-                    monthlyBudgetsEnabled = prefs.monthlyBudgetsEnabled,
-                    useCustomPalette = prefs.useCustomPalette,
-                    customPrimaryHex = prefs.customPrimaryHex,
-                    customSecondaryHex = prefs.customSecondaryHex,
-                    customTertiaryHex = prefs.customTertiaryHex,
-                    harmonizeCategoryColors = prefs.harmonizeCategoryColors,
-                    geminiModelTier = prefs.geminiModelTier,
-                    selectedGeminiModelId = prefs.effectiveGeminiModelId,
-                    customNotificationConfig = prefs.customNotificationConfig,
-                    balanceCardAnimation = prefs.balanceCardAnimation,
-                    balanceCardGradientPreset = prefs.balanceCardGradientPreset,
-                    balanceCardColor1Hex = prefs.balanceCardColor1Hex,
-                    balanceCardColor2Hex = prefs.balanceCardColor2Hex,
-                    balanceCardColor3Hex = prefs.balanceCardColor3Hex,
-                    balanceCardUseThreeStops = prefs.balanceCardUseThreeStops,
-                    balanceCardAngleDeg = prefs.balanceCardAngleDeg,
-                    homeShowBalanceCard = prefs.homeShowBalanceCard,
-                    homeShowQuickMetrics = prefs.homeShowQuickMetrics,
-                    homeShowSmartAdvisory = prefs.homeShowSmartAdvisory,
-                    homeShowRecurringBills = prefs.homeShowRecurringBills,
-                    homeShowDebtsSummary = prefs.homeShowDebtsSummary,
-                    homeShowSpendingChart = prefs.homeShowSpendingChart,
-                    homeShowCashFlowTrend = prefs.homeShowCashFlowTrend,
-                    homeShowRecentActivity = prefs.homeShowRecentActivity,
-                    savingsGoals = prefs.savingsGoals,
-                    biometricLockEnabled = prefs.biometricLockEnabled,
-                    aiAutoExecuteTools = prefs.aiAutoExecuteTools,
-                    voiceAutoSend = prefs.voiceAutoSend
-                ),
+                preferences = prefs.toBackupDto(),
                 budgets = budgets.map {
                     BackupBudgetDto(
                         categoryId = it.categoryId,
@@ -858,7 +825,36 @@ class FinanceRepository(
                         lastLoggedYearMonth = it.lastLoggedYearMonth,
                         createdAt = it.createdAt
                     )
-                }
+                },
+                expensePlans = expensePlans.map { wrapper ->
+                    BackupExpensePlanDto(
+                        id = wrapper.plan.id,
+                        title = wrapper.plan.title,
+                        yearMonth = wrapper.plan.yearMonth,
+                        totalBudgetAmount = wrapper.plan.totalBudgetAmount,
+                        sourceNote = wrapper.plan.sourceNote,
+                        aiRationale = wrapper.plan.aiRationale,
+                        visualMode = wrapper.plan.visualMode,
+                        isApplied = wrapper.plan.isApplied,
+                        isActive = wrapper.plan.isActive,
+                        refinementCount = wrapper.plan.refinementCount,
+                        createdAt = wrapper.plan.createdAt,
+                        updatedAt = wrapper.plan.updatedAt,
+                        items = wrapper.items.map { item ->
+                            BackupExpensePlanItemDto(
+                                id = item.id,
+                                planId = item.planId,
+                                label = item.label,
+                                bucket = item.bucket,
+                                plannedAmount = item.plannedAmount,
+                                categoryId = item.categoryId,
+                                colorHex = item.colorHex,
+                                sortOrder = item.sortOrder
+                            )
+                        }
+                    )
+                },
+                aiState = aiState
             )
 
             val serialized = backupJson.encodeToString(BackupPayload.serializer(), payload)
@@ -1027,8 +1023,52 @@ class FinanceRepository(
 
             deduplicateCategoriesInDb()
 
+            if (payload.expensePlans.isNotEmpty()) {
+                database.withTransaction {
+                    expensePlanDao().deleteAllPlans()
+                    payload.expensePlans.forEach { planDto ->
+                        val insertedId = expensePlanDao().insertPlan(
+                            ExpensePlanEntity(
+                                id = planDto.id,
+                                title = planDto.title,
+                                yearMonth = planDto.yearMonth,
+                                totalBudgetAmount = planDto.totalBudgetAmount,
+                                sourceNote = planDto.sourceNote,
+                                aiRationale = planDto.aiRationale,
+                                visualMode = planDto.visualMode,
+                                isApplied = planDto.isApplied,
+                                isActive = planDto.isActive,
+                                refinementCount = planDto.refinementCount,
+                                createdAt = planDto.createdAt,
+                                updatedAt = planDto.updatedAt
+                            )
+                        )
+                        if (planDto.items.isNotEmpty()) {
+                            expensePlanDao().insertItems(
+                                planDto.items.mapIndexed { idx, item ->
+                                    ExpensePlanItemEntity(
+                                        id = 0L,
+                                        planId = insertedId,
+                                        label = item.label,
+                                        bucket = item.bucket,
+                                        plannedAmount = item.plannedAmount,
+                                        categoryId = item.categoryId?.takeIf { it in validCategoryIds },
+                                        colorHex = item.colorHex,
+                                        sortOrder = item.sortOrder.takeIf { it >= 0 } ?: idx
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
             payload.preferences?.let { prefsDto ->
                 preferencesDataStore.restoreFromBackup(prefsDto)
+            }
+
+            payload.aiState?.let { restoredAiState ->
+                AiStateStore.getInstance(appContext).restore(restoredAiState)
             }
 
             evaluateBudgetThresholdsForCurrentMonth()
@@ -1091,6 +1131,10 @@ class FinanceRepository(
                 dbRevision.value += 1
 
                 ensureDefaultCategories()
+                LocalAutoBackupManager.loadCompanionMeta(candidateFile)?.let { meta ->
+                    meta.preferences?.let { preferencesDataStore.restoreFromBackup(it) }
+                    meta.aiState?.let { AiStateStore.getInstance(appContext).restore(it) }
+                }
                 evaluateBudgetThresholdsForCurrentMonth()
                 val txCount = transactionDao().getAllTransactionsOnce().size
                 FinFlowGlanceWidget.requestUpdate(appContext)

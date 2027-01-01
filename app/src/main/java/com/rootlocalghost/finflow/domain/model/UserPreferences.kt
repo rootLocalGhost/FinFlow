@@ -399,6 +399,7 @@ data class UserPreferences(
     val homeShowSpendingChart: Boolean = true,
     val homeShowCashFlowTrend: Boolean = true,
     val homeShowRecentActivity: Boolean = true,
+    val homeSectionOrder: List<HomeSection> = HomeSection.entries,
     val savingsGoals: List<SavingsGoal> = emptyList()
 ) {
     val effectiveGeminiModelId: String

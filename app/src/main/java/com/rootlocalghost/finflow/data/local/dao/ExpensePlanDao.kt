@@ -52,6 +52,13 @@ interface ExpensePlanDao {
     suspend fun deletePlanById(planId: Long)
 
     @Transaction
+    @Query("SELECT * FROM expense_plans ORDER BY isActive DESC, updatedAt DESC")
+    suspend fun getAllPlansWithItemsOnce(): List<ExpensePlanWithItemsDb>
+
+    @Query("DELETE FROM expense_plans")
+    suspend fun deleteAllPlans()
+
+    @Transaction
     suspend fun savePlanWithItems(
         plan: ExpensePlanEntity,
         items: List<ExpensePlanItemEntity>,

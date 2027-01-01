@@ -105,6 +105,7 @@ class PreferencesDataStore(private val context: Context) {
         val HOME_SHOW_SPENDING_CHART = booleanPreferencesKey("home_show_spending_chart")
         val HOME_SHOW_CASH_FLOW_TREND = booleanPreferencesKey("home_show_cash_flow_trend")
         val HOME_SHOW_RECENT_ACTIVITY = booleanPreferencesKey("home_show_recent_activity")
+        val HOME_SECTION_ORDER = stringPreferencesKey("home_section_order")
     }
 
     private fun parseFontStyle(raw: String?): AppFontStyle = when (raw) {
@@ -119,6 +120,15 @@ class PreferencesDataStore(private val context: Context) {
             ?.distinct()
             .orEmpty()
         val missing = NavTabId.entries.filterNot { it in parsed }
+        return parsed + missing
+    }
+
+    private fun parseHomeSectionOrder(raw: String?): List<HomeSection> {
+        val parsed = raw?.split(",")
+            ?.mapNotNull { token -> runCatching { HomeSection.valueOf(token.trim()) }.getOrNull() }
+            ?.distinct()
+            .orEmpty()
+        val missing = HomeSection.entries.filterNot { it in parsed }
         return parsed + missing
     }
 
@@ -227,6 +237,7 @@ class PreferencesDataStore(private val context: Context) {
             homeShowSpendingChart = prefs[Keys.HOME_SHOW_SPENDING_CHART] ?: true,
             homeShowCashFlowTrend = prefs[Keys.HOME_SHOW_CASH_FLOW_TREND] ?: true,
             homeShowRecentActivity = prefs[Keys.HOME_SHOW_RECENT_ACTIVITY] ?: true,
+            homeSectionOrder = parseHomeSectionOrder(prefs[Keys.HOME_SECTION_ORDER]),
             savingsGoals = savingsGoals
         )
     }
@@ -541,11 +552,19 @@ class PreferencesDataStore(private val context: Context) {
         }
     }
 
+    suspend fun setHomeSectionOrder(order: List<HomeSection>) {
+        val normalized = (order.distinct() + HomeSection.entries.filterNot { it in order })
+        context.finFlowDataStore.edit {
+            it[Keys.HOME_SECTION_ORDER] = normalized.joinToString(",") { section -> section.name }
+        }
+    }
+
     suspend fun restoreFromBackup(dto: BackupPreferencesDto) {
         context.finFlowDataStore.edit {
             it[Keys.THEME_MODE] = dto.themeMode.name
             it[Keys.AMOLED_BLACK] = dto.amoledBlack
             it[Keys.USE_DYNAMIC_COLOR] = dto.useDynamicColor
+            it[Keys.PALETTE_STYLE] = dto.paletteStyle.name
             it[Keys.ACCENT_PALETTE] = dto.accentPalette.name
             it[Keys.USE_CUSTOM_PALETTE] = dto.useCustomPalette
             it[Keys.CUSTOM_PRIMARY_HEX] = dto.customPrimaryHex
@@ -555,6 +574,8 @@ class PreferencesDataStore(private val context: Context) {
             it[Keys.GEMINI_MODEL_TIER] = dto.geminiModelTier.name
             it[Keys.SELECTED_GEMINI_MODEL_ID] = dto.selectedGeminiModelId
             it[Keys.FONT_STYLE] = dto.fontStyle.name
+            it[Keys.FONT_WEIGHT_OFFSET] = dto.fontWeightOffset.coerceIn(-200, 200)
+            it[Keys.UNLOCK_HIGH_REFRESH_RATE] = dto.unlockHighRefreshRate
             it[Keys.CURRENCY_SYMBOL] = dto.currencySymbol
             it[Keys.CURRENCY_CODE] = dto.currencyCode
             it[Keys.REMINDERS_ENABLED] = dto.remindersEnabled
@@ -572,16 +593,44 @@ class PreferencesDataStore(private val context: Context) {
             it[Keys.BALANCE_CARD_USE_THREE_STOPS] = dto.balanceCardUseThreeStops
             it[Keys.BALANCE_CARD_ANGLE_DEG] = dto.balanceCardAngleDeg
             it[Keys.HOME_SHOW_BALANCE_CARD] = dto.homeShowBalanceCard
+            it[Keys.HOME_SHOW_MONEY_STUDIO] = dto.homeShowMoneyStudio
+            it[Keys.HOME_SHOW_QUICK_ACTIONS] = dto.homeShowQuickActions
             it[Keys.HOME_SHOW_QUICK_METRICS] = dto.homeShowQuickMetrics
+            it[Keys.HOME_SHOW_SAFE_TO_SPEND] = dto.homeShowSafeToSpend
+            it[Keys.HOME_SHOW_SAVINGS_GOALS] = dto.homeShowSavingsGoals
             it[Keys.HOME_SHOW_SMART_ADVISORY] = dto.homeShowSmartAdvisory
             it[Keys.HOME_SHOW_RECURRING_BILLS] = dto.homeShowRecurringBills
             it[Keys.HOME_SHOW_DEBTS_SUMMARY] = dto.homeShowDebtsSummary
             it[Keys.HOME_SHOW_SPENDING_CHART] = dto.homeShowSpendingChart
             it[Keys.HOME_SHOW_CASH_FLOW_TREND] = dto.homeShowCashFlowTrend
             it[Keys.HOME_SHOW_RECENT_ACTIVITY] = dto.homeShowRecentActivity
+            val normalizedHomeOrder = dto.homeSectionOrder
+                .mapNotNull { name -> runCatching { HomeSection.valueOf(name) }.getOrNull() }
+                .distinct()
+                .let { parsed -> parsed + HomeSection.entries.filterNot { it in parsed } }
+            it[Keys.HOME_SECTION_ORDER] = normalizedHomeOrder.joinToString(",") { it.name }
+            val normalizedNavOrder = dto.navTabOrder
+                .mapNotNull { name -> runCatching { NavTabId.valueOf(name) }.getOrNull() }
+                .distinct()
+                .let { parsed -> parsed + NavTabId.entries.filterNot { it in parsed } }
+            it[Keys.NAV_TAB_ORDER] = normalizedNavOrder.joinToString(",") { it.name }
+            it[Keys.HIDDEN_NAV_TABS] = dto.hiddenNavTabs
+                .mapNotNull { name -> runCatching { NavTabId.valueOf(name) }.getOrNull() }
+                .filter { it != NavTabId.DASHBOARD }
+                .map { it.name }
+                .toSet()
             it[Keys.BIOMETRIC_LOCK_ENABLED] = dto.biometricLockEnabled
+            it[Keys.ONBOARDING_COMPLETED] = dto.onboardingCompleted
             it[Keys.AI_AUTO_EXECUTE_TOOLS] = dto.aiAutoExecuteTools
+            it[Keys.AI_EXPLICIT_CACHING_ENABLED] = dto.aiExplicitCachingEnabled
+            it[Keys.AI_SHOW_TOKEN_USAGE_BADGE] = dto.aiShowTokenUsageBadge
+            it[Keys.AI_LOCAL_FAST_PATH_ENABLED] = dto.aiLocalFastPathEnabled
+            it[Keys.AI_PROACTIVE_PROMPTS_ENABLED] = dto.aiProactivePromptsEnabled
             it[Keys.VOICE_AUTO_SEND] = dto.voiceAutoSend
+            it[Keys.SHOW_FLOATING_GEMINI_PILL] = dto.showFloatingGeminiPill
+            it[Keys.FLOATING_GEMINI_PILL_TRANSPARENT] = dto.floatingGeminiPillTransparent
+            it[Keys.CONFIRM_BEFORE_DELETE] = dto.confirmBeforeDelete
+            it[Keys.LAST_SEEN_VERSION_CODE] = dto.lastSeenVersionCode
             it[Keys.SAVINGS_GOALS] = json.encodeToString(ListSerializer(SavingsGoal.serializer()), dto.savingsGoals)
             dto.customNotificationConfig?.let { cfg ->
                 it[Keys.CUSTOM_NOTIFICATION_CONFIG] =

@@ -1,5 +1,6 @@
 package com.rootlocalghost.finflow.domain.model
 
+import com.rootlocalghost.finflow.data.local.PersistedAiState
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -12,7 +13,7 @@ internal val backupJson = Json {
 
 @Serializable
 data class BackupPayload(
-    val schemaVersion: Int = 6,
+    val schemaVersion: Int = 7,
     val exportedAt: Long = System.currentTimeMillis(),
     val categories: List<BackupCategoryDto>,
     val transactions: List<BackupTransactionDto>,
@@ -23,7 +24,38 @@ data class BackupPayload(
     val debtPayments: List<BackupDebtPaymentDto> = emptyList(),
     val incomeSources: List<BackupIncomeSourceDto> = emptyList(),
     val incomeSourcePayments: List<BackupIncomeSourcePaymentDto> = emptyList(),
-    val recurringBills: List<BackupRecurringBillDto> = emptyList()
+    val recurringBills: List<BackupRecurringBillDto> = emptyList(),
+    val expensePlans: List<BackupExpensePlanDto> = emptyList(),
+    val aiState: PersistedAiState? = null
+)
+
+@Serializable
+data class BackupExpensePlanItemDto(
+    val id: Long = 0L,
+    val planId: Long = 0L,
+    val label: String,
+    val bucket: String = PlanBucket.NEEDS.name,
+    val plannedAmount: Double,
+    val categoryId: Long? = null,
+    val colorHex: Long = 0xFFB8F229L,
+    val sortOrder: Int = 0
+)
+
+@Serializable
+data class BackupExpensePlanDto(
+    val id: Long = 0L,
+    val title: String,
+    val yearMonth: String,
+    val totalBudgetAmount: Double,
+    val sourceNote: String = "",
+    val aiRationale: String = "",
+    val visualMode: String = PlanVisualMode.PIE.name,
+    val isApplied: Boolean = false,
+    val isActive: Boolean = false,
+    val refinementCount: Int = 0,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    val items: List<BackupExpensePlanItemDto> = emptyList()
 )
 
 @Serializable
@@ -144,10 +176,13 @@ data class BackupPreferencesDto(
     val quietHoursEndMinute: Int,
     val monthlyBudgetsEnabled: Boolean = true,
     val useCustomPalette: Boolean = false,
-    val customPrimaryHex: Long = 0xFF0B6E4F,
-    val customSecondaryHex: Long = 0xFF3E6355,
-    val customTertiaryHex: Long = 0xFF2E6173,
-    val harmonizeCategoryColors: Boolean = false,
+    val customPrimaryHex: Long = 0xFFB8F229,
+    val customSecondaryHex: Long = 0xFF3B6300,
+    val customTertiaryHex: Long = 0xFF1E7E34,
+    val harmonizeCategoryColors: Boolean = true,
+    val paletteStyle: PaletteStyle = PaletteStyle.TONAL_SPOT,
+    val fontWeightOffset: Int = 0,
+    val unlockHighRefreshRate: Boolean = true,
     val geminiModelTier: GeminiModelTier = GeminiModelTier.FLASH,
     val selectedGeminiModelId: String = GeminiModelTier.FLASH.modelId,
     val customNotificationConfig: CustomNotificationConfig? = null,
@@ -159,15 +194,94 @@ data class BackupPreferencesDto(
     val balanceCardUseThreeStops: Boolean = false,
     val balanceCardAngleDeg: Float = 135f,
     val homeShowBalanceCard: Boolean = true,
+    val homeShowMoneyStudio: Boolean = true,
+    val homeShowQuickActions: Boolean = true,
     val homeShowQuickMetrics: Boolean = true,
+    val homeShowSafeToSpend: Boolean = true,
+    val homeShowSavingsGoals: Boolean = true,
     val homeShowSmartAdvisory: Boolean = true,
     val homeShowRecurringBills: Boolean = true,
     val homeShowDebtsSummary: Boolean = true,
     val homeShowSpendingChart: Boolean = true,
     val homeShowCashFlowTrend: Boolean = true,
     val homeShowRecentActivity: Boolean = true,
+    val homeSectionOrder: List<String> = HomeSection.entries.map { it.name },
+    val navTabOrder: List<String> = NavTabId.entries.map { it.name },
+    val hiddenNavTabs: Set<String> = emptySet(),
     val savingsGoals: List<SavingsGoal> = emptyList(),
     val biometricLockEnabled: Boolean = false,
+    val onboardingCompleted: Boolean = false,
     val aiAutoExecuteTools: Boolean = false,
-    val voiceAutoSend: Boolean = false
+    val aiExplicitCachingEnabled: Boolean = false,
+    val aiShowTokenUsageBadge: Boolean = true,
+    val aiLocalFastPathEnabled: Boolean = true,
+    val aiProactivePromptsEnabled: Boolean = true,
+    val voiceAutoSend: Boolean = false,
+    val showFloatingGeminiPill: Boolean = true,
+    val floatingGeminiPillTransparent: Boolean = true,
+    val confirmBeforeDelete: Boolean = true,
+    val lastSeenVersionCode: Int = 0
+)
+
+fun UserPreferences.toBackupDto(): BackupPreferencesDto = BackupPreferencesDto(
+    themeMode = themeMode,
+    amoledBlack = amoledBlack,
+    useDynamicColor = useDynamicColor,
+    accentPalette = accentPalette,
+    fontStyle = fontStyle,
+    currencySymbol = currencySymbol,
+    currencyCode = currencyCode,
+    remindersEnabled = remindersEnabled,
+    reminderFrequencyPerDay = reminderFrequencyPerDay,
+    quietHoursStartHour = quietHoursStartHour,
+    quietHoursStartMinute = quietHoursStartMinute,
+    quietHoursEndHour = quietHoursEndHour,
+    quietHoursEndMinute = quietHoursEndMinute,
+    monthlyBudgetsEnabled = monthlyBudgetsEnabled,
+    useCustomPalette = useCustomPalette,
+    customPrimaryHex = customPrimaryHex,
+    customSecondaryHex = customSecondaryHex,
+    customTertiaryHex = customTertiaryHex,
+    harmonizeCategoryColors = harmonizeCategoryColors,
+    paletteStyle = paletteStyle,
+    fontWeightOffset = fontWeightOffset,
+    unlockHighRefreshRate = unlockHighRefreshRate,
+    geminiModelTier = geminiModelTier,
+    selectedGeminiModelId = effectiveGeminiModelId,
+    customNotificationConfig = customNotificationConfig,
+    balanceCardAnimation = balanceCardAnimation,
+    balanceCardGradientPreset = balanceCardGradientPreset,
+    balanceCardColor1Hex = balanceCardColor1Hex,
+    balanceCardColor2Hex = balanceCardColor2Hex,
+    balanceCardColor3Hex = balanceCardColor3Hex,
+    balanceCardUseThreeStops = balanceCardUseThreeStops,
+    balanceCardAngleDeg = balanceCardAngleDeg,
+    homeShowBalanceCard = homeShowBalanceCard,
+    homeShowMoneyStudio = homeShowMoneyStudio,
+    homeShowQuickActions = homeShowQuickActions,
+    homeShowQuickMetrics = homeShowQuickMetrics,
+    homeShowSafeToSpend = homeShowSafeToSpend,
+    homeShowSavingsGoals = homeShowSavingsGoals,
+    homeShowSmartAdvisory = homeShowSmartAdvisory,
+    homeShowRecurringBills = homeShowRecurringBills,
+    homeShowDebtsSummary = homeShowDebtsSummary,
+    homeShowSpendingChart = homeShowSpendingChart,
+    homeShowCashFlowTrend = homeShowCashFlowTrend,
+    homeShowRecentActivity = homeShowRecentActivity,
+    homeSectionOrder = homeSectionOrder.map { it.name },
+    navTabOrder = navTabOrder.map { it.name },
+    hiddenNavTabs = hiddenNavTabs.map { it.name }.toSet(),
+    savingsGoals = savingsGoals,
+    biometricLockEnabled = biometricLockEnabled,
+    onboardingCompleted = onboardingCompleted,
+    aiAutoExecuteTools = aiAutoExecuteTools,
+    aiExplicitCachingEnabled = aiExplicitCachingEnabled,
+    aiShowTokenUsageBadge = aiShowTokenUsageBadge,
+    aiLocalFastPathEnabled = aiLocalFastPathEnabled,
+    aiProactivePromptsEnabled = aiProactivePromptsEnabled,
+    voiceAutoSend = voiceAutoSend,
+    showFloatingGeminiPill = showFloatingGeminiPill,
+    floatingGeminiPillTransparent = floatingGeminiPillTransparent,
+    confirmBeforeDelete = confirmBeforeDelete,
+    lastSeenVersionCode = lastSeenVersionCode
 )
