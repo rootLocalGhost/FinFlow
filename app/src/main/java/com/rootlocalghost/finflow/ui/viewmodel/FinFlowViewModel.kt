@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.rootlocalghost.finflow.BuildConfig
 import com.rootlocalghost.finflow.FinFlowApplication
 import com.rootlocalghost.finflow.data.ai.AiSessionTokenStats
+import com.rootlocalghost.finflow.data.local.AiStateStore
 import com.rootlocalghost.finflow.data.local.LocalAutoBackupManager
 import com.rootlocalghost.finflow.domain.model.ExpensePlan
 import com.rootlocalghost.finflow.domain.model.ExpensePlanItemWithActual
@@ -291,7 +292,8 @@ class FinFlowViewModel(
     private val _selectedMonth = MutableStateFlow(currentYearMonth())
     private val _searchQuery = MutableStateFlow("")
     private val _ledgerFilterType = MutableStateFlow<TransactionType?>(null)
-    private val _aiAdvisoryInsight = MutableStateFlow<String?>(null)
+    private val aiStateStore = AiStateStore.getInstance(application)
+    private val _aiAdvisoryInsight = MutableStateFlow<String?>(aiStateStore.current.smartAdvisoryInsight)
     private val _isAiAdvisoryLoading = MutableStateFlow(false)
     private val _geminiKeyTestStatus = MutableStateFlow<GeminiTestState?>(null)
     private val _isRefreshingGeminiModels = MutableStateFlow(false)
@@ -310,16 +312,47 @@ class FinFlowViewModel(
         context = application,
         repository = repository,
         preferencesDataStore = preferencesDataStore,
-        geminiClient = geminiClient
+        geminiClient = geminiClient,
+        aiStateStore = aiStateStore
     )
     private val _studioVisualMode = MutableStateFlow(PlanVisualMode.PIE)
     private val _studioProactivePrompt = MutableStateFlow<String?>(null)
     private val _studioLoading = MutableStateFlow(false)
     private val _studioError = MutableStateFlow<String?>(null)
     private val _studioLastBadge = MutableStateFlow<String?>(null)
-    private val _studioRecentNotes = MutableStateFlow<List<StudioTurnNote>>(emptyList())
 
     val sessionTokenStats: StateFlow<AiSessionTokenStats> = geminiClient.sessionTokenStats
+
+    val pinnedExpensePlans: StateFlow<List<ExpensePlanWithActuals>> = combine(
+        repository.allExpensePlans,
+        repository.allTransactions,
+        _selectedMonth,
+        aiStateStore.state
+    ) { plans, allTx, selMonth, persistedAi ->
+        val pinnedIds = persistedAi.moneyStudioPinnedPlanIds.toSet()
+        if (pinnedIds.isEmpty()) return@combine emptyList()
+        val (mStart, mEnd) = Formatters.monthRangeMillis(selMonth.year, selMonth.month)
+        val spentByCategory = allTx
+            .filter {
+                it.transaction.timestamp in mStart until mEnd &&
+                    it.transaction.type != TransactionType.INCOME
+            }
+            .groupBy { it.transaction.categoryId }
+            .mapValues { (_, list) -> list.sumOf { it.transaction.amount } }
+        plans.filter { it.id in pinnedIds }.map { p ->
+            ExpensePlanWithActuals(
+                plan = p,
+                items = p.items.map { item ->
+                    val actual = item.categoryId?.let { spentByCategory[it] } ?: 0.0
+                    ExpensePlanItemWithActual(item = item, actualAmount = actual)
+                }
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
 
     val moneyStudioState: StateFlow<MoneyStudioUiState> = combine(
         combine(repository.activeExpensePlan, repository.allTransactions, _selectedMonth) { plan, allTx, selMonth ->
@@ -328,10 +361,10 @@ class FinFlowViewModel(
         combine(_studioVisualMode, _studioProactivePrompt, _studioLoading) { mode, prompt, loading ->
             Triple(mode, prompt, loading)
         },
-        combine(_studioError, _studioLastBadge, _studioRecentNotes) { err, badge, notes ->
-            Triple(err, badge, notes)
+        combine(_studioError, _studioLastBadge, aiStateStore.state) { err, badge, persistedAi ->
+            Triple(err, badge, persistedAi)
         }
-    ) { (plan, allTx, selMonth), (mode, prompt, loading), (err, badge, notes) ->
+    ) { (plan, allTx, selMonth), (mode, prompt, loading), (err, badge, persistedAi) ->
         val planWithActuals = plan?.let { p ->
             val (mStart, mEnd) = Formatters.monthRangeMillis(selMonth.year, selMonth.month)
             val spentByCategory = allTx
@@ -349,14 +382,19 @@ class FinFlowViewModel(
                 }
             )
         }
+        val persistedNotes = persistedAi.moneyStudioNotes.map { n ->
+            StudioTurnNote(isUser = n.isUser, text = n.text, badge = n.badge)
+        }
         MoneyStudioUiState(
             activePlan = planWithActuals,
             selectedVisualMode = mode,
             proactivePromptText = prompt,
             isLoading = loading,
             errorText = err,
-            lastBadge = badge,
-            recentNotes = notes
+            lastBadge = badge ?: persistedAi.moneyStudioNotes.lastOrNull { !it.isUser }?.badge,
+            recentNotes = persistedNotes,
+            pinnedPlanIds = persistedAi.moneyStudioPinnedPlanIds.toSet(),
+            pinnedCards = persistedAi.moneyStudioPinnedCards
         )
     }.stateIn(
         scope = viewModelScope,
@@ -1304,7 +1342,10 @@ class FinFlowViewModel(
                     geminiClient = geminiClient,
                     modelId = modelId
                 )
-                    .onSuccess { text -> _aiAdvisoryInsight.value = text }
+                    .onSuccess { text ->
+                        _aiAdvisoryInsight.value = text
+                        aiStateStore.recordSmartAdvisory(insightMarkdown = text, userPrompt = null)
+                    }
                     .onFailure { err ->
                         _events.emit(
                             UiEvent.ShowMessage(
@@ -1342,7 +1383,10 @@ class FinFlowViewModel(
                     geminiClient = geminiClient,
                     modelId = modelId
                 )
-                    .onSuccess { text -> _aiAdvisoryInsight.value = text }
+                    .onSuccess { text ->
+                        _aiAdvisoryInsight.value = text
+                        aiStateStore.recordSmartAdvisory(insightMarkdown = text, userPrompt = clean)
+                    }
                     .onFailure { err ->
                         _events.emit(
                             UiEvent.ShowMessage(
@@ -1496,6 +1540,10 @@ class FinFlowViewModel(
 
     fun setHomeSectionVisible(section: HomeSection, visible: Boolean) = viewModelScope.launch {
         preferencesDataStore.setHomeSectionVisible(section, visible)
+    }
+
+    fun setHomeSectionOrder(order: List<HomeSection>) = viewModelScope.launch {
+        preferencesDataStore.setHomeSectionOrder(order)
     }
 
     fun applyHomeLayoutPreset(minimal: Boolean) = viewModelScope.launch {
@@ -1679,12 +1727,55 @@ class FinFlowViewModel(
                 currencyCode = prefs.currencyCode
             ).onSuccess { result ->
                 _studioLastBadge.value = result.badge
-                _studioRecentNotes.value = (_studioRecentNotes.value + result.notes).takeLast(6)
             }.onFailure { err ->
                 _studioError.value = err.localizedMessage ?: "Unable to update Money Studio right now."
             }
             _studioLoading.value = false
         }
+    }
+
+    fun sendMoneyStudioAudioPrompt(audioFile: java.io.File, durationSeconds: Int) {
+        if (_studioLoading.value) {
+            audioFile.delete()
+            return
+        }
+        val prefs = uiState.value.preferences
+        viewModelScope.launch {
+            _studioLoading.value = true
+            _studioError.value = null
+            _studioProactivePrompt.value = null
+            moneyStudioController.handleAudioPrompt(
+                audioFile = audioFile,
+                durationSeconds = durationSeconds,
+                currencySymbol = prefs.currencySymbol,
+                currencyCode = prefs.currencyCode
+            ).onSuccess { result ->
+                _studioLastBadge.value = result.badge
+            }.onFailure { err ->
+                _studioError.value = err.localizedMessage ?: "Unable to process voice prompt right now."
+            }
+            _studioLoading.value = false
+        }
+    }
+
+    fun togglePinExpensePlan(planId: Long) = viewModelScope.launch {
+        val alreadyPinned = planId in aiStateStore.current.moneyStudioPinnedPlanIds
+        aiStateStore.setPlanPinned(planId, !alreadyPinned)
+        _events.emit(
+            UiEvent.ShowMessage(
+                if (!alreadyPinned) "Pinned plan to Home" else "Unpinned plan from Home"
+            )
+        )
+    }
+
+    fun pinStudioCard(title: String, markdown: String) = viewModelScope.launch {
+        aiStateStore.pinStudioCard(title, markdown)
+        _events.emit(UiEvent.ShowMessage("Pinned insight to Home"))
+    }
+
+    fun unpinStudioCard(cardId: String) = viewModelScope.launch {
+        aiStateStore.unpinStudioCard(cardId)
+        _events.emit(UiEvent.ShowMessage("Unpinned insight from Home"))
     }
 
     fun applyExpensePlan(planId: Long) = viewModelScope.launch {
@@ -1699,6 +1790,7 @@ class FinFlowViewModel(
 
     fun deleteExpensePlan(planId: Long) = viewModelScope.launch {
         repository.deleteExpensePlan(planId)
+        aiStateStore.setPlanPinned(planId, false)
         moneyStudioController.resetHistory()
         _events.emit(UiEvent.ShowMessage("Removed expense plan"))
     }

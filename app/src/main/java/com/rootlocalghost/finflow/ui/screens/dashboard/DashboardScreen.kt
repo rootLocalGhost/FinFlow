@@ -80,7 +80,10 @@ import androidx.compose.ui.unit.dp
 import com.rootlocalghost.finflow.R
 import com.rootlocalghost.finflow.domain.model.Category
 import com.rootlocalghost.finflow.domain.model.DebtDirection
+import com.rootlocalghost.finflow.domain.model.ExpensePlanWithActuals
+import com.rootlocalghost.finflow.domain.model.HomeSection
 import com.rootlocalghost.finflow.domain.model.MonthlyCashFlowPoint
+import java.io.File
 import com.rootlocalghost.finflow.domain.model.PayoffTimingRecommendation
 import com.rootlocalghost.finflow.domain.model.SavingsGoal
 import com.rootlocalghost.finflow.domain.model.Transaction
@@ -99,6 +102,7 @@ import com.rootlocalghost.finflow.ui.components.InteractiveCategoryDonutChart
 import com.rootlocalghost.finflow.domain.model.PlanVisualMode
 import com.rootlocalghost.finflow.ui.components.MoneyStudioHomeCard
 import com.rootlocalghost.finflow.ui.components.MoneyStudioUiState
+import com.rootlocalghost.finflow.ui.components.PinnedStudioArtifactsSection
 import com.rootlocalghost.finflow.ui.components.MonthSelectorBar
 import com.rootlocalghost.finflow.ui.components.SafeToSpendPulseCard
 import com.rootlocalghost.finflow.ui.components.SavingsGoalsCard
@@ -153,12 +157,16 @@ fun DashboardScreen(
     onContributeSavingsGoal: (goalId: Long, amount: Double, alsoLogSavingsTx: Boolean) -> Unit = { _, _, _ -> },
     onDeleteSavingsGoal: (Long) -> Unit = {},
     moneyStudioState: MoneyStudioUiState = MoneyStudioUiState(),
+    pinnedExpensePlans: List<ExpensePlanWithActuals> = emptyList(),
     onSendMoneyStudioPrompt: (String) -> Unit = {},
+    onSendMoneyStudioAudioPrompt: (File, Int) -> Unit = { _, _ -> },
     onSelectMoneyStudioVisualMode: (PlanVisualMode) -> Unit = {},
     onApplyExpensePlan: (Long) -> Unit = {},
     onDeleteExpensePlan: (Long) -> Unit = {},
+    onTogglePinExpensePlan: (Long) -> Unit = {},
+    onPinStudioCard: (String, String) -> Unit = { _, _ -> },
+    onUnpinStudioCard: (String) -> Unit = {},
     onDismissProactiveMoneyPrompt: () -> Unit = {},
-    onOpenCasualChat: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val prefs = uiState.preferences
@@ -292,6 +300,25 @@ fun DashboardScreen(
                 }
             }
 
+            // Pinned Money Studio Artifacts stay visible outside Money Studio
+            if (pinnedExpensePlans.isNotEmpty() || moneyStudioState.pinnedCards.isNotEmpty()) {
+                item(key = "pinned_studio_artifacts") {
+                    PinnedStudioArtifactsSection(
+                        pinnedPlans = pinnedExpensePlans,
+                        pinnedCards = moneyStudioState.pinnedCards,
+                        currencySymbol = currency,
+                        isLoading = moneyStudioState.isLoading,
+                        onUnpinPlan = onTogglePinExpensePlan,
+                        onUnpinCard = onUnpinStudioCard,
+                        onModifyPrompt = onSendMoneyStudioPrompt
+                    )
+                }
+            }
+
+            // Render all Home sections strictly in the user's configured order
+            prefs.homeSectionOrder.forEach { section ->
+                when (section) {
+            HomeSection.BALANCE_CARD ->
             // Customizable Expressive Hero Balance Card
             if (prefs.homeShowBalanceCard) {
                 item {
@@ -312,6 +339,7 @@ fun DashboardScreen(
                 }
             }
 
+            HomeSection.MONEY_STUDIO ->
             // Interactive Home Money Studio (Plans, Pie/Bar Charts, Table, Multi-Turn Replies)
             if (prefs.homeShowMoneyStudio) {
                 item {
@@ -320,15 +348,18 @@ fun DashboardScreen(
                         currencySymbol = currency,
                         showTokenBadge = prefs.aiShowTokenUsageBadge,
                         onSendPrompt = onSendMoneyStudioPrompt,
+                        onSendAudioPrompt = onSendMoneyStudioAudioPrompt,
                         onSelectVisualMode = onSelectMoneyStudioVisualMode,
                         onApplyPlan = onApplyExpensePlan,
                         onDeletePlan = onDeleteExpensePlan,
-                        onDismissProactivePrompt = onDismissProactiveMoneyPrompt,
-                        onOpenFullChat = onOpenCasualChat
+                        onTogglePinPlan = onTogglePinExpensePlan,
+                        onPinNoteCard = onPinStudioCard,
+                        onDismissProactivePrompt = onDismissProactiveMoneyPrompt
                     )
                 }
             }
 
+            HomeSection.QUICK_ACTIONS ->
             // Expressive Quick Action Strip
             if (prefs.homeShowQuickActions) {
                 item {
@@ -379,6 +410,7 @@ fun DashboardScreen(
             }
             }
 
+            HomeSection.QUICK_METRICS ->
             // 2x2 Expressive Bento Metric Grid: Income / Expense / Savings / Debts
             if (prefs.homeShowQuickMetrics) {
                 item {
@@ -452,6 +484,7 @@ fun DashboardScreen(
                 }
             }
 
+            HomeSection.SAFE_TO_SPEND ->
             // Daily Safe-to-Spend & Monthly Pace Pulse Card
             if (prefs.homeShowSafeToSpend) {
                 item {
@@ -464,6 +497,7 @@ fun DashboardScreen(
                 }
             }
 
+            HomeSection.SAVINGS_GOALS ->
             // Savings Goals / Envelopes
             if (prefs.homeShowSavingsGoals) {
                 item {
@@ -477,6 +511,7 @@ fun DashboardScreen(
                 }
             }
 
+            HomeSection.SMART_ADVISORY ->
             // Smart Financial Advisory & Debt Payoff Card
             if (prefs.homeShowSmartAdvisory) {
                 item {
@@ -793,6 +828,7 @@ fun DashboardScreen(
             }
 
             // Optional Monthly Category Budget Progress & Nearing-Limit Alerts
+            HomeSection.MONTHLY_BUDGETS ->
             if (prefs.monthlyBudgetsEnabled) {
                 item {
                     DashboardBudgetLimitsCard(
@@ -807,6 +843,7 @@ fun DashboardScreen(
             }
 
             // Recurring Bills Quick-Access Card
+            HomeSection.RECURRING_BILLS ->
             if (prefs.homeShowRecurringBills) {
                 item {
                     val activeBills = uiState.recurringBills.filter { it.bill.isActive }
@@ -875,6 +912,7 @@ fun DashboardScreen(
             }
 
             // Debts & Balances Summary Section (Owed to You vs You Owe)
+            HomeSection.DEBTS_SUMMARY ->
             if (prefs.homeShowDebtsSummary) {
                 item {
                     val netBalance = uiState.netDebtBalance
@@ -1082,6 +1120,7 @@ fun DashboardScreen(
             }
 
             // Spending Breakdown Donut Card with Interactive Tap Drill-Down
+            HomeSection.SPENDING_CHART ->
             if (prefs.homeShowSpendingChart) {
                 item {
                     val drillDownItems = remember(selectedDonutCategory, uiState.monthTransactions) {
@@ -1194,6 +1233,7 @@ fun DashboardScreen(
             }
 
             // Monthly Cash-Flow Trend Card with Interactive Bar Tap Drill-Down
+            HomeSection.CASH_FLOW_TREND ->
             if (prefs.homeShowCashFlowTrend) {
                 item {
                     val hasTrendData = remember(uiState.cashFlowTrend) {
@@ -1288,6 +1328,7 @@ fun DashboardScreen(
             }
             }
 
+            HomeSection.RECENT_ACTIVITY ->
             // Recent Transactions Section Header & Items
             if (prefs.homeShowRecentActivity) {
                 item {
@@ -1354,6 +1395,8 @@ fun DashboardScreen(
                             )
                         )
                     }
+                }
+            }
                 }
             }
         }

@@ -376,6 +376,7 @@ private fun MainAdaptiveShell(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val moneyStudioState by viewModel.moneyStudioState.collectAsStateWithLifecycle()
+    val pinnedExpensePlans by viewModel.pinnedExpensePlans.collectAsStateWithLifecycle()
     val sessionTokenStats by viewModel.sessionTokenStats.collectAsStateWithLifecycle()
     val application = LocalContext.current.applicationContext as FinFlowApplication
     val chatViewModel: FinFlowChatViewModel = viewModel(
@@ -649,12 +650,16 @@ private fun MainAdaptiveShell(
                                 onContributeSavingsGoal = viewModel::contributeToSavingsGoal,
                                 onDeleteSavingsGoal = viewModel::deleteSavingsGoal,
                                 moneyStudioState = moneyStudioState,
+                                pinnedExpensePlans = pinnedExpensePlans,
                                 onSendMoneyStudioPrompt = viewModel::sendMoneyStudioPrompt,
+                                onSendMoneyStudioAudioPrompt = viewModel::sendMoneyStudioAudioPrompt,
                                 onSelectMoneyStudioVisualMode = viewModel::selectMoneyStudioVisualMode,
                                 onApplyExpensePlan = viewModel::applyExpensePlan,
                                 onDeleteExpensePlan = viewModel::deleteExpensePlan,
-                                onDismissProactiveMoneyPrompt = viewModel::dismissProactiveMoneyPrompt,
-                                onOpenCasualChat = { navController.navigate(AssistantRoute) }
+                                onTogglePinExpensePlan = viewModel::togglePinExpensePlan,
+                                onPinStudioCard = viewModel::pinStudioCard,
+                                onUnpinStudioCard = viewModel::unpinStudioCard,
+                                onDismissProactiveMoneyPrompt = viewModel::dismissProactiveMoneyPrompt
                             )
                         }
                         composable<AnalyticsRoute> {
@@ -831,6 +836,7 @@ private fun MainAdaptiveShell(
                                 onSetBalanceCardAnimation = viewModel::setBalanceCardAnimation,
                                 onSetBalanceCardGradientPreset = viewModel::setBalanceCardGradientPreset,
                                 onSetHomeSectionVisible = viewModel::setHomeSectionVisible,
+                                onSetHomeSectionOrder = viewModel::setHomeSectionOrder,
                                 onApplyHomeLayoutPreset = viewModel::applyHomeLayoutPreset,
                                 onSetConfirmBeforeDelete = viewModel::setConfirmBeforeDelete,
                                 onNavigateBack = { navController.popBackStack() }

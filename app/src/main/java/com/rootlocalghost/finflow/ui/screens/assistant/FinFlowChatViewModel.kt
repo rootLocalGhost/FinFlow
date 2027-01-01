@@ -11,6 +11,9 @@ import com.rootlocalghost.finflow.data.ai.AiTokenUsage
 import com.rootlocalghost.finflow.data.ai.ByokGeminiClient
 import com.rootlocalghost.finflow.data.ai.GeminiFunctionCall
 import com.rootlocalghost.finflow.data.ai.GeminiToolTurnOutcome
+import com.rootlocalghost.finflow.data.local.AiStateStore
+import com.rootlocalghost.finflow.data.local.PersistedChatAttachment
+import com.rootlocalghost.finflow.data.local.PersistedChatMessage
 import com.rootlocalghost.finflow.data.preferences.PreferencesDataStore
 import com.rootlocalghost.finflow.data.repository.FinanceRepository
 import com.rootlocalghost.finflow.domain.ai.AiIntentRouter
@@ -43,11 +46,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -636,12 +643,77 @@ class FinFlowChatViewModel(
         }
     )
 
+    private val aiStateStore: AiStateStore? = appContext?.let { AiStateStore.getInstance(it) }
+    private val historyJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private var chatHistory: List<JsonObject> = emptyList()
 
     private val _uiState = MutableStateFlow(FinFlowChatUiState())
     val uiState: StateFlow<FinFlowChatUiState> = _uiState.asStateFlow()
 
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    private fun startChatPersistence() {
+        val store = aiStateStore ?: return
+        // Hydrate saved conversation and model turn history on startup.
+        val saved = store.current
+        if (saved.chatMessages.isNotEmpty()) {
+            val restoredMessages = saved.chatMessages.map { msg ->
+                ChatMessage(
+                    id = msg.id,
+                    isUser = msg.isUser,
+                    text = msg.text,
+                    timestamp = msg.timestamp,
+                    isStreaming = false,
+                    executedActions = msg.executedActions,
+                    attachments = msg.attachments.map { att ->
+                        val kind = runCatching { AttachmentKind.valueOf(att.kindName) }
+                            .getOrDefault(AttachmentKind.DOCUMENT)
+                        ChatAttachmentBadge(att.displayName, kind, att.sizeLabel)
+                    },
+                    metaBadge = msg.metaBadge
+                )
+            }
+            chatHistory = runCatching {
+                historyJson.decodeFromString(ListSerializer(JsonObject.serializer()), saved.chatHistoryJson)
+            }.getOrDefault(emptyList())
+            _uiState.update { it.copy(messages = restoredMessages) }
+        }
+
+        // Persist completed message lists whenever the user sends/receives messages.
+        viewModelScope.launch {
+            _uiState
+                .debounce(400L)
+                .distinctUntilChanged { old, new ->
+                    old.messages == new.messages && old.status == new.status
+                }
+                .collect { state ->
+                    if (state.status is ChatStatus.Streaming || state.messages.any { it.isStreaming }) {
+                        return@collect
+                    }
+                    val persistedMsgs = state.messages
+                        .filter { it.text.isNotBlank() || it.attachments.isNotEmpty() || it.executedActions.isNotEmpty() }
+                        .map { msg ->
+                            PersistedChatMessage(
+                                id = msg.id,
+                                isUser = msg.isUser,
+                                text = msg.text,
+                                timestamp = msg.timestamp,
+                                executedActions = msg.executedActions,
+                                attachments = msg.attachments.map { att ->
+                                    PersistedChatAttachment(att.displayName, att.kind.name, att.sizeLabel)
+                                },
+                                metaBadge = msg.metaBadge
+                            )
+                        }
+                    val encodedHistory = runCatching {
+                        historyJson.encodeToString(ListSerializer(JsonObject.serializer()), chatHistory)
+                    }.getOrDefault("[]")
+                    store.updateChat(persistedMsgs, encodedHistory)
+                }
+        }
+    }
+
     init {
+        startChatPersistence()
         viewModelScope.launch {
             combine(
                 keyVault.keyStatusFlow,
@@ -2145,6 +2217,9 @@ class FinFlowChatViewModel(
                 selectedModelId = state.selectedModelId,
                 selectedModelLabel = state.selectedModelLabel
             )
+        }
+        viewModelScope.launch {
+            aiStateStore?.updateChat(emptyList(), "[]")
         }
     }
 

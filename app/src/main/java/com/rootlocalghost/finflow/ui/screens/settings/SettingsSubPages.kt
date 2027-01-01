@@ -773,6 +773,7 @@ fun NavigationSettingsScreen(
     onSetBalanceCardAnimation: (BalanceCardAnimation) -> Unit,
     onSetBalanceCardGradientPreset: (BalanceCardGradientPreset) -> Unit,
     onSetHomeSectionVisible: (HomeSection, Boolean) -> Unit,
+    onSetHomeSectionOrder: (List<HomeSection>) -> Unit = {},
     onApplyHomeLayoutPreset: (Boolean) -> Unit = {},
     onSetConfirmBeforeDelete: (Boolean) -> Unit = {},
     onNavigateBack: () -> Unit
@@ -948,7 +949,7 @@ fun NavigationSettingsScreen(
             }
         }
 
-        SettingsGroupCard(title = "Dashboard Sections") {
+        SettingsGroupCard(title = "Dashboard Sections (Hold & Drag)") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -968,32 +969,123 @@ fun NavigationSettingsScreen(
                     Text("Show All", maxLines = 1)
                 }
             }
-            HomeSection.entries.forEach { section ->
-                val checked = when (section) {
-                    HomeSection.BALANCE_CARD -> preferences.homeShowBalanceCard
-                    HomeSection.MONEY_STUDIO -> preferences.homeShowMoneyStudio
-                    HomeSection.QUICK_ACTIONS -> preferences.homeShowQuickActions
-                    HomeSection.QUICK_METRICS -> preferences.homeShowQuickMetrics
-                    HomeSection.SAFE_TO_SPEND -> preferences.homeShowSafeToSpend
-                    HomeSection.SAVINGS_GOALS -> preferences.homeShowSavingsGoals
-                    HomeSection.SMART_ADVISORY -> preferences.homeShowSmartAdvisory
-                    HomeSection.MONTHLY_BUDGETS -> preferences.monthlyBudgetsEnabled
-                    HomeSection.RECURRING_BILLS -> preferences.homeShowRecurringBills
-                    HomeSection.DEBTS_SUMMARY -> preferences.homeShowDebtsSummary
-                    HomeSection.SPENDING_CHART -> preferences.homeShowSpendingChart
-                    HomeSection.CASH_FLOW_TREND -> preferences.homeShowCashFlowTrend
-                    HomeSection.RECENT_ACTIVITY -> preferences.homeShowRecentActivity
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(section.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                        Text(section.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val density = LocalDensity.current
+            val rowStepPx = with(density) { 64.dp.toPx() }
+            var draggingSectionIdx by remember { mutableStateOf<Int?>(null) }
+            var sectionDragOffsetY by remember { mutableFloatStateOf(0f) }
+            var workingSectionOrder by remember(preferences.homeSectionOrder) {
+                mutableStateOf(preferences.homeSectionOrder)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                workingSectionOrder.forEachIndexed { idx, section ->
+                    val checked = when (section) {
+                        HomeSection.BALANCE_CARD -> preferences.homeShowBalanceCard
+                        HomeSection.MONEY_STUDIO -> preferences.homeShowMoneyStudio
+                        HomeSection.QUICK_ACTIONS -> preferences.homeShowQuickActions
+                        HomeSection.QUICK_METRICS -> preferences.homeShowQuickMetrics
+                        HomeSection.SAFE_TO_SPEND -> preferences.homeShowSafeToSpend
+                        HomeSection.SAVINGS_GOALS -> preferences.homeShowSavingsGoals
+                        HomeSection.SMART_ADVISORY -> preferences.homeShowSmartAdvisory
+                        HomeSection.MONTHLY_BUDGETS -> preferences.monthlyBudgetsEnabled
+                        HomeSection.RECURRING_BILLS -> preferences.homeShowRecurringBills
+                        HomeSection.DEBTS_SUMMARY -> preferences.homeShowDebtsSummary
+                        HomeSection.SPENDING_CHART -> preferences.homeShowSpendingChart
+                        HomeSection.CASH_FLOW_TREND -> preferences.homeShowCashFlowTrend
+                        HomeSection.RECENT_ACTIVITY -> preferences.homeShowRecentActivity
                     }
-                    ExpressiveSwitch(checked = checked, onCheckedChange = { onSetHomeSectionVisible(section, it) })
+                    val isDragging = draggingSectionIdx == idx
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isDragging) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        tonalElevation = if (isDragging) 6.dp else 0.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .zIndex(if (isDragging) 10f else 0f)
+                            .graphicsLayer {
+                                translationY = if (isDragging) sectionDragOffsetY else 0f
+                                scaleX = if (isDragging) 1.02f else 1f
+                                scaleY = if (isDragging) 1.02f else 1f
+                            }
+                            .pointerInput(workingSectionOrder.size) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        draggingSectionIdx = workingSectionOrder.indexOf(section)
+                                        sectionDragOffsetY = 0f
+                                    },
+                                    onDragEnd = {
+                                        val finalOrder = workingSectionOrder
+                                        draggingSectionIdx = null
+                                        sectionDragOffsetY = 0f
+                                        onSetHomeSectionOrder(finalOrder)
+                                    },
+                                    onDragCancel = {
+                                        draggingSectionIdx = null
+                                        sectionDragOffsetY = 0f
+                                        workingSectionOrder = preferences.homeSectionOrder
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        val currentIdx = draggingSectionIdx ?: return@detectDragGesturesAfterLongPress
+                                        sectionDragOffsetY += dragAmount.y
+                                        val deltaSlots = (sectionDragOffsetY / rowStepPx).toInt()
+                                        val targetIdx = (currentIdx + deltaSlots).coerceIn(0, workingSectionOrder.lastIndex)
+                                        if (targetIdx != currentIdx) {
+                                            val updated = workingSectionOrder.toMutableList()
+                                            val moved = updated.removeAt(currentIdx)
+                                            updated.add(targetIdx, moved)
+                                            workingSectionOrder = updated
+                                            draggingSectionIdx = targetIdx
+                                            sectionDragOffsetY -= deltaSlots * rowStepPx
+                                        }
+                                    }
+                                )
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DragHandle,
+                                contentDescription = "Hold and drag to reorder ${section.title}",
+                                tint = if (isDragging) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                            Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                                Text(
+                                    section.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isDragging) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                )
+                                Text(
+                                    section.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isDragging) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                            ExpressiveSwitch(checked = checked, onCheckedChange = { onSetHomeSectionVisible(section, it) })
+                        }
+                    }
                 }
             }
         }
