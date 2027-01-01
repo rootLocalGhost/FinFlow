@@ -9,6 +9,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.rootlocalghost.finflow.data.local.converter.RoomConverters
+import com.rootlocalghost.finflow.data.local.dao.AiHistoryDao
 import com.rootlocalghost.finflow.data.local.dao.BalanceAdjustmentDao
 import com.rootlocalghost.finflow.data.local.dao.BudgetAlertStateDao
 import com.rootlocalghost.finflow.data.local.dao.BudgetDao
@@ -19,6 +20,10 @@ import com.rootlocalghost.finflow.data.local.dao.ExpensePlanDao
 import com.rootlocalghost.finflow.data.local.dao.IncomeSourceDao
 import com.rootlocalghost.finflow.data.local.dao.RecurringBillDao
 import com.rootlocalghost.finflow.data.local.dao.TransactionDao
+import com.rootlocalghost.finflow.data.local.dao.WalletDao
+import com.rootlocalghost.finflow.data.local.entity.AiChatMessageEntity
+import com.rootlocalghost.finflow.data.local.entity.AiMemoryFactEntity
+import com.rootlocalghost.finflow.data.local.entity.AiPinnedCardEntity
 import com.rootlocalghost.finflow.data.local.entity.BalanceAdjustmentEntity
 import com.rootlocalghost.finflow.data.local.entity.Budget
 import com.rootlocalghost.finflow.data.local.entity.BudgetAlertStateEntity
@@ -31,6 +36,8 @@ import com.rootlocalghost.finflow.data.local.entity.IncomeSourceEntity
 import com.rootlocalghost.finflow.data.local.entity.IncomeSourcePaymentEntity
 import com.rootlocalghost.finflow.data.local.entity.RecurringBillEntity
 import com.rootlocalghost.finflow.data.local.entity.TransactionEntity
+import com.rootlocalghost.finflow.data.local.entity.WalletEntity
+import com.rootlocalghost.finflow.data.local.entity.WalletTransferEntity
 import com.rootlocalghost.finflow.domain.model.TransactionType
 import com.rootlocalghost.finflow.domain.util.SqliteBackupValidator
 import kotlinx.coroutines.CoroutineScope
@@ -51,9 +58,14 @@ import java.io.File
         RecurringBillEntity::class,
         BudgetAlertStateEntity::class,
         ExpensePlanEntity::class,
-        ExpensePlanItemEntity::class
+        ExpensePlanItemEntity::class,
+        WalletEntity::class,
+        WalletTransferEntity::class,
+        AiMemoryFactEntity::class,
+        AiChatMessageEntity::class,
+        AiPinnedCardEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
@@ -69,6 +81,8 @@ abstract class FinFlowDatabase : RoomDatabase() {
     abstract fun recurringBillDao(): RecurringBillDao
     abstract fun budgetAlertStateDao(): BudgetAlertStateDao
     abstract fun expensePlanDao(): ExpensePlanDao
+    abstract fun walletDao(): WalletDao
+    abstract fun aiHistoryDao(): AiHistoryDao
 
     fun checkpointWal() {
         val db = openHelper.writableDatabase
@@ -371,6 +385,90 @@ abstract class FinFlowDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `wallets` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `initialBalance` REAL NOT NULL,
+                        `colorHex` INTEGER NOT NULL,
+                        `iconKey` TEXT NOT NULL,
+                        `isDefault` INTEGER NOT NULL,
+                        `isArchived` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_wallets_isDefault` ON `wallets` (`isDefault`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_wallets_isArchived` ON `wallets` (`isArchived`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `wallet_transfers` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `fromWalletId` INTEGER NOT NULL,
+                        `toWalletId` INTEGER NOT NULL,
+                        `amount` REAL NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        FOREIGN KEY(`fromWalletId`) REFERENCES `wallets`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                        FOREIGN KEY(`toWalletId`) REFERENCES `wallets`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_wallet_transfers_fromWalletId` ON `wallet_transfers` (`fromWalletId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_wallet_transfers_toWalletId` ON `wallet_transfers` (`toWalletId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_wallet_transfers_timestamp` ON `wallet_transfers` (`timestamp`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_memory_facts` (
+                        `id` TEXT NOT NULL,
+                        `text` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_memory_facts_category` ON `ai_memory_facts` (`category`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_memory_facts_createdAt` ON `ai_memory_facts` (`createdAt`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_chat_messages` (
+                        `id` TEXT NOT NULL,
+                        `isUser` INTEGER NOT NULL,
+                        `text` TEXT NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        `executedActionsJson` TEXT NOT NULL,
+                        `metaBadge` TEXT,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_chat_messages_timestamp` ON `ai_chat_messages` (`timestamp`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_pinned_cards` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `markdown` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_pinned_cards_updatedAt` ON `ai_pinned_cards` (`updatedAt`)")
+            }
+        }
+
         val DefaultCategories: List<CategoryEntity> = listOf(
             // Expenses (distinct non-overlapping set)
             CategoryEntity(name = "Food & Dining", iconKey = "restaurant", colorHex = 0xFFE06D53, type = TransactionType.EXPENSE, isDefault = true),
@@ -477,7 +575,8 @@ abstract class FinFlowDatabase : RoomDatabase() {
                     MIGRATION_3_4,
                     MIGRATION_4_5,
                     MIGRATION_5_6,
-                    MIGRATION_6_7
+                    MIGRATION_6_7,
+                    MIGRATION_7_8
                 )
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
