@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
+import com.rootlocalghost.finflow.data.ai.AiSessionTokenStats
 import com.rootlocalghost.finflow.data.local.LocalAutoBackupManager
 import com.rootlocalghost.finflow.ui.theme.JetBrainsMonoFamily
 import java.io.File
@@ -529,6 +530,12 @@ fun AiSettingsScreen(
     onSetSelectedGeminiModelId: (String) -> Unit,
     onSetVoiceAutoSend: (Boolean) -> Unit,
     onSetAiAutoExecuteTools: (Boolean) -> Unit,
+    sessionTokenStats: AiSessionTokenStats = AiSessionTokenStats(),
+    onSetAiExplicitCachingEnabled: (Boolean) -> Unit = {},
+    onSetAiShowTokenUsageBadge: (Boolean) -> Unit = {},
+    onSetAiLocalFastPathEnabled: (Boolean) -> Unit = {},
+    onSetAiProactivePromptsEnabled: (Boolean) -> Unit = {},
+    onSetHomeShowMoneyStudio: (Boolean) -> Unit = {},
     onNavigateBack: () -> Unit
 ) {
     var keyDraft by remember { mutableStateOf("") }
@@ -677,6 +684,68 @@ fun AiSettingsScreen(
             checked = preferences.aiAutoExecuteTools,
             onCheckedChange = onSetAiAutoExecuteTools
         )
+
+        SettingsGroupCard(title = "Smart AI & Caching") {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Session Token Savings",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = "${sessionTokenStats.totalTokens} tokens · ${sessionTokenStats.cacheHitPercent}% cached · ${sessionTokenStats.localFastPathCount} local (0 tok)",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFamily
+                            ),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+            }
+            SettingsSwitchRow(
+                title = "Local Fast-Path (0 Tokens)",
+                subtitle = "Run settings & balance commands instantly offline",
+                checked = preferences.aiLocalFastPathEnabled,
+                onCheckedChange = onSetAiLocalFastPathEnabled
+            )
+            SettingsSwitchRow(
+                title = "Explicit Context Caching",
+                subtitle = "Use cachedContents on large sessions (implicit prefix caching is always ON)",
+                checked = preferences.aiExplicitCachingEnabled,
+                onCheckedChange = onSetAiExplicitCachingEnabled
+            )
+            SettingsSwitchRow(
+                title = "Proactive Money Prompts",
+                subtitle = "Ask what to do after income & check in on spending",
+                checked = preferences.aiProactivePromptsEnabled,
+                onCheckedChange = onSetAiProactivePromptsEnabled
+            )
+            SettingsSwitchRow(
+                title = "Home Money Studio Card",
+                subtitle = "Show interactive plans, charts & table on Home",
+                checked = preferences.homeShowMoneyStudio,
+                onCheckedChange = onSetHomeShowMoneyStudio
+            )
+            SettingsSwitchRow(
+                title = "Show Token & Cache Badges",
+                subtitle = "Display tokens & cache hit % on replies",
+                checked = preferences.aiShowTokenUsageBadge,
+                onCheckedChange = onSetAiShowTokenUsageBadge
+            )
+        }
     }
 }
 

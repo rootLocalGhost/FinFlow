@@ -1564,6 +1564,17 @@ private fun ChatMessageBubble(
                 }
             }
 
+            if (!message.isUser && !message.metaBadge.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = message.metaBadge,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = com.rootlocalghost.finflow.ui.theme.JetBrainsMonoFamily
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             if (message.executedActions.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 FlowRow(

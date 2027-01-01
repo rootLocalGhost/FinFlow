@@ -7,11 +7,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.rootlocalghost.finflow.FinFlowApplication
+import com.rootlocalghost.finflow.data.ai.AiTokenUsage
 import com.rootlocalghost.finflow.data.ai.ByokGeminiClient
 import com.rootlocalghost.finflow.data.ai.GeminiFunctionCall
 import com.rootlocalghost.finflow.data.ai.GeminiToolTurnOutcome
 import com.rootlocalghost.finflow.data.preferences.PreferencesDataStore
 import com.rootlocalghost.finflow.data.repository.FinanceRepository
+import com.rootlocalghost.finflow.domain.ai.AiIntentRouter
+import com.rootlocalghost.finflow.domain.ai.AiToolScope
+import com.rootlocalghost.finflow.domain.ai.FinFlowAiToolRegistry
+import com.rootlocalghost.finflow.domain.ai.LocalCommandFastPath
+import com.rootlocalghost.finflow.domain.ai.LocalFastPathAction
+import com.rootlocalghost.finflow.domain.ai.TokenSavingsFormatter
 import com.rootlocalghost.finflow.domain.model.AppFontStyle
 import com.rootlocalghost.finflow.domain.model.Category
 import com.rootlocalghost.finflow.domain.model.CategoryBudget
@@ -105,7 +112,8 @@ data class ChatMessage(
     val isStreaming: Boolean = false,
     val executedActions: List<String> = emptyList(),
     val attachments: List<ChatAttachmentBadge> = emptyList(),
-    val pendingConfirmation: PendingToolConfirmationState? = null
+    val pendingConfirmation: PendingToolConfirmationState? = null,
+    val metaBadge: String? = null
 )
 
 sealed interface ChatStatus {
@@ -137,7 +145,8 @@ class FinFlowChatViewModel(
     private val repository: FinanceRepository,
     private val geminiClient: ByokGeminiClient,
     private val keyVault: TinkGeminiKeyVault,
-    private val preferencesDataStore: PreferencesDataStore
+    private val preferencesDataStore: PreferencesDataStore,
+    private val appContext: Context? = null
 ) : ViewModel() {
 
     private val writeToolsRequiringConfirmation = setOf(
@@ -158,7 +167,10 @@ class FinFlowChatViewModel(
         "delete_income_source",
         "create_category",
         "update_app_settings"
-    )
+    ) + FinFlowAiToolRegistry.expandedWriteToolsRequiringConfirmation
+
+    private var activeTurnScope: AiToolScope = AiToolScope.FULL
+    private var lastTurnTokenUsage: AiTokenUsage = AiTokenUsage()
 
     private val functionDeclarations: List<JsonObject> = listOf(
         buildJsonObject {
@@ -806,22 +818,28 @@ class FinFlowChatViewModel(
             }
 
             try {
+                val prefs = preferencesDataStore.getPreferencesOnce()
+                val dateIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
                 val promptWithContext = """
-                    [Live App Context]
-                    $liveFinancialSnapshot
-
-                    [Voice Message Instruction]
-                    Listen carefully to the attached spoken voice clip. Auto-detect the spoken language (e.g., Bangla / বাংলা, Banglish, English, or any other language), understand the user's question or transaction/budget/debt command, and respond naturally in the exact same language they spoke. If they asked to log a transaction, adjust balance, or record a debt payment, invoke the matching tool.
+                    [Today: $dateIso | Currency: ${prefs.currencyCode} $currencySymbol]
+                    Listen carefully to the attached spoken voice clip. Auto-detect the spoken language (e.g., Bangla / বাংলা, Banglish, English, or any other language). If it is a settings command, call only update_app_settings/manage_custom_reminder and do NOT inspect finances. If it asks about finances, call read tools first (get_financial_overview, get_next_month_projection, get_spending_history, get_debts_and_bills). For multiple logged items use batch_log_transactions. For expense plans use generate_expense_plan or update_expense_plan. Reply naturally in the exact same language they spoke.
                 """.trimIndent()
+
+                activeTurnScope = AiToolScope.FULL
+                val allTools = functionDeclarations + FinFlowAiToolRegistry.buildExpandedDeclarations()
+                val systemPrompt = FinFlowAiToolRegistry.buildSystemInstruction(AiToolScope.FULL)
+                chatHistory = TokenSavingsFormatter.compactHistory(chatHistory)
 
                 val outcome = withTimeout(75_000L) {
                     geminiClient.startMultimodalChatTurn(
                         history = chatHistory,
                         userTurnText = promptWithContext,
                         attachments = listOf(attachment),
-                        systemInstruction = buildSystemInstruction(),
-                        functionDeclarations = functionDeclarations,
+                        systemInstruction = systemPrompt,
+                        functionDeclarations = allTools,
                         modelId = _uiState.value.selectedModelId,
+                        useExplicitCaching = prefs.aiExplicitCachingEnabled,
+                        cacheKeyTag = "chat_FULL_${repository.currentDbRevision}",
                         requiresConfirmation = { toolName -> !_uiState.value.aiAutoExecuteTools && toolName in writeToolsRequiringConfirmation },
                         immediateToolExecutor = { name, args ->
                             executeImmediateToolCall(name, args, currencySymbol)
@@ -884,6 +902,68 @@ class FinFlowChatViewModel(
             }
         }
 
+        // Zero-LLM local fast-path for deterministic commands (0 tokens, <10 ms).
+        if (attachmentsToSend.isEmpty()) {
+            val fastAction = LocalCommandFastPath.match(cleanText)
+            if (fastAction != null) {
+                viewModelScope.launch {
+                    val prefs = preferencesDataStore.getPreferencesOnce()
+                    if (prefs.aiLocalFastPathEnabled) {
+                        val (reply, badge) = when (fastAction) {
+                            is LocalFastPathAction.SetTheme -> {
+                                preferencesDataStore.setThemeMode(fastAction.mode)
+                                preferencesDataStore.setAmoledBlack(fastAction.amoledBlack)
+                                fastAction.reply to fastAction.badge
+                            }
+                            is LocalFastPathAction.SetDynamicColor -> {
+                                preferencesDataStore.setUseDynamicColor(fastAction.enabled)
+                                fastAction.reply to fastAction.badge
+                            }
+                            is LocalFastPathAction.SetSmoothMotion -> {
+                                preferencesDataStore.setUnlockHighRefreshRate(fastAction.enabled)
+                                fastAction.reply to fastAction.badge
+                            }
+                            is LocalFastPathAction.SetHarmonizeColors -> {
+                                preferencesDataStore.setHarmonizeCategoryColors(fastAction.enabled)
+                                fastAction.reply to fastAction.badge
+                            }
+                            LocalFastPathAction.ShowCurrentBalance -> {
+                                val bal = computeCurrentNetBalance()
+                                "Your current net balance is **${Formatters.formatMoney(bal, currencySymbol)}**." to "Instant balance"
+                            }
+                            LocalFastPathAction.TriggerLocalBackup -> {
+                                val res = FinFlowAiToolRegistry.tryExecuteWriteTool(
+                                    name = "trigger_local_backup",
+                                    args = JsonObject(emptyMap()),
+                                    repository = repository,
+                                    preferencesDataStore = preferencesDataStore,
+                                    context = appContext,
+                                    currencySymbol = currencySymbol
+                                )
+                                (res?.second ?: "Local backup completed.") to "Local snapshot"
+                            }
+                        }
+                        geminiClient.recordLocalFastPathHit()
+                        _uiState.update { state ->
+                            state.copy(
+                                messages = state.messages +
+                                    ChatMessage(isUser = true, text = displayUserText) +
+                                    ChatMessage(
+                                        isUser = false,
+                                        text = reply,
+                                        executedActions = listOf(badge),
+                                        metaBadge = if (prefs.aiShowTokenUsageBadge) "Local · 0 tok" else null
+                                    ),
+                                status = ChatStatus.Idle
+                            )
+                        }
+                        return@launch
+                    }
+                }
+                if (LocalCommandFastPath.match(cleanText) != null) return
+            }
+        }
+
         val userMessage = ChatMessage(
             isUser = true,
             text = displayUserText,
@@ -912,27 +992,50 @@ class FinFlowChatViewModel(
 
         viewModelScope.launch {
             try {
+                val prefs = preferencesDataStore.getPreferencesOnce()
+                val activePlan = repository.getActiveExpensePlanOnce()
+                val scope = AiIntentRouter.route(
+                    message = displayUserText,
+                    hasAttachments = attachmentsToSend.isNotEmpty(),
+                    hasActivePlanContext = activePlan != null,
+                    isHomeMoneyStudio = false
+                )
+                activeTurnScope = scope
+
                 val effectivePrompt = if (hasAudioOnly) {
                     "Listen carefully to the attached audio, automatically detect the spoken language (e.g., Bangla / বাংলা, Banglish, English), understand the request or command, and reply in the exact same spoken language."
                 } else {
                     displayUserText
                 }
-                val promptWithContext = """
-                    [Live App Context]
-                    $liveFinancialSnapshot
+                // Prefix-stable prompt: NO financial snapshot dumped into every turn!
+                // SETTINGS_ONLY gets ZERO financial context or finance tool schemas.
+                val dateIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
+                val promptWithContext = if (scope.includesFinanceContextHeader) {
+                    val planBlock = if (activePlan != null && scope == AiToolScope.MONEY_PLANNING) {
+                        "\n" + TokenSavingsFormatter.formatPlanCompact(activePlan, currencySymbol)
+                    } else {
+                        ""
+                    }
+                    "[Today: $dateIso | ${prefs.currencyCode} $currencySymbol]$planBlock\n$effectivePrompt"
+                } else {
+                    effectivePrompt
+                }
 
-                    [User Message]
-                    $effectivePrompt
-                """.trimIndent()
+                val allTools = functionDeclarations + FinFlowAiToolRegistry.buildExpandedDeclarations()
+                val scopedTools = FinFlowAiToolRegistry.selectDeclarationsForScope(scope, allTools)
+                val systemPrompt = FinFlowAiToolRegistry.buildSystemInstruction(scope)
+                chatHistory = TokenSavingsFormatter.compactHistory(chatHistory)
 
                 val outcome = withTimeout(75_000L) {
                     geminiClient.startMultimodalChatTurn(
                         history = chatHistory,
                         userTurnText = promptWithContext,
                         attachments = attachmentsToSend,
-                        systemInstruction = buildSystemInstruction(),
-                        functionDeclarations = functionDeclarations,
+                        systemInstruction = systemPrompt,
+                        functionDeclarations = scopedTools,
                         modelId = _uiState.value.selectedModelId,
+                        useExplicitCaching = prefs.aiExplicitCachingEnabled,
+                        cacheKeyTag = "chat_${scope.name}_${repository.currentDbRevision}",
                         requiresConfirmation = { toolName -> !_uiState.value.aiAutoExecuteTools && toolName in writeToolsRequiringConfirmation },
                         immediateToolExecutor = { name, args ->
                             executeImmediateToolCall(name, args, currencySymbol)
@@ -1001,13 +1104,18 @@ class FinFlowChatViewModel(
                     responses.add(call.name to resultJson)
                 }
 
+                val prefs = preferencesDataStore.getPreferencesOnce()
+                val allTools = functionDeclarations + FinFlowAiToolRegistry.buildExpandedDeclarations()
+                val scopedTools = FinFlowAiToolRegistry.selectDeclarationsForScope(activeTurnScope, allTools)
                 val outcome = withTimeout(60_000L) {
                     geminiClient.continueAfterToolResponses(
                         historyWithModelCall = pending.historyWithModelCall,
                         toolResponses = responses,
-                        systemInstruction = buildSystemInstruction(),
-                        functionDeclarations = functionDeclarations,
+                        systemInstruction = FinFlowAiToolRegistry.buildSystemInstruction(activeTurnScope),
+                        functionDeclarations = scopedTools,
                         modelId = _uiState.value.selectedModelId,
+                        useExplicitCaching = prefs.aiExplicitCachingEnabled,
+                        cacheKeyTag = "chat_${activeTurnScope.name}_${repository.currentDbRevision}",
                         requiresConfirmation = { toolName -> !_uiState.value.aiAutoExecuteTools && toolName in writeToolsRequiringConfirmation },
                         immediateToolExecutor = { name, args ->
                             executeImmediateToolCall(name, args, currencySymbol)
@@ -1109,6 +1217,8 @@ class FinFlowChatViewModel(
         when (outcome) {
             is GeminiToolTurnOutcome.Completed -> {
                 chatHistory = outcome.updatedHistory
+                lastTurnTokenUsage = outcome.tokenUsage
+                val metaBadgeText = buildTurnMetaBadge(activeTurnScope, outcome.tokenUsage)
                 val allBadges = (carryOverBadges + outcome.executedActionBadges).distinct()
                 if (outcome.replyText.isNotBlank() || allBadges.isNotEmpty()) {
                     val displayReply = outcome.replyText.ifBlank {
@@ -1121,7 +1231,8 @@ class FinFlowChatViewModel(
                                     msg.copy(
                                         text = displayReply,
                                         isStreaming = false,
-                                        executedActions = allBadges
+                                        executedActions = allBadges,
+                                        metaBadge = metaBadgeText
                                     )
                                 } else {
                                     msg
@@ -1274,6 +1385,31 @@ class FinFlowChatViewModel(
                 title = "Update App Settings",
                 detail = call.args.keys.joinToString(", ")
             )
+            "apply_expense_plan" -> PendingToolCallSummary(
+                toolName = call.name,
+                title = "Apply Expense Plan",
+                detail = "Updates monthly category budgets from your active plan"
+            )
+            "manage_savings_goal" -> PendingToolCallSummary(
+                toolName = call.name,
+                title = "Savings Goal (${strArg("action")})",
+                detail = strArg("title")
+            )
+            "record_refund" -> PendingToolCallSummary(
+                toolName = call.name,
+                title = "Record Refund · ${Formatters.formatMoney(doubleArg("amount"), currencySymbol)}",
+                detail = "Expense #${strArg("original_transaction_id")}"
+            )
+            "batch_log_transactions" -> PendingToolCallSummary(
+                toolName = call.name,
+                title = "Log Multiple Transactions",
+                detail = "Batch update reported in your message"
+            )
+            "trigger_local_backup" -> PendingToolCallSummary(
+                toolName = call.name,
+                title = "Create Local Backup",
+                detail = "Save SQLite snapshot to app-private storage"
+            )
             else -> PendingToolCallSummary(
                 toolName = call.name,
                 title = call.name,
@@ -1282,11 +1418,29 @@ class FinFlowChatViewModel(
         }
     }
 
+    private fun buildTurnMetaBadge(scope: AiToolScope, usage: AiTokenUsage): String? {
+        if (usage.promptTokens <= 0 && usage.outputTokens <= 0) return null
+        val scopePrefix = if (scope == AiToolScope.SETTINGS_ONLY) "Settings · No fin · " else ""
+        return if (usage.cachedTokens > 0) {
+            "${scopePrefix}${usage.promptTokens + usage.outputTokens} tok · ${usage.cacheHitPercent}% cached"
+        } else {
+            "${scopePrefix}${usage.promptTokens + usage.outputTokens} tok"
+        }
+    }
+
     private suspend fun executeImmediateToolCall(
         name: String,
         args: JsonObject,
         currencySymbol: String
     ): Pair<JsonObject, String?> {
+        FinFlowAiToolRegistry.tryExecuteReadOrPlanTool(
+            name = name,
+            args = args,
+            repository = repository,
+            preferencesDataStore = preferencesDataStore,
+            currencySymbol = currencySymbol
+        )?.let { return it }
+
         if (name == "list_transactions") {
             val typeStr = (args["type"] as? JsonPrimitive)?.contentOrNull?.uppercase()?.trim().orEmpty()
             val catFilter = (args["category_name"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
@@ -1375,6 +1529,15 @@ class FinFlowChatViewModel(
         args: JsonObject,
         currencySymbol: String
     ): Pair<JsonObject, String?> {
+        FinFlowAiToolRegistry.tryExecuteWriteTool(
+            name = name,
+            args = args,
+            repository = repository,
+            preferencesDataStore = preferencesDataStore,
+            context = appContext,
+            currencySymbol = currencySymbol
+        )?.let { return it }
+
         fun strArg(key: String): String =
             (args[key] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
 
@@ -2002,7 +2165,8 @@ class FinFlowChatViewModel(
                 repository = application.repository,
                 geminiClient = application.geminiClient,
                 keyVault = application.keyVault,
-                preferencesDataStore = application.preferencesDataStore
+                preferencesDataStore = application.preferencesDataStore,
+                appContext = application
             ) as T
         }
     }

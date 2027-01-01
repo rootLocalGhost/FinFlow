@@ -375,6 +375,8 @@ private fun MainAdaptiveShell(
     onOpenWhatsNew: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val moneyStudioState by viewModel.moneyStudioState.collectAsStateWithLifecycle()
+    val sessionTokenStats by viewModel.sessionTokenStats.collectAsStateWithLifecycle()
     val application = LocalContext.current.applicationContext as FinFlowApplication
     val chatViewModel: FinFlowChatViewModel = viewModel(
         factory = remember(application) { FinFlowChatViewModel.Factory(application) }
@@ -645,7 +647,14 @@ private fun MainAdaptiveShell(
                                 onViewAnalytics = { navController.navigate(AnalyticsRoute) },
                                 onUpsertSavingsGoal = viewModel::upsertSavingsGoal,
                                 onContributeSavingsGoal = viewModel::contributeToSavingsGoal,
-                                onDeleteSavingsGoal = viewModel::deleteSavingsGoal
+                                onDeleteSavingsGoal = viewModel::deleteSavingsGoal,
+                                moneyStudioState = moneyStudioState,
+                                onSendMoneyStudioPrompt = viewModel::sendMoneyStudioPrompt,
+                                onSelectMoneyStudioVisualMode = viewModel::selectMoneyStudioVisualMode,
+                                onApplyExpensePlan = viewModel::applyExpensePlan,
+                                onDeleteExpensePlan = viewModel::deleteExpensePlan,
+                                onDismissProactiveMoneyPrompt = viewModel::dismissProactiveMoneyPrompt,
+                                onOpenCasualChat = { navController.navigate(AssistantRoute) }
                             )
                         }
                         composable<AnalyticsRoute> {
@@ -803,6 +812,12 @@ private fun MainAdaptiveShell(
                                 onSetSelectedGeminiModelId = viewModel::setSelectedGeminiModelId,
                                 onSetVoiceAutoSend = viewModel::setVoiceAutoSend,
                                 onSetAiAutoExecuteTools = viewModel::setAiAutoExecuteTools,
+                                sessionTokenStats = sessionTokenStats,
+                                onSetAiExplicitCachingEnabled = viewModel::setAiExplicitCachingEnabled,
+                                onSetAiShowTokenUsageBadge = viewModel::setAiShowTokenUsageBadge,
+                                onSetAiLocalFastPathEnabled = viewModel::setAiLocalFastPathEnabled,
+                                onSetAiProactivePromptsEnabled = viewModel::setAiProactivePromptsEnabled,
+                                onSetHomeShowMoneyStudio = viewModel::setHomeShowMoneyStudio,
                                 onNavigateBack = { navController.popBackStack() }
                             )
                         }
