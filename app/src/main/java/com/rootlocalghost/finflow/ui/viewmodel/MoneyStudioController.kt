@@ -10,6 +10,7 @@ import com.rootlocalghost.finflow.data.repository.FinanceRepository
 import com.rootlocalghost.finflow.domain.ai.AiIntentRouter
 import com.rootlocalghost.finflow.domain.ai.AiToolScope
 import com.rootlocalghost.finflow.domain.ai.FinFlowAiToolRegistry
+import com.rootlocalghost.finflow.domain.ai.FinancialFactClassifier
 import com.rootlocalghost.finflow.domain.ai.LocalCommandFastPath
 import com.rootlocalghost.finflow.domain.ai.LocalFastPathAction
 import com.rootlocalghost.finflow.domain.ai.TokenSavingsFormatter
@@ -207,12 +208,18 @@ class MoneyStudioController(
 
         val dateIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val userPayload = if (scope.includesFinanceContextHeader) {
+            val savedAi = aiStateStore.current
+            val profileBlock = FinancialFactClassifier.buildCompactProfileBlock(
+                profile = savedAi.financialProfile,
+                facts = savedAi.aiMemoryFacts
+            )
             val planBlock = if (activePlan != null && scope == AiToolScope.MONEY_PLANNING) {
                 "\n" + TokenSavingsFormatter.formatPlanCompact(activePlan, currencySymbol)
             } else {
                 ""
             }
-            "[Today: $dateIso | $currencyCode $currencySymbol]$planBlock\n$modelUserPrompt"
+            val header = if (profileBlock.isNotEmpty()) "$profileBlock\n" else ""
+            "$header[Today: $dateIso | $currencyCode $currencySymbol]$planBlock\n$modelUserPrompt"
         } else {
             modelUserPrompt
         }

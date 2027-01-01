@@ -1,6 +1,8 @@
 package com.rootlocalghost.finflow.data.local
 
 import android.content.Context
+import com.rootlocalghost.finflow.domain.model.AiMemoryFact
+import com.rootlocalghost.finflow.domain.model.UserFinancialProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,7 +69,9 @@ data class PersistedAiState(
     val smartAdvisoryInsight: String? = null,
     val smartAdvisoryHistory: List<PersistedAdvisoryEntry> = emptyList(),
     val chatMessages: List<PersistedChatMessage> = emptyList(),
-    val chatHistoryJson: String = "[]"
+    val chatHistoryJson: String = "[]",
+    val financialProfile: UserFinancialProfile = UserFinancialProfile(),
+    val aiMemoryFacts: List<AiMemoryFact> = emptyList()
 )
 
 /**
@@ -230,6 +234,51 @@ class AiStateStore(private val context: Context) {
         }
     }
 
+    suspend fun updateFinancialProfile(profile: UserFinancialProfile) {
+        update { prev ->
+            prev.copy(financialProfile = profile)
+        }
+    }
+
+    suspend fun addMemoryFact(text: String, category: String = "general", source: String = "user") {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        update { prev ->
+            val exists = prev.aiMemoryFacts.any { it.text.equals(clean, ignoreCase = true) }
+            if (exists) return@update prev
+            val entry = AiMemoryFact(
+                text = clean,
+                category = category.trim().lowercase().ifEmpty { "general" },
+                source = source
+            )
+            prev.copy(aiMemoryFacts = (listOf(entry) + prev.aiMemoryFacts).take(MAX_MEMORY_FACTS))
+        }
+    }
+
+    suspend fun removeMemoryFact(factId: String) {
+        update { prev ->
+            prev.copy(aiMemoryFacts = prev.aiMemoryFacts.filterNot { it.id == factId })
+        }
+    }
+
+    suspend fun removeMemoryFactMatching(query: String): Boolean {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return false
+        var removed = false
+        update { prev ->
+            val idx = prev.aiMemoryFacts.indexOfFirst { it.text.lowercase().contains(q) }
+            if (idx >= 0) {
+                removed = true
+                val copy = prev.aiMemoryFacts.toMutableList()
+                copy.removeAt(idx)
+                prev.copy(aiMemoryFacts = copy)
+            } else {
+                prev
+            }
+        }
+        return removed
+    }
+
     suspend fun restore(newState: PersistedAiState) {
         withContext(Dispatchers.IO) {
             mutex.withLock {
@@ -261,6 +310,7 @@ class AiStateStore(private val context: Context) {
         private const val MAX_PINNED_ITEMS = 12
         private const val MAX_ADVISORY_HISTORY = 30
         private const val MAX_CHAT_MESSAGES = 200
+        private const val MAX_MEMORY_FACTS = 50
 
         @Volatile
         private var INSTANCE: AiStateStore? = null

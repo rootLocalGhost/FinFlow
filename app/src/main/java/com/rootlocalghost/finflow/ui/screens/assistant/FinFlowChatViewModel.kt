@@ -19,6 +19,7 @@ import com.rootlocalghost.finflow.data.repository.FinanceRepository
 import com.rootlocalghost.finflow.domain.ai.AiIntentRouter
 import com.rootlocalghost.finflow.domain.ai.AiToolScope
 import com.rootlocalghost.finflow.domain.ai.FinFlowAiToolRegistry
+import com.rootlocalghost.finflow.domain.ai.FinancialFactClassifier
 import com.rootlocalghost.finflow.domain.ai.LocalCommandFastPath
 import com.rootlocalghost.finflow.domain.ai.LocalFastPathAction
 import com.rootlocalghost.finflow.domain.ai.TokenSavingsFormatter
@@ -1083,12 +1084,22 @@ class FinFlowChatViewModel(
                 // SETTINGS_ONLY gets ZERO financial context or finance tool schemas.
                 val dateIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
                 val promptWithContext = if (scope.includesFinanceContextHeader) {
+                    val savedAi = aiStateStore?.current
+                    val profileBlock = if (savedAi != null) {
+                        FinancialFactClassifier.buildCompactProfileBlock(
+                            profile = savedAi.financialProfile,
+                            facts = savedAi.aiMemoryFacts
+                        )
+                    } else {
+                        ""
+                    }
                     val planBlock = if (activePlan != null && scope == AiToolScope.MONEY_PLANNING) {
                         "\n" + TokenSavingsFormatter.formatPlanCompact(activePlan, currencySymbol)
                     } else {
                         ""
                     }
-                    "[Today: $dateIso | ${prefs.currencyCode} $currencySymbol]$planBlock\n$effectivePrompt"
+                    val header = if (profileBlock.isNotEmpty()) "$profileBlock\n" else ""
+                    "$header[Today: $dateIso | ${prefs.currencyCode} $currencySymbol]$planBlock\n$effectivePrompt"
                 } else {
                     effectivePrompt
                 }

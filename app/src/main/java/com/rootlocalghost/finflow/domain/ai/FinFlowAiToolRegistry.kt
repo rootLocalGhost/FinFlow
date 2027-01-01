@@ -1,6 +1,7 @@
 package com.rootlocalghost.finflow.domain.ai
 
 import android.content.Context
+import com.rootlocalghost.finflow.data.local.AiStateStore
 import com.rootlocalghost.finflow.data.local.LocalAutoBackupManager
 import com.rootlocalghost.finflow.data.preferences.PreferencesDataStore
 import com.rootlocalghost.finflow.data.repository.FinanceRepository
@@ -53,8 +54,26 @@ object FinFlowAiToolRegistry {
         "manage_savings_goal",
         "record_refund",
         "batch_log_transactions",
-        "trigger_local_backup"
+        "trigger_local_backup",
+        "save_user_memory_fact",
+        "delete_user_memory_fact"
     )
+
+    private const val FINANCIAL_ACCURACY_RULE =
+        "CRITICAL Accuracy Rule: NEVER confuse DebtRecovery (repayment of money someone owed the user), " +
+            "OneTimeInflow (gifts, bonuses, resales), Refunds, or BalanceAdjustments with predictable recurring monthly income. " +
+            "Always base monthly earning/saving/spending advice strictly on RecurringIncome and scheduled IncomeSources, " +
+            "and always respect the user's [User Financial Profile & Approved Memory] context."
+
+    private const val RICH_VISUAL_RULE =
+        "Rich Visuals: When helpful, include a native visual block using fenced ```finflow-visual JSON. Supported types: " +
+            "{\"type\":\"flowchart\",\"title\":\"...\",\"steps\":[{\"title\":\"...\",\"subtitle\":\"...\",\"badge\":\"...\"}]}, " +
+            "{\"type\":\"pie\",\"title\":\"...\",\"unitPrefix\":\"৳\",\"slices\":[{\"label\":\"...\",\"value\":1000}]}, " +
+            "{\"type\":\"bar\",\"title\":\"...\",\"unitPrefix\":\"৳\",\"bars\":[{\"label\":\"...\",\"value\":1000}]}, " +
+            "{\"type\":\"table\",\"title\":\"...\",\"headers\":[\"A\",\"B\"],\"rows\":[[\"x\",\"y\"]]}, " +
+            "{\"type\":\"comparison\",\"title\":\"...\",\"leftTitle\":\"...\",\"leftItems\":[\"...\"],\"rightTitle\":\"...\",\"rightItems\":[\"...\"],\"verdict\":\"...\"}, " +
+            "{\"type\":\"checklist\",\"title\":\"...\",\"items\":[{\"text\":\"...\",\"done\":false,\"tag\":\"...\"}]}. " +
+            "Standard ```mermaid flowchart blocks are also rendered natively."
 
     /**
      * Generates a compact, stable system instruction tuned for Gemini implicit prefix caching.
@@ -74,15 +93,18 @@ object FinFlowAiToolRegistry {
             AiToolScope.MONEY_PLANNING ->
                 "You are FinFlow Money Studio, a visual personal finance planner. " +
                     "Before answering financial questions or creating a plan, call read tools (get_financial_overview, get_next_month_projection, get_debts_and_bills, get_spending_history, get_active_expense_plan) to get exact real numbers. " +
+                    "$FINANCIAL_ACCURACY_RULE " +
                     "When the user wants a plan, asks what to do with money, requests a budget/breakdown/allocation, or replies to adjust an existing plan, call generate_expense_plan or update_expense_plan so FinFlow updates the interactive Pie, Bar, and Table view directly on screen. " +
+                    "$RICH_VISUAL_RULE " +
                     "If the user sends a voice audio clip, listen carefully, auto-detect the language, and respond in that same language. " +
-                    "When a prompt does not call for an expense plan tool, ALWAYS reply with clean, structured Markdown (short heading, bold key numbers, bullet points, or a compact Markdown table when comparing figures). " +
+                    "When a prompt does not call for an expense plan tool, ALWAYS reply with clean, structured Markdown (short heading, bold key numbers, bullet points, or a ```finflow-visual block). " +
                     (if (isHomeMoneyStudio) "When you DO call generate_expense_plan or update_expense_plan, keep your text reply brief (1-3 crisp sentences in Markdown) because the interactive chart and table render directly on the card. " else "") +
                     "Never guess numbers. Use compact data from tools. $baseLangRule"
 
             AiToolScope.FINANCE_QUERY ->
                 "You are FinFlow Coach, an offline-first personal finance analyst. " +
                     "Call the matching read tools (get_financial_overview, get_spending_history, get_next_month_projection, get_debts_and_bills, get_savings_goals, list_transactions) before citing any numbers. " +
+                    "$FINANCIAL_ACCURACY_RULE $RICH_VISUAL_RULE " +
                     "Be honest about budget shortfalls and upcoming bills. $baseLangRule"
 
             AiToolScope.QUICK_LOG ->
@@ -93,6 +115,8 @@ object FinFlowAiToolRegistry {
             AiToolScope.FULL ->
                 "You are FinFlow Coach, an insightful personal finance advisor and assistant inside FinFlow. " +
                     "Do NOT assume balances or past transactions—call read tools when financial facts are needed. " +
+                    "$FINANCIAL_ACCURACY_RULE $RICH_VISUAL_RULE " +
+                    "If the user shares a lasting personal fact (job, living situation, loan clarified, habit, goal), propose calling save_user_memory_fact so they can approve saving it. " +
                     "For settings-only requests, only call settings tools. " +
                     "Use generate_expense_plan or update_expense_plan for expense plans, and batch_log_transactions for multiple logged items. " +
                     "Write actions require user tap-to-confirm approval unless auto-execute is enabled. $baseLangRule"
@@ -113,10 +137,11 @@ object FinFlowAiToolRegistry {
                 "record_debt_payment", "log_income_payout", "adjust_balance",
                 "get_categories_and_budgets", "manage_savings_goal"
             )
-            AiToolScope.FINANCE_QUERY -> expandedReadTools
+            AiToolScope.FINANCE_QUERY -> expandedReadTools + setOf("save_user_memory_fact", "delete_user_memory_fact")
             AiToolScope.MONEY_PLANNING -> expandedReadTools + setOf(
                 "generate_expense_plan", "update_expense_plan", "apply_expense_plan",
-                "manage_savings_goal", "set_category_budget"
+                "manage_savings_goal", "set_category_budget",
+                "save_user_memory_fact", "delete_user_memory_fact"
             )
             AiToolScope.FULL -> return allDeclarations
         }
@@ -308,7 +333,40 @@ object FinFlowAiToolRegistry {
         simpleEmptyTool(
             name = "trigger_local_backup",
             description = "Create an immediate local-only SQLite backup snapshot in app-private storage."
-        )
+        ),
+        buildJsonObject {
+            put("name", "save_user_memory_fact")
+            put("description", "Save a durable personal finance fact or context rule into the user's AI Memory after user approval.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("fact", buildJsonObject { put("type", "STRING"); put("description", "Short clear fact to remember, e.g. '12,000 from Sajib sir was loan repayment, not salary'") })
+                    put("category", buildJsonObject {
+                        put("type", "STRING")
+                        put("enum", buildJsonArray {
+                            add(JsonPrimitive("income"))
+                            add(JsonPrimitive("expense"))
+                            add(JsonPrimitive("debt"))
+                            add(JsonPrimitive("goal"))
+                            add(JsonPrimitive("habit"))
+                            add(JsonPrimitive("general"))
+                        })
+                    })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("fact")) })
+            })
+        },
+        buildJsonObject {
+            put("name", "delete_user_memory_fact")
+            put("description", "Remove an outdated memory fact from the user's AI Memory after user approval.")
+            put("parameters", buildJsonObject {
+                put("type", "OBJECT")
+                put("properties", buildJsonObject {
+                    put("fact_query", buildJsonObject { put("type", "STRING"); put("description", "Keywords matching the memory fact to remove") })
+                })
+                put("required", buildJsonArray { add(JsonPrimitive("fact_query")) })
+            })
+        }
     )
 
     private fun simpleEmptyTool(name: String, description: String): JsonObject = buildJsonObject {
@@ -366,13 +424,20 @@ object FinFlowAiToolRegistry {
                 val (mStart, mEnd) = Formatters.monthRangeMillis(year, month)
                 val allTx = repository.allTransactions.first()
                 val allAdj = repository.allBalanceAdjustments.first()
+                val allDebts = repository.allDebtsOwed.first()
+                val allDebtPayments = repository.allDebtPayments.first()
+                val allIncomePayments = repository.allIncomeSourcePayments.first()
                 val budgets = repository.allCategoryBudgets.first()
                 val prefs = preferencesDataStore.getPreferencesOnce()
 
                 val monthTx = allTx.filter { it.transaction.timestamp in mStart until mEnd }
-                val income = monthTx.filter { it.transaction.type == TransactionType.INCOME }.sumOf { it.transaction.amount }
-                val expense = monthTx.filter { it.transaction.type == TransactionType.EXPENSE }.sumOf { it.transaction.amount }
-                val savings = monthTx.filter { it.transaction.type == TransactionType.SAVINGS }.sumOf { it.transaction.amount }
+                val classified = FinancialFactClassifier.classifyAll(
+                    transactions = monthTx,
+                    debts = allDebts,
+                    debtPayments = allDebtPayments,
+                    incomePayments = allIncomePayments
+                )
+                val b = FinancialFactClassifier.summarize(classified)
                 val adjTotal = allAdj.sumOf { it.deltaAmount }
                 val netAll = allTx.sumOf {
                     when (it.transaction.type) {
@@ -383,8 +448,14 @@ object FinFlowAiToolRegistry {
                 val totalBudget = budgets.sumOf { it.monthlyLimit }
 
                 val summary = "Month=${Formatters.formatMonthYear(year, month)} | Bal=${fmt(netAll, currencySymbol)} | " +
-                    "Inc=${fmt(income, currencySymbol)} | Exp=${fmt(expense, currencySymbol)} | " +
-                    "Sav=${fmt(savings, currencySymbol)} | Budgets=${budgets.size}(${fmt(totalBudget, currencySymbol)}) | " +
+                    "RecurringInc=${fmt(b.trueRecurringIncome, currencySymbol)} | " +
+                    "OneTimeInflow(non-recurring)=${fmt(b.oneTimeInflows, currencySymbol)} | " +
+                    "DebtRecovery(NOT income)=${fmt(b.debtRecoveries, currencySymbol)} | " +
+                    "LivingExp=${fmt(b.trueLivingExpense, currencySymbol)} | " +
+                    "DebtPaid=${fmt(b.debtRepaymentsOut, currencySymbol)} | " +
+                    "Refunds=${fmt(b.refundsReceived, currencySymbol)} | " +
+                    "Savings=${fmt(b.savingsTransfers, currencySymbol)} | " +
+                    "Budgets=${budgets.size}(${fmt(totalBudget, currencySymbol)}) | " +
                     "Goals=${prefs.savingsGoals.size} | TxCount=${monthTx.size}"
                 okResult("summary" to summary) to null
             }
@@ -392,22 +463,34 @@ object FinFlowAiToolRegistry {
             "get_spending_history" -> {
                 val monthsBack = ((args["months_back"] as? JsonPrimitive)?.intOrNull ?: 3).coerceIn(1, 12)
                 val allTx = repository.allTransactions.first()
-                val lines = mutableListOf("month|inc|exp|sav|top_cat")
+                val allDebts = repository.allDebtsOwed.first()
+                val allDebtPayments = repository.allDebtPayments.first()
+                val allIncomePayments = repository.allIncomeSourcePayments.first()
+                val lines = mutableListOf("month|recurring_inc|onetime_in|debt_recovery_not_inc|living_exp|debt_paid|refund|sav|top_cat")
                 for (offset in 0 until monthsBack) {
                     val cal = Calendar.getInstance().apply { add(Calendar.MONTH, -offset) }
                     val y = cal.get(Calendar.YEAR)
                     val m = cal.get(Calendar.MONTH)
                     val (s, e) = Formatters.monthRangeMillis(y, m)
                     val mTx = allTx.filter { it.transaction.timestamp in s until e }
-                    val inc = mTx.filter { it.transaction.type == TransactionType.INCOME }.sumOf { it.transaction.amount }
-                    val exp = mTx.filter { it.transaction.type == TransactionType.EXPENSE }.sumOf { it.transaction.amount }
-                    val sav = mTx.filter { it.transaction.type == TransactionType.SAVINGS }.sumOf { it.transaction.amount }
-                    val topCat = mTx.filter { it.transaction.type == TransactionType.EXPENSE }
-                        .groupBy { it.category.name }
-                        .maxByOrNull { (_, l) -> l.sumOf { it.transaction.amount } }
-                        ?.let { (cat, l) -> "$cat:${fmtPlain(l.sumOf { it.transaction.amount })}" }
+                    val classified = FinancialFactClassifier.classifyAll(
+                        transactions = mTx,
+                        debts = allDebts,
+                        debtPayments = allDebtPayments,
+                        incomePayments = allIncomePayments
+                    )
+                    val b = FinancialFactClassifier.summarize(classified)
+                    val topCat = classified.filter { it.kind == ClassifiedFlowKind.LIVING_EXPENSE }
+                        .groupBy { it.item.category.name }
+                        .maxByOrNull { (_, l) -> l.sumOf { it.item.transaction.amount } }
+                        ?.let { (cat, l) -> "$cat:${fmtPlain(l.sumOf { it.item.transaction.amount })}" }
                         ?: "none"
-                    lines.add("${Formatters.formatMonthYear(y, m)}|${fmtPlain(inc)}|${fmtPlain(exp)}|${fmtPlain(sav)}|$topCat")
+                    lines.add(
+                        "${Formatters.formatMonthYear(y, m)}|${fmtPlain(b.trueRecurringIncome)}|" +
+                            "${fmtPlain(b.oneTimeInflows)}|${fmtPlain(b.debtRecoveries)}|" +
+                            "${fmtPlain(b.trueLivingExpense)}|${fmtPlain(b.debtRepaymentsOut)}|" +
+                            "${fmtPlain(b.refundsReceived)}|${fmtPlain(b.savingsTransfers)}|$topCat"
+                    )
                 }
                 okResult("table" to lines.joinToString("\n")) to null
             }
@@ -743,6 +826,36 @@ object FinFlowAiToolRegistry {
                         okResult("status" to "error", "message" to (err.message ?: "Backup failed")) to null
                     }
                 )
+            }
+
+            "save_user_memory_fact" -> {
+                if (context == null) {
+                    return okResult("status" to "error", "message" to "App context unavailable.") to null
+                }
+                val fact = strArg("fact")
+                val category = strArg("category").ifEmpty { "general" }
+                if (fact.isEmpty()) {
+                    return okResult("status" to "error", "message" to "Memory fact cannot be empty.") to null
+                }
+                AiStateStore.getInstance(context).addMemoryFact(
+                    text = fact,
+                    category = category,
+                    source = "ai_suggested"
+                )
+                okResult("status" to "ok", "saved_fact" to fact) to "Saved memory: $fact"
+            }
+
+            "delete_user_memory_fact" -> {
+                if (context == null) {
+                    return okResult("status" to "error", "message" to "App context unavailable.") to null
+                }
+                val query = strArg("fact_query")
+                val removed = AiStateStore.getInstance(context).removeMemoryFactMatching(query)
+                if (removed) {
+                    okResult("status" to "ok", "removed" to query) to "Removed memory matching '$query'"
+                } else {
+                    okResult("status" to "not_found", "message" to "No memory matched '$query'.") to null
+                }
             }
 
             else -> null
