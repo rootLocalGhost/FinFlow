@@ -4,6 +4,18 @@ All notable changes to **FinFlow** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2027-01-01
+
+### Added
+- **Multi-Wallet / Accounts & Transfers**: Added Room `v8` `wallets` and `wallet_transfers` tables (`MIGRATION_7_8`, exported `8.json`), `WalletDao`, `DeterministicBudgetMath`, and the new **Wallets & Accounts** screen (Settings → Data & Lock → Wallets & Accounts) with internal transfers that never inflate income or expenses.
+- **Indexed Room AI History Tables**: Added `ai_memory_facts`, `ai_chat_messages`, and `ai_pinned_cards` Room tables (`AiHistoryDao`) and wired `AiStateStore` to sync and hydrate directly with Room.
+- **Backup v8**: Upgraded `BackupPayload` to `schemaVersion = 8` including `wallets` and `walletTransfers` (backward-compatible with `v6` and `v7`).
+- **Automated Integration & Math Tests**: Added `RoomMigrationV7ToV8Test` (Robolectric Room v8 & DAO CRUD test), `DeterministicBudgetMathTest`, and `BackupV8RoundTripTest`.
+
+### Changed
+- **Cleaner Default Home Experience**: Defaulted `homeShowSmartAdvisory = false` so **Money Studio** serves as the single focused AI hub on Home (Smart Advisory remains toggleable in Settings → Home & Nav → Dashboard Sections).
+- **Modular Refactor**: Extracted `AddBalanceAdjustmentSheet` and `MetricPillarTile` from `DashboardScreen.kt` into `DashboardComponents.kt`.
+
 ## [2.2.0] - 2027-01-01
 
 ### Added
