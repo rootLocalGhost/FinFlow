@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rootlocalghost.finflow.domain.ai.RichVisualParser
 import com.rootlocalghost.finflow.ui.theme.CornerLargeShape
 import com.rootlocalghost.finflow.ui.theme.CornerMediumShape
 import com.rootlocalghost.finflow.ui.theme.CornerSmallShape
@@ -124,10 +125,17 @@ fun ExpressiveMarkdownText(
                     }
 
                     is MarkdownBlock.CodeBlock -> {
-                        MarkdownCodeBlockCard(
-                            language = block.language,
-                            code = block.code
-                        )
+                        val visual = remember(block.language, block.code) {
+                            RichVisualParser.parseFromCodeBlock(block.language, block.code)
+                        }
+                        if (visual != null) {
+                            RichAiVisualCard(visual = visual)
+                        } else {
+                            MarkdownCodeBlockCard(
+                                language = block.language,
+                                code = block.code
+                            )
+                        }
                     }
 
                     is MarkdownBlock.BlockQuote -> {
