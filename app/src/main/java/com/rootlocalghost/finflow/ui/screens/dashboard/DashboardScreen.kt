@@ -96,6 +96,9 @@ import com.rootlocalghost.finflow.ui.components.ExpressiveMetricBentoTile
 import com.rootlocalghost.finflow.ui.components.ExpressiveScreenHeader
 import com.rootlocalghost.finflow.ui.components.ExpressiveTonalButton
 import com.rootlocalghost.finflow.ui.components.InteractiveCategoryDonutChart
+import com.rootlocalghost.finflow.domain.model.PlanVisualMode
+import com.rootlocalghost.finflow.ui.components.MoneyStudioHomeCard
+import com.rootlocalghost.finflow.ui.components.MoneyStudioUiState
 import com.rootlocalghost.finflow.ui.components.MonthSelectorBar
 import com.rootlocalghost.finflow.ui.components.SafeToSpendPulseCard
 import com.rootlocalghost.finflow.ui.components.SavingsGoalsCard
@@ -149,6 +152,13 @@ fun DashboardScreen(
     onUpsertSavingsGoal: (SavingsGoal) -> Unit = {},
     onContributeSavingsGoal: (goalId: Long, amount: Double, alsoLogSavingsTx: Boolean) -> Unit = { _, _, _ -> },
     onDeleteSavingsGoal: (Long) -> Unit = {},
+    moneyStudioState: MoneyStudioUiState = MoneyStudioUiState(),
+    onSendMoneyStudioPrompt: (String) -> Unit = {},
+    onSelectMoneyStudioVisualMode: (PlanVisualMode) -> Unit = {},
+    onApplyExpensePlan: (Long) -> Unit = {},
+    onDeleteExpensePlan: (Long) -> Unit = {},
+    onDismissProactiveMoneyPrompt: () -> Unit = {},
+    onOpenCasualChat: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val prefs = uiState.preferences
@@ -294,6 +304,23 @@ fun DashboardScreen(
                         onNextMonth = onNextMonth,
                         onJumpCurrentMonth = onJumpCurrentMonth,
                         onAddBalanceClick = { showAddBalanceSheet = true }
+                    )
+                }
+            }
+
+            // Interactive Home Money Studio (Plans, Pie/Bar Charts, Table, Multi-Turn Replies)
+            if (prefs.homeShowMoneyStudio) {
+                item {
+                    MoneyStudioHomeCard(
+                        state = moneyStudioState,
+                        currencySymbol = currency,
+                        showTokenBadge = prefs.aiShowTokenUsageBadge,
+                        onSendPrompt = onSendMoneyStudioPrompt,
+                        onSelectVisualMode = onSelectMoneyStudioVisualMode,
+                        onApplyPlan = onApplyExpensePlan,
+                        onDeletePlan = onDeleteExpensePlan,
+                        onDismissProactivePrompt = onDismissProactiveMoneyPrompt,
+                        onOpenFullChat = onOpenCasualChat
                     )
                 }
             }

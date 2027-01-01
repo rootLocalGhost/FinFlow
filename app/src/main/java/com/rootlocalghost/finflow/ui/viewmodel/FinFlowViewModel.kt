@@ -8,7 +8,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.rootlocalghost.finflow.BuildConfig
 import com.rootlocalghost.finflow.FinFlowApplication
+import com.rootlocalghost.finflow.data.ai.AiSessionTokenStats
 import com.rootlocalghost.finflow.data.local.LocalAutoBackupManager
+import com.rootlocalghost.finflow.domain.model.ExpensePlan
+import com.rootlocalghost.finflow.domain.model.ExpensePlanItemWithActual
+import com.rootlocalghost.finflow.domain.model.ExpensePlanWithActuals
+import com.rootlocalghost.finflow.domain.model.PlanVisualMode
+import com.rootlocalghost.finflow.ui.components.MoneyStudioUiState
+import com.rootlocalghost.finflow.ui.components.StudioTurnNote
 import kotlinx.coroutines.launch
 import com.rootlocalghost.finflow.data.ai.ByokGeminiClient
 import com.rootlocalghost.finflow.data.preferences.PreferencesDataStore
@@ -298,6 +305,64 @@ class FinFlowViewModel(
     private val _isUnlocked = MutableStateFlow(false)
     val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
     private var backgroundedAtElapsedMs: Long = 0L
+
+    private val moneyStudioController = MoneyStudioController(
+        context = application,
+        repository = repository,
+        preferencesDataStore = preferencesDataStore,
+        geminiClient = geminiClient
+    )
+    private val _studioVisualMode = MutableStateFlow(PlanVisualMode.PIE)
+    private val _studioProactivePrompt = MutableStateFlow<String?>(null)
+    private val _studioLoading = MutableStateFlow(false)
+    private val _studioError = MutableStateFlow<String?>(null)
+    private val _studioLastBadge = MutableStateFlow<String?>(null)
+    private val _studioRecentNotes = MutableStateFlow<List<StudioTurnNote>>(emptyList())
+
+    val sessionTokenStats: StateFlow<AiSessionTokenStats> = geminiClient.sessionTokenStats
+
+    val moneyStudioState: StateFlow<MoneyStudioUiState> = combine(
+        combine(repository.activeExpensePlan, repository.allTransactions, _selectedMonth) { plan, allTx, selMonth ->
+            Triple(plan, allTx, selMonth)
+        },
+        combine(_studioVisualMode, _studioProactivePrompt, _studioLoading) { mode, prompt, loading ->
+            Triple(mode, prompt, loading)
+        },
+        combine(_studioError, _studioLastBadge, _studioRecentNotes) { err, badge, notes ->
+            Triple(err, badge, notes)
+        }
+    ) { (plan, allTx, selMonth), (mode, prompt, loading), (err, badge, notes) ->
+        val planWithActuals = plan?.let { p ->
+            val (mStart, mEnd) = Formatters.monthRangeMillis(selMonth.year, selMonth.month)
+            val spentByCategory = allTx
+                .filter {
+                    it.transaction.timestamp in mStart until mEnd &&
+                        it.transaction.type != TransactionType.INCOME
+                }
+                .groupBy { it.transaction.categoryId }
+                .mapValues { (_, list) -> list.sumOf { it.transaction.amount } }
+            ExpensePlanWithActuals(
+                plan = p,
+                items = p.items.map { item ->
+                    val actual = item.categoryId?.let { spentByCategory[it] } ?: 0.0
+                    ExpensePlanItemWithActual(item = item, actualAmount = actual)
+                }
+            )
+        }
+        MoneyStudioUiState(
+            activePlan = planWithActuals,
+            selectedVisualMode = mode,
+            proactivePromptText = prompt,
+            isLoading = loading,
+            errorText = err,
+            lastBadge = badge,
+            recentNotes = notes
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = MoneyStudioUiState()
+    )
 
     private val _events = MutableSharedFlow<UiEvent>()
     val events: SharedFlow<UiEvent> = _events.asSharedFlow()
@@ -706,6 +771,10 @@ class FinFlowViewModel(
                 closeQuickEntry()
                 val label = if (id == 0L) "Logged ${type.label.lowercase()}" else "Updated ${type.label.lowercase()}"
                 _events.emit(UiEvent.ShowMessage(label))
+                if (id == 0L && type == TransactionType.INCOME && currentState.preferences.aiProactivePromptsEnabled) {
+                    val catName = currentState.categories.firstOrNull { it.id == categoryId }?.name ?: "Income"
+                    triggerMoneyAllocationPrompt(amount = amount, sourceName = note.trim().ifEmpty { catName })
+                }
             }
         }
     }
@@ -1203,6 +1272,9 @@ class FinFlowViewModel(
                 sourceName = source.name
             )
             _events.emit(UiEvent.ShowMessage("Logged payout for ${source.name}"))
+            if (uiState.value.preferences.aiProactivePromptsEnabled) {
+                triggerMoneyAllocationPrompt(amount = amount, sourceName = source.name)
+            }
         }
     }
 
@@ -1548,6 +1620,83 @@ class FinFlowViewModel(
 
     fun setAiAutoExecuteTools(enabled: Boolean) = viewModelScope.launch {
         preferencesDataStore.setAiAutoExecuteTools(enabled)
+    }
+
+    fun setAiExplicitCachingEnabled(enabled: Boolean) = viewModelScope.launch {
+        preferencesDataStore.setAiExplicitCachingEnabled(enabled)
+        if (!enabled) geminiClient.invalidateExplicitCache()
+    }
+
+    fun setAiShowTokenUsageBadge(enabled: Boolean) = viewModelScope.launch {
+        preferencesDataStore.setAiShowTokenUsageBadge(enabled)
+    }
+
+    fun setAiLocalFastPathEnabled(enabled: Boolean) = viewModelScope.launch {
+        preferencesDataStore.setAiLocalFastPathEnabled(enabled)
+    }
+
+    fun setAiProactivePromptsEnabled(enabled: Boolean) = viewModelScope.launch {
+        preferencesDataStore.setAiProactivePromptsEnabled(enabled)
+    }
+
+    fun setHomeShowMoneyStudio(enabled: Boolean) = viewModelScope.launch {
+        preferencesDataStore.setHomeShowMoneyStudio(enabled)
+    }
+
+    private fun triggerMoneyAllocationPrompt(amount: Double, sourceName: String) {
+        val sym = uiState.value.preferences.currencySymbol
+        val formatted = Formatters.formatMoney(amount, sym)
+        _studioProactivePrompt.value = "Received $formatted ($sourceName). What do you want to do with the money?"
+        ReminderNotificationHelper.showMoneyAllocationPromptNotification(
+            context = getApplication(),
+            amountFormatted = formatted,
+            sourceName = sourceName
+        )
+    }
+
+    fun dismissProactiveMoneyPrompt() {
+        _studioProactivePrompt.value = null
+    }
+
+    fun selectMoneyStudioVisualMode(mode: PlanVisualMode) {
+        _studioVisualMode.value = mode
+    }
+
+    fun sendMoneyStudioPrompt(prompt: String) {
+        if (_studioLoading.value) return
+        val prefs = uiState.value.preferences
+        viewModelScope.launch {
+            _studioLoading.value = true
+            _studioError.value = null
+            _studioProactivePrompt.value = null
+            moneyStudioController.handlePrompt(
+                prompt = prompt,
+                currencySymbol = prefs.currencySymbol,
+                currencyCode = prefs.currencyCode
+            ).onSuccess { result ->
+                _studioLastBadge.value = result.badge
+                _studioRecentNotes.value = (_studioRecentNotes.value + result.notes).takeLast(6)
+            }.onFailure { err ->
+                _studioError.value = err.localizedMessage ?: "Unable to update Money Studio right now."
+            }
+            _studioLoading.value = false
+        }
+    }
+
+    fun applyExpensePlan(planId: Long) = viewModelScope.launch {
+        repository.applyExpensePlanToApp(planId)
+            .onSuccess { count ->
+                _events.emit(UiEvent.ShowMessage("Applied plan ($count monthly budgets updated)"))
+            }
+            .onFailure { err ->
+                _events.emit(UiEvent.ShowMessage("Apply failed: ${err.message ?: "Unknown error"}"))
+            }
+    }
+
+    fun deleteExpensePlan(planId: Long) = viewModelScope.launch {
+        repository.deleteExpensePlan(planId)
+        moneyStudioController.resetHistory()
+        _events.emit(UiEvent.ShowMessage("Removed expense plan"))
     }
 
     fun setPaletteStyle(style: PaletteStyle) = viewModelScope.launch {
