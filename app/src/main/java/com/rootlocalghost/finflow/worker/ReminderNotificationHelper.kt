@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import com.rootlocalghost.finflow.MainActivity
 import com.rootlocalghost.finflow.R
@@ -21,6 +22,7 @@ object ReminderNotificationHelper {
     const val CHANNEL_ID = "finflow_smart_reminders"
     const val BUDGET_CHANNEL_ID = "finflow_budget_alerts"
     const val NOTIFICATION_ID = 4021
+    const val MONEY_PROMPT_NOTIFICATION_ID = 4350
     private const val BUDGET_ALERT_BASE_ID = 4200
     private const val AUTO_BILL_NOTIFICATION_ID = 4199
     private const val OVERDUE_DEBT_NOTIFICATION_ID = 4299
@@ -314,6 +316,126 @@ object ReminderNotificationHelper {
             true
         } catch (_: SecurityException) {
             false
+        }
+    }
+
+    fun showMoneyAllocationPromptNotification(
+        context: Context,
+        amountFormatted: String,
+        sourceName: String
+    ): Boolean {
+        return showInlineReplyMoneyNotification(
+            context = context,
+            title = "Received $amountFormatted ($sourceName)",
+            body = "What do you want to do with the money? Reply to build a plan.",
+            replyHint = "e.g., save 20%, rest for bills & food"
+        )
+    }
+
+    fun showMoneyCheckInPromptNotification(
+        context: Context,
+        detail: String = "What have you done with the money? Reply to log or update your plan."
+    ): Boolean {
+        return showInlineReplyMoneyNotification(
+            context = context,
+            title = "Quick Money Check-In",
+            body = detail,
+            replyHint = "e.g., spent 350 on lunch, paid rent"
+        )
+    }
+
+    private fun showInlineReplyMoneyNotification(
+        context: Context,
+        title: String,
+        body: String,
+        replyHint: String
+    ): Boolean {
+        if (!hasNotificationPermission(context)) return false
+        createNotificationChannel(context)
+
+        val openHomeIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            context,
+            MONEY_PROMPT_NOTIFICATION_ID,
+            openHomeIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val remoteInput = RemoteInput.Builder(MoneyReplyReceiver.KEY_MONEY_REPLY_TEXT)
+            .setLabel(replyHint)
+            .build()
+
+        val replyIntent = Intent(context, MoneyReplyReceiver::class.java).apply {
+            action = MoneyReplyReceiver.ACTION_REPLY_MONEY_PROMPT
+            putExtra(EXTRA_NOTIFICATION_ID, MONEY_PROMPT_NOTIFICATION_ID)
+        }
+        val replyFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
+        val replyPendingIntent = PendingIntent.getBroadcast(
+            context,
+            MONEY_PROMPT_NOTIFICATION_ID + 1,
+            replyIntent,
+            replyFlags
+        )
+
+        val replyAction = NotificationCompat.Action.Builder(
+            R.drawable.ic_notification_finflow,
+            "Reply",
+            replyPendingIntent
+        ).addRemoteInput(remoteInput).build()
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_finflow)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(contentPendingIntent)
+            .addAction(replyAction)
+            .build()
+
+        return try {
+            NotificationManagerCompat.from(context).notify(MONEY_PROMPT_NOTIFICATION_ID, notification)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    fun showMoneyReplyResultNotification(
+        context: Context,
+        notificationId: Int,
+        resultText: String
+    ) {
+        if (!hasNotificationPermission(context)) return
+        createNotificationChannel(context)
+        val openHomeIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId,
+            openHomeIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_finflow)
+            .setContentTitle("FinFlow Money Studio")
+            .setContentText(resultText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(resultText))
+            .setAutoCancel(true)
+            .setContentIntent(contentPendingIntent)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (_: SecurityException) {
+            // Permission revoked before delivery.
         }
     }
 }

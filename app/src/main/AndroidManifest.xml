@@ -55,6 +55,11 @@
             android:exported="false" />
 
         <receiver
+            android:name=".worker.MoneyReplyReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <receiver
             android:name=".widget.FinFlowGlanceWidgetReceiver"
             android:exported="false">
             <intent-filter>

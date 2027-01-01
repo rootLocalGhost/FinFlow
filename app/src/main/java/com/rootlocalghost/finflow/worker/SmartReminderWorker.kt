@@ -49,7 +49,11 @@ class SmartReminderWorker(
             val hour = now.get(Calendar.HOUR_OF_DAY)
             val minute = now.get(Calendar.MINUTE)
             if (!prefs.isWithinQuietHours(hour, minute)) {
-                ReminderNotificationHelper.showReminderNotification(applicationContext, prefs)
+                if (prefs.aiProactivePromptsEnabled) {
+                    ReminderNotificationHelper.showMoneyCheckInPromptNotification(applicationContext)
+                } else {
+                    ReminderNotificationHelper.showReminderNotification(applicationContext, prefs)
+                }
             }
         }
 
