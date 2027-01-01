@@ -444,7 +444,7 @@ class ExampleUnitTest {
         assertTrue(defaults.homeShowQuickMetrics)
         assertTrue(defaults.homeShowSafeToSpend)
         assertTrue(defaults.homeShowSavingsGoals)
-        assertTrue(defaults.homeShowSmartAdvisory)
+        assertFalse(defaults.homeShowSmartAdvisory)
         assertTrue(defaults.monthlyBudgetsEnabled)
         assertTrue(defaults.homeShowRecurringBills)
         assertTrue(defaults.homeShowDebtsSummary)

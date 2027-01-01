@@ -243,7 +243,7 @@ class PreferencesDataStore(private val context: Context) {
             homeShowQuickMetrics = prefs[Keys.HOME_SHOW_QUICK_METRICS] ?: true,
             homeShowSafeToSpend = prefs[Keys.HOME_SHOW_SAFE_TO_SPEND] ?: true,
             homeShowSavingsGoals = prefs[Keys.HOME_SHOW_SAVINGS_GOALS] ?: true,
-            homeShowSmartAdvisory = prefs[Keys.HOME_SHOW_SMART_ADVISORY] ?: true,
+            homeShowSmartAdvisory = prefs[Keys.HOME_SHOW_SMART_ADVISORY] ?: false,
             homeShowRecurringBills = prefs[Keys.HOME_SHOW_RECURRING_BILLS] ?: true,
             homeShowDebtsSummary = prefs[Keys.HOME_SHOW_DEBTS_SUMMARY] ?: true,
             homeShowSpendingChart = prefs[Keys.HOME_SHOW_SPENDING_CHART] ?: true,

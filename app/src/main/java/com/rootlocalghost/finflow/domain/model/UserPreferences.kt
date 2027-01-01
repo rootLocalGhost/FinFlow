@@ -395,7 +395,7 @@ data class UserPreferences(
     val homeShowQuickMetrics: Boolean = true,
     val homeShowSafeToSpend: Boolean = true,
     val homeShowSavingsGoals: Boolean = true,
-    val homeShowSmartAdvisory: Boolean = true,
+    val homeShowSmartAdvisory: Boolean = false,
     val homeShowRecurringBills: Boolean = true,
     val homeShowDebtsSummary: Boolean = true,
     val homeShowSpendingChart: Boolean = true,
