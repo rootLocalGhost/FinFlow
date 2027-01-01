@@ -7,9 +7,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,18 +50,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rootlocalghost.finflow.BuildConfig
+import com.rootlocalghost.finflow.data.local.LocalAutoBackupManager
+import com.rootlocalghost.finflow.domain.model.ThemeMode
 import com.rootlocalghost.finflow.domain.model.UserPreferences
+import com.rootlocalghost.finflow.ui.theme.JetBrainsMonoFamily
 import com.rootlocalghost.finflow.ui.components.ExpressiveAnimatedCardSurface
 import com.rootlocalghost.finflow.ui.components.ExpressiveBentoCard
 import com.rootlocalghost.finflow.ui.components.ExpressiveScreenHeader
@@ -132,6 +139,23 @@ fun SettingsScreen(
 
             // FinFlow Status Overview Card
             item {
+                val context = LocalContext.current
+                val backupList = remember(context) { LocalAutoBackupManager.listBackups(context) }
+                val backupKb = remember(backupList) {
+                    (backupList.sumOf { it.length() } / 1024L).coerceAtLeast(if (backupList.isEmpty()) 0L else 1L)
+                }
+                val modeLabel = when {
+                    preferences.themeMode == ThemeMode.DARK && preferences.amoledBlack -> "Black"
+                    else -> preferences.themeMode.label
+                }
+                val fontShortLabel = when (preferences.fontStyle.label) {
+                    "Google Sans Rounded" -> "GS Rounded"
+                    "Jakarta + Inter + Mono" -> "Jakarta/Inter"
+                    "JetBrains Mono" -> "JB Mono"
+                    "System Default" -> "System"
+                    else -> preferences.fontStyle.label
+                }
+
                 ExpressiveAnimatedCardSurface(
                     shape = RoundedCornerShape(28.dp),
                     preferences = preferences
@@ -140,7 +164,7 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -149,7 +173,8 @@ fun SettingsScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
@@ -173,12 +198,56 @@ fun SettingsScreen(
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Text(
-                                        text = "${preferences.currencyCode} (${preferences.currencySymbol}) · ${preferences.themeMode.label}",
+                                        text = "${preferences.currencyCode} (${preferences.currencySymbol}) · $modeLabel · ${if (preferences.useDynamicColor) "Dynamic" else "Signature Lime"}",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
+                            Surface(
+                                onClick = onOpenWhatsNew,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+                            ) {
+                                Text(
+                                    text = "v${BuildConfig.VERSION_NAME}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+
+                        // Compact 3-up live overview metrics to fill space usefully
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OverviewMetricChip(
+                                label = "Backups",
+                                value = "${backupList.size}/7 · ${backupKb}KB",
+                                onClick = onOpenDataSecurity,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            )
+                            OverviewMetricChip(
+                                label = "Font",
+                                value = fontShortLabel,
+                                onClick = onOpenDisplaySettings,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            )
+                            OverviewMetricChip(
+                                label = "Active",
+                                value = "${activeBudgetCount}B · ${activeRecurringBillsCount}R",
+                                onClick = onOpenBudgetSettings,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            )
                         }
 
                         Row(
@@ -247,11 +316,13 @@ fun SettingsScreen(
                 }
             }
 
-            // 2-Column Expressive Bento Grid for Settings Hubs
+            // 2-Column Expressive Bento Grid for Settings Hubs (uniform equal-height rows)
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         ExpressiveBentoCard(
@@ -264,6 +335,7 @@ fun SettingsScreen(
                             onClick = onOpenAppearanceSettings,
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("settings_card_appearance_&_color_palette")
                         )
                         ExpressiveBentoCard(
@@ -276,11 +348,14 @@ fun SettingsScreen(
                             onClick = onOpenNavigationSettings,
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("settings_card_home_cards_&_navigation")
                         )
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         ExpressiveBentoCard(
@@ -293,6 +368,7 @@ fun SettingsScreen(
                             onClick = onOpenAiSettings,
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("settings_card_gemini_ai_&_byok_key")
                         )
                         ExpressiveBentoCard(
@@ -305,11 +381,14 @@ fun SettingsScreen(
                             onClick = onOpenBudgetSettings,
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("settings_card_budgets_&_category_limits")
                         )
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         ExpressiveBentoCard(
@@ -322,6 +401,7 @@ fun SettingsScreen(
                             onClick = onOpenRecurringBills,
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("settings_card_recurring_bills_&_auto-log")
                         )
                         ExpressiveBentoCard(
@@ -334,11 +414,14 @@ fun SettingsScreen(
                             onClick = onOpenCustomNotifications,
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("settings_card_smart_reminders_&_quiet_hours")
                         )
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         ExpressiveBentoCard(
@@ -351,6 +434,7 @@ fun SettingsScreen(
                             onClick = onOpenDisplaySettings,
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("settings_card_display_&_typography")
                         )
                         ExpressiveBentoCard(
@@ -363,11 +447,49 @@ fun SettingsScreen(
                             onClick = onOpenDataSecurity,
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("settings_card_data,_backup_&_security")
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun OverviewMetricChip(
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.62f),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
