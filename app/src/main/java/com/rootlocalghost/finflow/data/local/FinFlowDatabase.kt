@@ -15,6 +15,7 @@ import com.rootlocalghost.finflow.data.local.dao.BudgetDao
 import com.rootlocalghost.finflow.data.local.dao.CategoryDao
 import com.rootlocalghost.finflow.data.local.dao.DebtDao
 import com.rootlocalghost.finflow.data.local.dao.DebtPaymentDao
+import com.rootlocalghost.finflow.data.local.dao.ExpensePlanDao
 import com.rootlocalghost.finflow.data.local.dao.IncomeSourceDao
 import com.rootlocalghost.finflow.data.local.dao.RecurringBillDao
 import com.rootlocalghost.finflow.data.local.dao.TransactionDao
@@ -24,6 +25,8 @@ import com.rootlocalghost.finflow.data.local.entity.BudgetAlertStateEntity
 import com.rootlocalghost.finflow.data.local.entity.CategoryEntity
 import com.rootlocalghost.finflow.data.local.entity.Debt
 import com.rootlocalghost.finflow.data.local.entity.DebtPaymentEntity
+import com.rootlocalghost.finflow.data.local.entity.ExpensePlanEntity
+import com.rootlocalghost.finflow.data.local.entity.ExpensePlanItemEntity
 import com.rootlocalghost.finflow.data.local.entity.IncomeSourceEntity
 import com.rootlocalghost.finflow.data.local.entity.IncomeSourcePaymentEntity
 import com.rootlocalghost.finflow.data.local.entity.RecurringBillEntity
@@ -46,9 +49,11 @@ import java.io.File
         IncomeSourceEntity::class,
         IncomeSourcePaymentEntity::class,
         RecurringBillEntity::class,
-        BudgetAlertStateEntity::class
+        BudgetAlertStateEntity::class,
+        ExpensePlanEntity::class,
+        ExpensePlanItemEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
@@ -63,6 +68,7 @@ abstract class FinFlowDatabase : RoomDatabase() {
     abstract fun incomeSourceDao(): IncomeSourceDao
     abstract fun recurringBillDao(): RecurringBillDao
     abstract fun budgetAlertStateDao(): BudgetAlertStateDao
+    abstract fun expensePlanDao(): ExpensePlanDao
 
     fun checkpointWal() {
         val db = openHelper.writableDatabase
@@ -315,6 +321,56 @@ abstract class FinFlowDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `expense_plans` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `yearMonth` TEXT NOT NULL,
+                        `totalBudgetAmount` REAL NOT NULL,
+                        `sourceNote` TEXT NOT NULL,
+                        `aiRationale` TEXT NOT NULL,
+                        `visualMode` TEXT NOT NULL,
+                        `isApplied` INTEGER NOT NULL,
+                        `isActive` INTEGER NOT NULL,
+                        `refinementCount` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_expense_plans_yearMonth` ON `expense_plans` (`yearMonth`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_expense_plans_isActive` ON `expense_plans` (`isActive`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `expense_plan_items` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `planId` INTEGER NOT NULL,
+                        `label` TEXT NOT NULL,
+                        `bucket` TEXT NOT NULL,
+                        `plannedAmount` REAL NOT NULL,
+                        `categoryId` INTEGER,
+                        `colorHex` INTEGER NOT NULL,
+                        `sortOrder` INTEGER NOT NULL,
+                        FOREIGN KEY(`planId`) REFERENCES `expense_plans`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_expense_plan_items_planId` ON `expense_plan_items` (`planId`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_expense_plan_items_categoryId` ON `expense_plan_items` (`categoryId`)"
+                )
+            }
+        }
+
         val DefaultCategories: List<CategoryEntity> = listOf(
             // Expenses (distinct non-overlapping set)
             CategoryEntity(name = "Food & Dining", iconKey = "restaurant", colorHex = 0xFFE06D53, type = TransactionType.EXPENSE, isDefault = true),
@@ -415,7 +471,14 @@ abstract class FinFlowDatabase : RoomDatabase() {
                 FinFlowDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7
+                )
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

@@ -36,8 +36,11 @@ import com.rootlocalghost.finflow.domain.model.CategoryBudget
 import com.rootlocalghost.finflow.domain.model.CategoryBudgetStatus
 import com.rootlocalghost.finflow.domain.model.DebtOwed
 import com.rootlocalghost.finflow.domain.model.DebtPayment
+import com.rootlocalghost.finflow.domain.model.ExpensePlan
+import com.rootlocalghost.finflow.domain.model.ExpensePlanItem
 import com.rootlocalghost.finflow.domain.model.IncomeSource
 import com.rootlocalghost.finflow.domain.model.IncomeSourcePayment
+import com.rootlocalghost.finflow.domain.model.PlanBucket
 import com.rootlocalghost.finflow.domain.model.RecurringBill
 import com.rootlocalghost.finflow.domain.model.RecurringBillWithCategory
 import com.rootlocalghost.finflow.domain.model.Transaction
@@ -76,6 +79,79 @@ class FinanceRepository(
     private fun incomeSourceDao() = database.incomeSourceDao()
     private fun recurringBillDao() = database.recurringBillDao()
     private fun budgetAlertStateDao() = database.budgetAlertStateDao()
+    private fun expensePlanDao() = database.expensePlanDao()
+
+    val currentDbRevision: Int
+        get() = dbRevision.value
+
+    val allExpensePlans: Flow<List<ExpensePlan>> = dbRevision.flatMapLatest {
+        expensePlanDao().observeAllPlansWithItems().map { list -> list.map { it.toDomain() } }
+    }
+
+    val activeExpensePlan: Flow<ExpensePlan?> = dbRevision.flatMapLatest {
+        expensePlanDao().observeActivePlanWithItems().map { it?.toDomain() }
+    }
+
+    suspend fun getActiveExpensePlanOnce(): ExpensePlan? = withContext(Dispatchers.IO) {
+        expensePlanDao().getActivePlanWithItemsOnce()?.toDomain()
+    }
+
+    suspend fun saveExpensePlan(
+        plan: ExpensePlan,
+        makeActive: Boolean = true
+    ): Long = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val cleanPlan = plan.copy(
+            createdAt = if (plan.id == 0L) now else plan.createdAt,
+            updatedAt = now
+        )
+        val savedId = expensePlanDao().savePlanWithItems(
+            plan = cleanPlan.toEntity(),
+            items = cleanPlan.items.map { it.toEntity() },
+            makeActive = makeActive
+        )
+        dbRevision.value += 1
+        savedId
+    }
+
+    suspend fun applyExpensePlanToApp(planId: Long): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val dbPlan = expensePlanDao().getPlanWithItemsById(planId)?.toDomain()
+                ?: error("Expense plan not found.")
+            var updatedBudgets = 0
+            database.withTransaction {
+                val now = System.currentTimeMillis()
+                dbPlan.items.forEach { item ->
+                    if (
+                        item.categoryId != null &&
+                        item.plannedAmount > 0.0 &&
+                        (item.bucket == PlanBucket.NEEDS || item.bucket == PlanBucket.WANTS || item.bucket == PlanBucket.BILLS)
+                    ) {
+                        budgetDao().upsertBudget(
+                            Budget(
+                                categoryId = item.categoryId,
+                                monthlyLimit = item.plannedAmount,
+                                warningThresholdPercent = 80,
+                                updatedAt = now
+                            )
+                        )
+                        updatedBudgets++
+                    }
+                }
+                expensePlanDao().markPlanApplied(planId, now)
+            }
+            if (updatedBudgets > 0) {
+                preferencesDataStore.setMonthlyBudgetsEnabled(true)
+            }
+            dbRevision.value += 1
+            updatedBudgets
+        }
+    }
+
+    suspend fun deleteExpensePlan(planId: Long) = withContext(Dispatchers.IO) {
+        expensePlanDao().deletePlanById(planId)
+        dbRevision.value += 1
+    }
 
     val allCategories: Flow<List<Category>> = dbRevision.flatMapLatest {
         categoryDao().observeAllCategories().map { list ->

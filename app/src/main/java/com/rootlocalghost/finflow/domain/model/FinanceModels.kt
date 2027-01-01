@@ -261,3 +261,92 @@ enum class BudgetAlertLevel(val rank: Int) {
     }
 }
 
+@Serializable
+enum class PlanBucket(val label: String, val defaultColorHex: Long) {
+    NEEDS("Needs", 0xFF3B6300L),
+    BILLS("Bills", 0xFF1E7E34L),
+    WANTS("Wants", 0xFFB45309L),
+    SAVINGS("Savings", 0xFF0D639BL),
+    DEBT("Debt", 0xFFC62828L)
+}
+
+@Serializable
+enum class PlanVisualMode(val label: String) {
+    PIE("Pie"),
+    BAR("Bars"),
+    TABLE("Table"),
+    REPLY("Notes")
+}
+
+data class ExpensePlanItem(
+    val id: Long = 0L,
+    val planId: Long = 0L,
+    val label: String,
+    val bucket: PlanBucket = PlanBucket.NEEDS,
+    val plannedAmount: Double,
+    val categoryId: Long? = null,
+    val colorHex: Long = bucket.defaultColorHex,
+    val sortOrder: Int = 0
+)
+
+data class ExpensePlan(
+    val id: Long = 0L,
+    val title: String,
+    val yearMonth: String,
+    val totalBudgetAmount: Double,
+    val sourceNote: String = "",
+    val aiRationale: String = "",
+    val visualMode: PlanVisualMode = PlanVisualMode.PIE,
+    val isApplied: Boolean = false,
+    val isActive: Boolean = true,
+    val refinementCount: Int = 0,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    val items: List<ExpensePlanItem> = emptyList()
+) {
+    val allocatedTotal: Double
+        get() = items.sumOf { it.plannedAmount }
+
+    val unallocatedAmount: Double
+        get() = totalBudgetAmount - allocatedTotal
+}
+
+data class ExpensePlanItemWithActual(
+    val item: ExpensePlanItem,
+    val actualAmount: Double
+) {
+    val remainingAmount: Double
+        get() = item.plannedAmount - actualAmount
+
+    val progressFraction: Float
+        get() = if (item.plannedAmount > 0.0) {
+            (actualAmount / item.plannedAmount).toFloat().coerceAtLeast(0f)
+        } else {
+            0f
+        }
+
+    val isOverBudget: Boolean
+        get() = item.plannedAmount > 0.0 && actualAmount > item.plannedAmount
+}
+
+data class ExpensePlanWithActuals(
+    val plan: ExpensePlan,
+    val items: List<ExpensePlanItemWithActual>
+) {
+    val totalPlanned: Double
+        get() = items.sumOf { it.item.plannedAmount }
+
+    val totalActual: Double
+        get() = items.sumOf { it.actualAmount }
+
+    val totalRemaining: Double
+        get() = totalPlanned - totalActual
+
+    val overallProgressFraction: Float
+        get() = if (totalPlanned > 0.0) {
+            (totalActual / totalPlanned).toFloat().coerceIn(0f, 1.5f)
+        } else {
+            0f
+        }
+}
+
