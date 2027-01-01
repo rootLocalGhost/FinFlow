@@ -831,6 +831,8 @@ private fun MainAdaptiveShell(
                                 onSetBalanceCardAnimation = viewModel::setBalanceCardAnimation,
                                 onSetBalanceCardGradientPreset = viewModel::setBalanceCardGradientPreset,
                                 onSetHomeSectionVisible = viewModel::setHomeSectionVisible,
+                                onApplyHomeLayoutPreset = viewModel::applyHomeLayoutPreset,
+                                onSetConfirmBeforeDelete = viewModel::setConfirmBeforeDelete,
                                 onNavigateBack = { navController.popBackStack() }
                             )
                         }
@@ -896,7 +898,8 @@ private fun MainAdaptiveShell(
                 }
 
                 // Material 3 Expressive Floating Navigation Bar with smoothly animated docked FAB
-                if (!useNavigationRail && !imeVisible) {
+                // Hide completely on Casual Chat (AssistantRoute) and when floating chat overlay is open.
+                if (!useNavigationRail && !imeVisible && !isAssistantRoute && !isGeminiChatOpen) {
                     val destinations = tabs.map { tab ->
                         FloatingNavDestination(
                             label = stringResource(tab.labelRes),
