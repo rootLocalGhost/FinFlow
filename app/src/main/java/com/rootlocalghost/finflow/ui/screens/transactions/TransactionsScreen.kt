@@ -3,9 +3,11 @@ package com.rootlocalghost.finflow.ui.screens.transactions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -164,13 +166,15 @@ fun TransactionsScreen(
                     val financeColors = LocalFinanceColors.current
                     val summary = uiState.monthSummary
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         ExpressiveMetricBentoTile(
                             label = "Expenses",
                             value = Formatters.formatCompactMoney(summary.totalExpense, currency),
-                            subtitle = if (uiState.ledgerFilterType == TransactionType.EXPENSE) "Filtered" else null,
+                            subtitle = if (uiState.ledgerFilterType == TransactionType.EXPENSE) "Filtered" else "Tap to filter",
                             icon = Icons.Rounded.ArrowUpward,
                             containerColor = financeColors.expenseContainer,
                             contentColor = financeColors.onExpenseContainer,
@@ -185,12 +189,13 @@ fun TransactionsScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("ledger_filter_1")
                         )
                         ExpressiveMetricBentoTile(
                             label = "Income",
                             value = Formatters.formatCompactMoney(summary.totalIncome, currency),
-                            subtitle = if (uiState.ledgerFilterType == TransactionType.INCOME) "Filtered" else null,
+                            subtitle = if (uiState.ledgerFilterType == TransactionType.INCOME) "Filtered" else "Tap to filter",
                             icon = Icons.Rounded.ArrowDownward,
                             containerColor = financeColors.incomeContainer,
                             contentColor = financeColors.onIncomeContainer,
@@ -205,6 +210,7 @@ fun TransactionsScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("ledger_filter_2")
                         )
                         ExpressiveMetricBentoTile(
@@ -225,6 +231,7 @@ fun TransactionsScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .testTag("ledger_filter_3")
                         )
                     }

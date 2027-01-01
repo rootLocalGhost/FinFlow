@@ -80,12 +80,13 @@ fun GeminiFloatingWidget(
         val edgeMarginPx = with(density) { 14.dp.toPx() }
         val pillWidthPx = with(density) { 128.dp.toPx() }
         val topMinPx = with(density) { 72.dp.toPx() }
-        val bottomClearPx = with(density) { 160.dp.toPx() }
+        val bottomClearPx = with(density) { 144.dp.toPx() }
         val maxX = with(density) { maxWidth.toPx() - pillWidthPx - edgeMarginPx }.coerceAtLeast(edgeMarginPx)
         val maxY = with(density) { maxHeight.toPx() - bottomClearPx }.coerceAtLeast(topMinPx)
 
+        // Default position: tucked cleanly at the bottom-right right above the dock/FAB instead of screen center.
         val offsetX = remember { Animatable(maxX) }
-        val offsetY = remember { Animatable((maxY * 0.65f).coerceIn(topMinPx, maxY)) }
+        val offsetY = remember { Animatable(maxY) }
 
         LaunchedEffect(maxX, maxY) {
             if (offsetX.value > maxX) offsetX.snapTo(maxX)
