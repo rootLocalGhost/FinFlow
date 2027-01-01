@@ -1,6 +1,9 @@
 package com.rootlocalghost.finflow.data.local
 
 import android.content.Context
+import com.rootlocalghost.finflow.data.local.entity.AiChatMessageEntity
+import com.rootlocalghost.finflow.data.local.entity.AiMemoryFactEntity
+import com.rootlocalghost.finflow.data.local.entity.AiPinnedCardEntity
 import com.rootlocalghost.finflow.domain.model.AiMemoryFact
 import com.rootlocalghost.finflow.domain.model.UserFinancialProfile
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.UUID
@@ -284,13 +288,126 @@ class AiStateStore(private val context: Context) {
             mutex.withLock {
                 _state.value = newState
                 writeToDiskLocked(newState)
+                syncToRoomLocked(newState)
+            }
+        }
+    }
+
+    /**
+     * Hydrates indexed Room AI tables when available; migrates legacy JSON rows on first run.
+     */
+    suspend fun syncWithRoom() = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                val dao = FinFlowDatabase.getInstance(context).aiHistoryDao()
+                val roomFacts = dao.getMemoryFactsOnce()
+                val roomPinned = dao.getPinnedCardsOnce()
+                val roomChats = dao.getChatMessagesOnce()
+                val current = _state.value
+
+                if (roomFacts.isEmpty() && roomPinned.isEmpty() && roomChats.isEmpty()) {
+                    syncToRoomLocked(current)
+                } else {
+                    val merged = current.copy(
+                        aiMemoryFacts = if (roomFacts.isNotEmpty()) {
+                            roomFacts.map {
+                                AiMemoryFact(
+                                    id = it.id,
+                                    text = it.text,
+                                    category = it.category,
+                                    source = it.source,
+                                    createdAt = it.createdAt
+                                )
+                            }
+                        } else current.aiMemoryFacts,
+                        moneyStudioPinnedCards = if (roomPinned.isNotEmpty()) {
+                            roomPinned.map {
+                                PersistedPinnedCard(
+                                    id = it.id,
+                                    title = it.title,
+                                    markdown = it.markdown,
+                                    createdAt = it.createdAt,
+                                    updatedAt = it.updatedAt
+                                )
+                            }
+                        } else current.moneyStudioPinnedCards,
+                        chatMessages = if (roomChats.isNotEmpty()) {
+                            roomChats.map { m ->
+                                val actions = runCatching {
+                                    json.decodeFromString(ListSerializer(kotlinx.serialization.serializer<String>()), m.executedActionsJson)
+                                }.getOrDefault(emptyList())
+                                PersistedChatMessage(
+                                    id = m.id,
+                                    isUser = m.isUser,
+                                    text = m.text,
+                                    timestamp = m.timestamp,
+                                    executedActions = actions,
+                                    metaBadge = m.metaBadge
+                                )
+                            }
+                        } else current.chatMessages
+                    )
+                    _state.value = merged
+                }
+            }
+        }
+    }
+
+    private suspend fun syncToRoomLocked(state: PersistedAiState) {
+        runCatching {
+            val dao = FinFlowDatabase.getInstance(context).aiHistoryDao()
+            dao.deleteAllMemoryFacts()
+            if (state.aiMemoryFacts.isNotEmpty()) {
+                dao.upsertMemoryFacts(
+                    state.aiMemoryFacts.map {
+                        AiMemoryFactEntity(
+                            id = it.id,
+                            text = it.text,
+                            category = it.category,
+                            source = it.source,
+                            createdAt = it.createdAt
+                        )
+                    }
+                )
+            }
+            dao.deleteAllPinnedCards()
+            state.moneyStudioPinnedCards.forEach { card ->
+                dao.upsertPinnedCard(
+                    AiPinnedCardEntity(
+                        id = card.id,
+                        title = card.title,
+                        markdown = card.markdown,
+                        createdAt = card.createdAt,
+                        updatedAt = card.updatedAt
+                    )
+                )
+            }
+            dao.deleteAllChatMessages()
+            if (state.chatMessages.isNotEmpty()) {
+                dao.upsertChatMessages(
+                    state.chatMessages.map { msg ->
+                        AiChatMessageEntity(
+                            id = msg.id,
+                            isUser = msg.isUser,
+                            text = msg.text,
+                            timestamp = msg.timestamp,
+                            executedActionsJson = runCatching {
+                                json.encodeToString(
+                                    ListSerializer(kotlinx.serialization.serializer<String>()),
+                                    msg.executedActions
+                                )
+                            }.getOrDefault("[]"),
+                            metaBadge = msg.metaBadge
+                        )
+                    }
+                )
             }
         }
     }
 
     fun exportSnapshot(): PersistedAiState = _state.value
 
-    private fun writeToDiskLocked(state: PersistedAiState) {
+    private suspend fun writeToDiskLocked(state: PersistedAiState) {
         runCatching {
             val encoded = json.encodeToString(PersistedAiState.serializer(), state)
             val target = file
@@ -302,6 +419,7 @@ class AiStateStore(private val context: Context) {
                 temp.delete()
             }
         }
+        syncToRoomLocked(state)
     }
 
     companion object {

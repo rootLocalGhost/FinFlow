@@ -390,6 +390,7 @@ class FinFlowViewModel(
     init {
         viewModelScope.launch {
             repository.ensureDefaultWallet()
+            aiStateStore.syncWithRoom()
         }
     }
 
