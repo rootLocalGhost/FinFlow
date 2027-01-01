@@ -61,6 +61,10 @@ class PreferencesDataStore(private val context: Context) {
         val FONT_WEIGHT_OFFSET = intPreferencesKey("font_weight_offset")
         val UNLOCK_HIGH_REFRESH_RATE = booleanPreferencesKey("unlock_high_refresh_rate")
         val AI_AUTO_EXECUTE_TOOLS = booleanPreferencesKey("ai_auto_execute_tools")
+        val AI_EXPLICIT_CACHING_ENABLED = booleanPreferencesKey("ai_explicit_caching_enabled")
+        val AI_SHOW_TOKEN_USAGE_BADGE = booleanPreferencesKey("ai_show_token_usage_badge")
+        val AI_LOCAL_FAST_PATH_ENABLED = booleanPreferencesKey("ai_local_fast_path_enabled")
+        val AI_PROACTIVE_PROMPTS_ENABLED = booleanPreferencesKey("ai_proactive_prompts_enabled")
         val VOICE_AUTO_SEND = booleanPreferencesKey("voice_auto_send")
         val SHOW_FLOATING_GEMINI_PILL = booleanPreferencesKey("show_floating_gemini_pill")
         val FLOATING_GEMINI_PILL_TRANSPARENT = booleanPreferencesKey("floating_gemini_pill_transparent")
@@ -89,6 +93,7 @@ class PreferencesDataStore(private val context: Context) {
         val BALANCE_CARD_USE_THREE_STOPS = booleanPreferencesKey("balance_card_use_three_stops")
         val BALANCE_CARD_ANGLE_DEG = floatPreferencesKey("balance_card_angle_deg")
         val HOME_SHOW_BALANCE_CARD = booleanPreferencesKey("home_show_balance_card")
+        val HOME_SHOW_MONEY_STUDIO = booleanPreferencesKey("home_show_money_studio")
         val HOME_SHOW_QUICK_METRICS = booleanPreferencesKey("home_show_quick_metrics")
         val HOME_SHOW_SMART_ADVISORY = booleanPreferencesKey("home_show_smart_advisory")
         val HOME_SHOW_RECURRING_BILLS = booleanPreferencesKey("home_show_recurring_bills")
@@ -168,6 +173,10 @@ class PreferencesDataStore(private val context: Context) {
             fontWeightOffset = (prefs[Keys.FONT_WEIGHT_OFFSET] ?: 0).coerceIn(-200, 200),
             unlockHighRefreshRate = prefs[Keys.UNLOCK_HIGH_REFRESH_RATE] ?: true,
             aiAutoExecuteTools = prefs[Keys.AI_AUTO_EXECUTE_TOOLS] ?: false,
+            aiExplicitCachingEnabled = prefs[Keys.AI_EXPLICIT_CACHING_ENABLED] ?: false,
+            aiShowTokenUsageBadge = prefs[Keys.AI_SHOW_TOKEN_USAGE_BADGE] ?: true,
+            aiLocalFastPathEnabled = prefs[Keys.AI_LOCAL_FAST_PATH_ENABLED] ?: true,
+            aiProactivePromptsEnabled = prefs[Keys.AI_PROACTIVE_PROMPTS_ENABLED] ?: true,
             voiceAutoSend = prefs[Keys.VOICE_AUTO_SEND] ?: false,
             showFloatingGeminiPill = prefs[Keys.SHOW_FLOATING_GEMINI_PILL] ?: true,
             floatingGeminiPillTransparent = prefs[Keys.FLOATING_GEMINI_PILL_TRANSPARENT] ?: false,
@@ -202,6 +211,7 @@ class PreferencesDataStore(private val context: Context) {
             balanceCardUseThreeStops = prefs[Keys.BALANCE_CARD_USE_THREE_STOPS] ?: false,
             balanceCardAngleDeg = (prefs[Keys.BALANCE_CARD_ANGLE_DEG] ?: 135f).coerceIn(0f, 360f),
             homeShowBalanceCard = prefs[Keys.HOME_SHOW_BALANCE_CARD] ?: true,
+            homeShowMoneyStudio = prefs[Keys.HOME_SHOW_MONEY_STUDIO] ?: true,
             homeShowQuickMetrics = prefs[Keys.HOME_SHOW_QUICK_METRICS] ?: true,
             homeShowSmartAdvisory = prefs[Keys.HOME_SHOW_SMART_ADVISORY] ?: true,
             homeShowRecurringBills = prefs[Keys.HOME_SHOW_RECURRING_BILLS] ?: true,
@@ -399,6 +409,26 @@ class PreferencesDataStore(private val context: Context) {
 
     suspend fun setAiAutoExecuteTools(enabled: Boolean) {
         context.finFlowDataStore.edit { it[Keys.AI_AUTO_EXECUTE_TOOLS] = enabled }
+    }
+
+    suspend fun setAiExplicitCachingEnabled(enabled: Boolean) {
+        context.finFlowDataStore.edit { it[Keys.AI_EXPLICIT_CACHING_ENABLED] = enabled }
+    }
+
+    suspend fun setAiShowTokenUsageBadge(enabled: Boolean) {
+        context.finFlowDataStore.edit { it[Keys.AI_SHOW_TOKEN_USAGE_BADGE] = enabled }
+    }
+
+    suspend fun setAiLocalFastPathEnabled(enabled: Boolean) {
+        context.finFlowDataStore.edit { it[Keys.AI_LOCAL_FAST_PATH_ENABLED] = enabled }
+    }
+
+    suspend fun setAiProactivePromptsEnabled(enabled: Boolean) {
+        context.finFlowDataStore.edit { it[Keys.AI_PROACTIVE_PROMPTS_ENABLED] = enabled }
+    }
+
+    suspend fun setHomeShowMoneyStudio(enabled: Boolean) {
+        context.finFlowDataStore.edit { it[Keys.HOME_SHOW_MONEY_STUDIO] = enabled }
     }
 
     suspend fun setVoiceAutoSend(enabled: Boolean) {

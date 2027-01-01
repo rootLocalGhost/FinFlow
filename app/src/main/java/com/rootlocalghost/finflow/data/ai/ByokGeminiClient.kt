@@ -32,11 +32,40 @@ data class GeminiFunctionCall(
     val args: JsonObject
 )
 
+data class AiTokenUsage(
+    val promptTokens: Int = 0,
+    val outputTokens: Int = 0,
+    val cachedTokens: Int = 0,
+    val usedExplicitCache: Boolean = false
+) {
+    val cacheHitPercent: Int
+        get() = if (promptTokens > 0) ((cachedTokens * 100) / promptTokens).coerceIn(0, 100) else 0
+
+    operator fun plus(other: AiTokenUsage): AiTokenUsage = AiTokenUsage(
+        promptTokens = promptTokens + other.promptTokens,
+        outputTokens = outputTokens + other.outputTokens,
+        cachedTokens = cachedTokens + other.cachedTokens,
+        usedExplicitCache = usedExplicitCache || other.usedExplicitCache
+    )
+}
+
+data class AiSessionTokenStats(
+    val totalPromptTokens: Long = 0L,
+    val totalOutputTokens: Long = 0L,
+    val totalCachedTokens: Long = 0L,
+    val localFastPathCount: Int = 0
+) {
+    val totalTokens: Long get() = totalPromptTokens + totalOutputTokens
+    val cacheHitPercent: Int
+        get() = if (totalPromptTokens > 0L) ((totalCachedTokens * 100L) / totalPromptTokens).toInt().coerceIn(0, 100) else 0
+}
+
 sealed interface GeminiToolTurnOutcome {
     data class Completed(
         val replyText: String,
         val executedActionBadges: List<String>,
         val updatedHistory: List<JsonObject>,
+        val tokenUsage: AiTokenUsage = AiTokenUsage(),
         val extraPayload: Any? = null
     ) : GeminiToolTurnOutcome
 
@@ -44,7 +73,8 @@ sealed interface GeminiToolTurnOutcome {
         val pendingCalls: List<GeminiFunctionCall>,
         val historyWithModelCall: List<JsonObject>,
         val executedActionBadgesSoFar: List<String>,
-        val prefaceText: String
+        val prefaceText: String,
+        val tokenUsage: AiTokenUsage = AiTokenUsage()
     ) : GeminiToolTurnOutcome
 }
 
@@ -65,6 +95,42 @@ class ByokGeminiClient(
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
+    }
+
+    private data class ActiveExplicitCache(
+        val cacheName: String,
+        val cacheKey: String,
+        val expiresAtMs: Long
+    )
+
+    @Volatile
+    private var activeExplicitCache: ActiveExplicitCache? = null
+    private val cacheLock = Any()
+
+    private val _sessionTokenStats = kotlinx.coroutines.flow.MutableStateFlow(AiSessionTokenStats())
+    val sessionTokenStats: kotlinx.coroutines.flow.StateFlow<AiSessionTokenStats> = _sessionTokenStats
+
+    fun recordLocalFastPathHit() {
+        _sessionTokenStats.value = _sessionTokenStats.value.copy(
+            localFastPathCount = _sessionTokenStats.value.localFastPathCount + 1
+        )
+    }
+
+    fun invalidateExplicitCache() {
+        val prev = synchronized(cacheLock) {
+            val old = activeExplicitCache
+            activeExplicitCache = null
+            old
+        } ?: return
+        runCatching {
+            val key = kotlinx.coroutines.runBlocking { keyVault.getDecryptedApiKey() } ?: return@runCatching
+            val req = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/${prev.cacheName}")
+                .addHeader("x-goog-api-key", key)
+                .delete()
+                .build()
+            httpClient.newCall(req).execute().close()
+        }
     }
 
     private val httpClient = OkHttpClient.Builder()
@@ -288,6 +354,8 @@ class ByokGeminiClient(
         systemInstruction: String,
         functionDeclarations: List<JsonObject>,
         modelId: String = GeminiModelTier.FLASH.modelId,
+        useExplicitCaching: Boolean = false,
+        cacheKeyTag: String = "",
         requiresConfirmation: (toolName: String) -> Boolean,
         immediateToolExecutor: suspend (name: String, args: JsonObject) -> Pair<JsonObject, String?>
     ): Result<GeminiToolTurnOutcome> = withContext(Dispatchers.IO) {
@@ -338,6 +406,8 @@ class ByokGeminiClient(
                 systemInstruction = systemInstruction,
                 functionDeclarations = functionDeclarations,
                 modelId = modelId,
+                useExplicitCaching = useExplicitCaching,
+                cacheKeyTag = cacheKeyTag,
                 requiresConfirmation = requiresConfirmation,
                 immediateToolExecutor = immediateToolExecutor
             )
@@ -350,6 +420,8 @@ class ByokGeminiClient(
         systemInstruction: String,
         functionDeclarations: List<JsonObject>,
         modelId: String = GeminiModelTier.FLASH.modelId,
+        useExplicitCaching: Boolean = false,
+        cacheKeyTag: String = "",
         requiresConfirmation: (toolName: String) -> Boolean,
         immediateToolExecutor: suspend (name: String, args: JsonObject) -> Pair<JsonObject, String?>
     ): Result<GeminiToolTurnOutcome> = withContext(Dispatchers.IO) {
@@ -384,6 +456,8 @@ class ByokGeminiClient(
                 systemInstruction = systemInstruction,
                 functionDeclarations = functionDeclarations,
                 modelId = modelId,
+                useExplicitCaching = useExplicitCaching,
+                cacheKeyTag = cacheKeyTag,
                 requiresConfirmation = requiresConfirmation,
                 immediateToolExecutor = immediateToolExecutor
             )
@@ -396,39 +470,68 @@ class ByokGeminiClient(
         systemInstruction: String,
         functionDeclarations: List<JsonObject>,
         modelId: String,
+        useExplicitCaching: Boolean,
+        cacheKeyTag: String,
         requiresConfirmation: (toolName: String) -> Boolean,
         immediateToolExecutor: suspend (name: String, args: JsonObject) -> Pair<JsonObject, String?>
     ): GeminiToolTurnOutcome {
-        val toolsPayload = buildJsonArray {
-            add(
-                buildJsonObject {
-                    put("functionDeclarations", JsonArray(functionDeclarations))
-                }
+        val toolsPayload = if (functionDeclarations.isNotEmpty()) {
+            buildJsonArray {
+                add(
+                    buildJsonObject {
+                        put("functionDeclarations", JsonArray(functionDeclarations))
+                    }
+                )
+            }
+        } else {
+            null
+        }
+
+        val resolvedCacheName = if (useExplicitCaching && functionDeclarations.isNotEmpty()) {
+            getOrCreateExplicitCache(
+                apiKey = apiKey,
+                modelId = modelId,
+                systemInstruction = systemInstruction,
+                toolsPayload = toolsPayload,
+                cacheKeyTag = cacheKeyTag
             )
+        } else {
+            null
         }
 
         val badges = mutableListOf<String>()
+        var accumulatedUsage = AiTokenUsage()
         var rounds = 0
 
-        while (rounds < 5) {
+        while (rounds < 6) {
             rounds++
             val bodyJson = buildJsonObject {
-                put(
-                    "systemInstruction",
-                    buildJsonObject {
-                        put(
-                            "parts",
-                            buildJsonArray {
-                                add(buildJsonObject { put("text", systemInstruction) })
-                            }
-                        )
+                if (resolvedCacheName != null) {
+                    put("cachedContent", resolvedCacheName)
+                } else {
+                    put(
+                        "systemInstruction",
+                        buildJsonObject {
+                            put(
+                                "parts",
+                                buildJsonArray {
+                                    add(buildJsonObject { put("text", systemInstruction) })
+                                }
+                            )
+                        }
+                    )
+                    if (toolsPayload != null) {
+                        put("tools", toolsPayload)
                     }
-                )
+                }
                 put("contents", JsonArray(mutableHistory))
-                put("tools", toolsPayload)
             }
 
             val responseJson = executeGenerateContent(apiKey, modelId, bodyJson)
+            val turnUsage = extractTokenUsage(responseJson, usedExplicitCache = resolvedCacheName != null)
+            accumulatedUsage += turnUsage
+            recordSessionUsage(turnUsage)
+
             val contentObj = extractFirstCandidateContent(responseJson)
                 ?: error("Gemini returned no candidate content.")
 
@@ -457,7 +560,8 @@ class ByokGeminiClient(
                 return GeminiToolTurnOutcome.Completed(
                     replyText = textParts,
                     executedActionBadges = badges,
-                    updatedHistory = mutableHistory
+                    updatedHistory = mutableHistory,
+                    tokenUsage = accumulatedUsage
                 )
             }
 
@@ -468,7 +572,8 @@ class ByokGeminiClient(
                     pendingCalls = functionCalls,
                     historyWithModelCall = mutableHistory.toList(),
                     executedActionBadgesSoFar = badges.toList(),
-                    prefaceText = textParts
+                    prefaceText = textParts,
+                    tokenUsage = accumulatedUsage
                 )
             }
 
@@ -503,7 +608,93 @@ class ByokGeminiClient(
         return GeminiToolTurnOutcome.Completed(
             replyText = "",
             executedActionBadges = badges,
-            updatedHistory = mutableHistory
+            updatedHistory = mutableHistory,
+            tokenUsage = accumulatedUsage
+        )
+    }
+
+    private fun getOrCreateExplicitCache(
+        apiKey: String,
+        modelId: String,
+        systemInstruction: String,
+        toolsPayload: JsonArray?,
+        cacheKeyTag: String
+    ): String? {
+        val cleanModelId = modelId.removePrefix("models/").trim().ifEmpty { GeminiModelTier.FLASH.modelId }
+        val estimatedChars = systemInstruction.length + (toolsPayload?.toString()?.length ?: 0)
+        // Skip explicit cache when prefix is smaller than Gemini's minimum token threshold (~2,048 tokens).
+        if (estimatedChars < 8_000) return null
+
+        val key = "$cleanModelId|$cacheKeyTag|${systemInstruction.hashCode()}|${toolsPayload?.hashCode() ?: 0}"
+        val now = System.currentTimeMillis()
+        synchronized(cacheLock) {
+            val current = activeExplicitCache
+            if (current != null && current.cacheKey == key && current.expiresAtMs > now + 30_000L) {
+                return current.cacheName
+            }
+        }
+
+        return runCatching {
+            val payload = buildJsonObject {
+                put("model", "models/$cleanModelId")
+                put(
+                    "systemInstruction",
+                    buildJsonObject {
+                        put(
+                            "parts",
+                            buildJsonArray {
+                                add(buildJsonObject { put("text", systemInstruction) })
+                            }
+                        )
+                    }
+                )
+                if (toolsPayload != null) {
+                    put("tools", toolsPayload)
+                }
+                put("ttl", "1800s")
+            }
+            val request = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/cachedContents")
+                .addHeader("x-goog-api-key", apiKey)
+                .addHeader("Content-Type", "application/json")
+                .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                val body = response.body?.string().orEmpty()
+                val obj = json.parseToJsonElement(body).jsonObject
+                val name = obj["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+                synchronized(cacheLock) {
+                    activeExplicitCache = ActiveExplicitCache(
+                        cacheName = name,
+                        cacheKey = key,
+                        expiresAtMs = now + 29L * 60L * 1000L
+                    )
+                }
+                name
+            }
+        }.getOrNull()
+    }
+
+    private fun extractTokenUsage(root: JsonObject, usedExplicitCache: Boolean): AiTokenUsage {
+        val meta = root["usageMetadata"]?.jsonObject ?: return AiTokenUsage(usedExplicitCache = usedExplicitCache)
+        val prompt = meta["promptTokenCount"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+        val output = meta["candidatesTokenCount"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+        val cached = meta["cachedContentTokenCount"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+        return AiTokenUsage(
+            promptTokens = prompt,
+            outputTokens = output,
+            cachedTokens = cached,
+            usedExplicitCache = usedExplicitCache
+        )
+    }
+
+    private fun recordSessionUsage(usage: AiTokenUsage) {
+        val cur = _sessionTokenStats.value
+        _sessionTokenStats.value = cur.copy(
+            totalPromptTokens = cur.totalPromptTokens + usage.promptTokens.toLong(),
+            totalOutputTokens = cur.totalOutputTokens + usage.outputTokens.toLong(),
+            totalCachedTokens = cur.totalCachedTokens + usage.cachedTokens.toLong()
         )
     }
 
