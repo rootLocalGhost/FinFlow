@@ -68,6 +68,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Stop
@@ -152,6 +153,11 @@ private data class PromptCategory(
 )
 
 private val ChatPromptCategories = listOf(
+    PromptCategory("Visuals", listOf(
+        "Show a flowchart of how to split my monthly income",
+        "Estimate my real monthly income (exclude debt repayments)",
+        "Compare my last 2 months in a table"
+    )),
     PromptCategory("Log", listOf(
         "Log 350 food lunch expense",
         "Add 5000 salary income",
@@ -182,6 +188,7 @@ fun AssistantScreen(
     currencySymbol: String = "৳",
     bottomBarClearance: Dp = 0.dp,
     onOpenSettings: () -> Unit = {},
+    onOpenAiProfileMemory: () -> Unit = {},
     onCloseOverlay: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -358,8 +365,19 @@ fun AssistantScreen(
         }
     }
 
+    val chatBackdropColors = listOf(
+        MaterialTheme.colorScheme.surfaceContainerLowest,
+        androidx.compose.ui.graphics.lerp(
+            MaterialTheme.colorScheme.surface,
+            MaterialTheme.colorScheme.primaryContainer,
+            0.08f
+        ),
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    )
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(chatBackdropColors)),
         contentAlignment = Alignment.TopCenter
     ) {
         Scaffold(
@@ -452,6 +470,16 @@ fun AssistantScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
+                                FilledTonalIconButton(
+                                    onClick = onOpenAiProfileMemory,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Psychology,
+                                        contentDescription = "AI Profile & Memory",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                                 FilledTonalIconButton(
                                     onClick = onOpenSettings,
                                     modifier = Modifier.size(40.dp)

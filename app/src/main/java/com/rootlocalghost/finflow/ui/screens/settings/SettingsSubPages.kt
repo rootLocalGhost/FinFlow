@@ -65,6 +65,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LightMode
@@ -172,7 +173,7 @@ fun SettingsSubPageScaffold(
 }
 
 @Composable
-private fun SettingsGroupCard(
+internal fun SettingsGroupCard(
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -550,6 +551,7 @@ fun AiSettingsScreen(
     onSetAiLocalFastPathEnabled: (Boolean) -> Unit = {},
     onSetAiProactivePromptsEnabled: (Boolean) -> Unit = {},
     onSetHomeShowMoneyStudio: (Boolean) -> Unit = {},
+    onOpenAiProfileMemory: () -> Unit = {},
     onNavigateBack: () -> Unit
 ) {
     var keyDraft by remember { mutableStateOf("") }
@@ -700,6 +702,39 @@ fun AiSettingsScreen(
         )
 
         SettingsGroupCard(title = "Smart AI & Caching") {
+            Surface(
+                onClick = onOpenAiProfileMemory,
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "AI Profile & Memory",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Text(
+                            text = "Tell FinFlow Coach your role, real income, and custom rules",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.primaryContainer,

@@ -13,6 +13,8 @@ import com.rootlocalghost.finflow.data.local.AiStateStore
 import com.rootlocalghost.finflow.data.local.LocalAutoBackupManager
 import com.rootlocalghost.finflow.data.local.PersistedPinnedCard
 import com.rootlocalghost.finflow.data.local.PersistedStudioNote
+import com.rootlocalghost.finflow.domain.model.AiMemoryFact
+import com.rootlocalghost.finflow.domain.model.UserFinancialProfile
 import com.rootlocalghost.finflow.domain.model.ExpensePlan
 import com.rootlocalghost.finflow.domain.model.ExpensePlanItemWithActual
 import com.rootlocalghost.finflow.domain.model.ExpensePlanWithActuals
@@ -324,6 +326,22 @@ class FinFlowViewModel(
     private val _studioLastBadge = MutableStateFlow<String?>(null)
 
     val sessionTokenStats: StateFlow<AiSessionTokenStats> = geminiClient.sessionTokenStats
+    val aiStateSnapshot = aiStateStore.state
+
+    fun saveFinancialProfile(profile: UserFinancialProfile) = viewModelScope.launch {
+        aiStateStore.updateFinancialProfile(profile)
+        _events.emit(UiEvent.ShowMessage("Saved AI financial profile"))
+    }
+
+    fun addAiMemoryFact(text: String, category: String) = viewModelScope.launch {
+        aiStateStore.addMemoryFact(text = text, category = category, source = "user")
+        _events.emit(UiEvent.ShowMessage("Added AI memory rule"))
+    }
+
+    fun deleteAiMemoryFact(factId: String) = viewModelScope.launch {
+        aiStateStore.removeMemoryFact(factId)
+        _events.emit(UiEvent.ShowMessage("Removed AI memory rule"))
+    }
 
     val pinnedExpensePlans: StateFlow<List<ExpensePlanWithActuals>> = combine(
         repository.allExpensePlans,

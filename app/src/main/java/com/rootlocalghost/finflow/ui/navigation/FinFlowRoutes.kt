@@ -36,6 +36,9 @@ data object AppearanceSettingsRoute
 data object AiSettingsRoute
 
 @Serializable
+data object AiProfileMemoryRoute
+
+@Serializable
 data object NavigationSettingsRoute
 
 @Serializable

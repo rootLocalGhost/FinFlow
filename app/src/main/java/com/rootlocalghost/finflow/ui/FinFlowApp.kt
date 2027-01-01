@@ -92,6 +92,7 @@ import com.rootlocalghost.finflow.ui.components.OverdraftFundingBottomSheet
 import com.rootlocalghost.finflow.ui.components.QuickEntryBottomSheet
 import com.rootlocalghost.finflow.ui.components.WhatsNewBottomSheet
 import com.rootlocalghost.finflow.ui.components.rememberExpressiveNotificationController
+import com.rootlocalghost.finflow.ui.navigation.AiProfileMemoryRoute
 import com.rootlocalghost.finflow.ui.navigation.AiSettingsRoute
 import com.rootlocalghost.finflow.ui.navigation.AnalyticsRoute
 import com.rootlocalghost.finflow.ui.navigation.AppearanceSettingsRoute
@@ -117,6 +118,7 @@ import com.rootlocalghost.finflow.ui.screens.dashboard.DashboardScreen
 import com.rootlocalghost.finflow.ui.screens.income.IncomeSourcesScreen
 import com.rootlocalghost.finflow.ui.screens.onboarding.OnboardingScreen
 import com.rootlocalghost.finflow.ui.screens.owed.OwedMoneyScreen
+import com.rootlocalghost.finflow.ui.screens.settings.AiProfileMemoryScreen
 import com.rootlocalghost.finflow.ui.screens.settings.AiSettingsScreen
 import com.rootlocalghost.finflow.ui.screens.settings.AppearanceSettingsScreen
 import com.rootlocalghost.finflow.ui.screens.settings.BudgetSettingsScreen
@@ -756,7 +758,8 @@ private fun MainAdaptiveShell(
                                 liveFinancialSnapshot = uiState.buildFinancialContextSnapshot(),
                                 currencySymbol = uiState.preferences.currencySymbol,
                                 bottomBarClearance = if (useNavigationRail || imeVisible) 0.dp else 84.dp,
-                                onOpenSettings = { navigateToTab(SettingsRoute) }
+                                onOpenSettings = { navigateToTab(SettingsRoute) },
+                                onOpenAiProfileMemory = { navController.navigate(AiProfileMemoryRoute) }
                             )
                         }
                         composable<SettingsRoute> {
@@ -825,6 +828,18 @@ private fun MainAdaptiveShell(
                                 onSetAiLocalFastPathEnabled = viewModel::setAiLocalFastPathEnabled,
                                 onSetAiProactivePromptsEnabled = viewModel::setAiProactivePromptsEnabled,
                                 onSetHomeShowMoneyStudio = viewModel::setHomeShowMoneyStudio,
+                                onOpenAiProfileMemory = { navController.navigate(AiProfileMemoryRoute) },
+                                onNavigateBack = { navController.popBackStack() }
+                            )
+                        }
+                        composable<AiProfileMemoryRoute> {
+                            val persistedAi by viewModel.aiStateSnapshot.collectAsStateWithLifecycle()
+                            AiProfileMemoryScreen(
+                                profile = persistedAi.financialProfile,
+                                memoryFacts = persistedAi.aiMemoryFacts,
+                                onSaveProfile = viewModel::saveFinancialProfile,
+                                onAddMemoryFact = viewModel::addAiMemoryFact,
+                                onDeleteMemoryFact = viewModel::deleteAiMemoryFact,
                                 onNavigateBack = { navController.popBackStack() }
                             )
                         }
