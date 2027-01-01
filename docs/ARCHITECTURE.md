@@ -1,81 +1,71 @@
 # FinFlow Architecture
 
-FinFlow is structured as a single-module Android application (`:app`) using **Kotlin**, **Jetpack Compose**, **Material 3 Expressive**, and a **Unidirectional Data Flow (UDF) MVVM** pattern.
+FinFlow is a single-module Android application (`:app`) built with **Kotlin**, **Jetpack Compose**, **Material 3 Expressive**, and **Unidirectional Data Flow (UDF) MVVM**.
 
 ## Package Structure
 
 ```text
-com.example
-├── FinFlowApplication.kt          # Application initialization & WorkManager / notification channels
-├── MainActivity.kt                # Edge-to-edge host activity, biometric gate, splash & launch flow
+com.rootlocalghost.finflow
+├── FinFlowApplication.kt          # Application initialization, WorkManager & notification channels
+├── MainActivity.kt                # Edge-to-edge host activity, biometric gate & splash flow
 ├── data
-│   ├── ai/ByokGeminiClient.kt     # Direct OkHttp REST client for user-supplied Gemini API keys
+│   ├── ai/ByokGeminiClient.kt     # Direct OkHttp REST client with caching & token telemetry
 │   ├── local/
-│   │   ├── FinFlowDatabase.kt     # Room SQLite database (v5) + schema migrations
+│   │   ├── FinFlowDatabase.kt     # Room SQLite database (v8) + migrations 1→8
+│   │   ├── AiStateStore.kt        # Sync bridge for AI profile, memory, notes, pinned & chat history
+│   │   ├── LocalAutoBackupManager.kt # App-private SQLite + .meta.json snapshots (max 7)
 │   │   ├── converter/             # Room type converters
-│   │   ├── dao/                   # 9 DAOs (transactions, budgets, bills, debts, income, adjustments)
+│   │   ├── dao/                   # 12 DAOs (transactions, budgets, bills, debts, income, adjustments, expense plans, wallets, AI history)
 │   │   └── entity/                # Room @Entity definitions
 │   ├── preferences/
-│   │   └── PreferencesDataStore.kt# Jetpack DataStore for theme, home layout, reminders, goals & AI prefs
+│   │   └── PreferencesDataStore.kt# Jetpack DataStore for theme, Home order/visibility, reminders & AI prefs
 │   └── repository/
-│       └── FinanceRepository.kt   # Single source of truth coordinating Room, alerts, and JSON/SQLite backups
+│       └── FinanceRepository.kt   # Single source of truth for Room, alerts, wallets & v8 JSON/SQLite backups
 ├── domain
-│   ├── model/                     # Immutable domain models, BackupPayload, UserPreferences, enums
-│   └── util/                      # Pure Kotlin business logic & calculators
-│       ├── CalculatorEngine.kt
-│       ├── FinancialAdvisoryEngine.kt
-│       ├── Formatters.kt
-│       ├── IncomeScheduleCalculator.kt
-│       ├── MultimodalMediaHelper.kt
-│       ├── SqliteBackupValidator.kt
-│       └── VoiceTransactionParser.kt
+│   ├── ai/                        # AiIntentRouter, LocalCommandFastPath, TokenSavingsFormatter, FinFlowAiToolRegistry, FinancialFactClassifier, RichVisualParser
+│   ├── model/                     # Immutable domain models, BackupPayload (v8), AiProfileModels, RichAiVisual, WalletModels, UserPreferences
+│   └── util/                      # Pure Kotlin calculators (DeterministicBudgetMath, CalculatorEngine, FinancialAdvisoryEngine, IncomeScheduleCalculator, Formatters, SqliteBackupValidator, VoiceTransactionParser, MultimodalMediaHelper)
 ├── security
 │   ├── BiometricHelper.kt         # AndroidX BiometricPrompt wrapper
-│   └── TinkGeminiKeyVault.kt      # Android Keystore + Google Tink AEAD encrypted key storage
+│   └── TinkGeminiKeyVault.kt      # Android Keystore + Google Tink AES256_GCM key vault
 ├── ui
 │   ├── FinFlowApp.kt              # Adaptive shell, navigation host, floating pill & modal sheets
 │   ├── navigation/                # Type-safe Kotlin Serialization route objects
-│   ├── theme/                     # Material 3 Expressive theme, 8 palettes, typography & shapes
-│   ├── viewmodel/                 # FinFlowViewModel (ledger, budgets, goals, preferences)
-│   ├── components/                # Reusable expressive cards, charts, quick-entry & launch animations
-│   └── screens/                   # Feature screens (dashboard, transactions, analytics, bills, income, owed, assistant, settings, onboarding)
+│   ├── theme/                     # Material 3 Expressive theme, Signature Lime, modes, typography & shapes
+│   ├── viewmodel/                 # FinFlowViewModel & MoneyStudioController
+│   ├── components/                # MoneyStudioHomeCard, RichAiVisualRenderer, AudioClipRecorder, ExpressiveMarkdownText, charts & controls
+│   └── screens/                   # dashboard (+ DashboardComponents), transactions, analytics, bills, income, owed, wallets, assistant, settings (+ AiProfileMemoryScreen), onboarding
 ├── widget
-│   └── FinFlowGlanceWidget.kt     # Jetpack Glance Material 3 home screen widget + receiver
+│   └── FinFlowGlanceWidget.kt     # Jetpack Glance Material 3 home screen widget
 └── worker
-    ├── BootCompletedReceiver.kt   # Restores alarms & WorkManager jobs on boot/package replace
-    ├── ReminderAlarmReceiver.kt   # Exact/inexact reminder broadcast receiver
+    ├── BootCompletedReceiver.kt   # Restores alarms & WorkManager jobs on boot
+    ├── MoneyReplyReceiver.kt      # RemoteInput inline notification reply handler
+    ├── ReminderAlarmReceiver.kt
     ├── ReminderNotificationHelper.kt
     ├── ReminderScheduler.kt
-    └── SmartReminderWorker.kt     # Periodic budget & reminder evaluation
+    └── SmartReminderWorker.kt
 ```
 
-## Data Flow
+## Database Schema (Room v8)
 
-```text
-Compose Screens & Sheets
-        │  (UI Events)
-        ▼
-FinFlowViewModel / FinFlowChatViewModel
-        │  (Coroutines / StateFlow)
-        ▼
-FinanceRepository + PreferencesDataStore + TinkGeminiKeyVault
-        │
-        ├──▶ Room SQLite (FinFlowDatabase v5)
-        ├──▶ Jetpack DataStore Preferences
-        └──▶ ByokGeminiClient (only on explicit user AI action)
-```
+- **Core Finance**: `transactions`, `categories`, `budgets`, `budget_alert_states`, `recurring_bills`, `income_sources`, `income_source_payments`, `debts`, `debt_payments`, `balance_adjustments`.
+- **Planning & Wallets**: `expense_plans`, `expense_plan_items`, `wallets`, `wallet_transfers`.
+- **Indexed AI History**: `ai_memory_facts`, `ai_chat_messages`, `ai_pinned_cards`.
+- Exported schemas are tracked in `app/schemas/com.rootlocalghost.finflow.data.local.FinFlowDatabase/` (`6.json`, `7.json`, `8.json`).
 
-## Database & Backup Integrity
+## Backup & Export Integrity (`v8`)
 
-- **Room Schema v5**: Stores `transactions`, `categories`, `budgets`, `budget_alert_states`, `recurring_bills`, `income_sources`, `income_source_payments`, `debts`, `debt_payments`, and `balance_adjustments`.
-- **Portable Backups**:
-  - **JSON Backup (`BackupPayload`)**: Serializes preferences metadata and ledger tables with `kotlinx.serialization`.
-  - **SQLite Backup**: Exports the live database safely and validates imported `.sqlite` files via `SqliteBackupValidator` before replacing local storage.
+- **Portable JSON (`BackupPayload v8`)**: Serializes all ledger tables, expense plans, wallets & transfers, all `UserPreferences`, and full `PersistedAiState` (backward-compatible with legacy `v6` and `v7` JSON files).
+- **Automatic Local Snapshots**: `LocalAutoBackupManager` stores checkpointed `.db` files with companion `.meta.json` files inside `filesDir/auto_backups` and prunes snapshots beyond `MAX_BACKUPS_TO_KEEP = 7`.
+- **SQLite Snapshot**: Validates headers and required tables via `SqliteBackupValidator` before replacing local storage.
 
-## Theming System (`ui/theme`)
+## Theming & Typography (`ui/theme`)
 
-`FinFlowTheme` wraps `MaterialExpressiveTheme` with `MotionScheme.expressive()` and resolves:
-1. **Color Source**: Dynamic Color (Android 12+), Custom 3-seed palette, or one of 8 built-in `AccentPalette` presets.
-2. **Palette Style**: `TONAL_SPOT`, `EXPRESSIVE`, `VIBRANT`, `FIDELITY`, or `MONOCHROME`.
-3. **Accessibility Guardrails**: `ensureAccessibleContrast()` enforces readable contrast ratios across surfaces, plus optional AMOLED pure black surfaces and `harmonizedFinanceColors()`.
-4. **Typography**: 5 selectable font styles (`Google Sans Flex`, `Space Grotesk`, `Plus Jakarta Sans`, `Nunito Rounded`, `System Default`) with configurable weight offset and emphasized display styles.
+`FinFlowTheme` wraps `MaterialExpressiveTheme` with `MotionScheme.expressive()`:
+- **Default Theme**: Signature Lime (`AccentPalette.SIGNATURE_LIME`), `useDynamicColor = false`.
+- **Modes**: `Light`, `Dark`, `Black` (AMOLED `#000000`), and `System`.
+- **Offline Bundled Fonts** (`app/src/main/res/font/`): `google_sans_rounded.ttf` (default), `plus_jakarta_sans.ttf`, `inter.ttf`, `jetbrains_mono.ttf`, plus `SYSTEM_DEFAULT`.
+
+## License
+
+FinFlow is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See [LICENSE](../LICENSE).
