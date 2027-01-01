@@ -657,6 +657,8 @@ private fun MainAdaptiveShell(
                                 onApplyExpensePlan = viewModel::applyExpensePlan,
                                 onDeleteExpensePlan = viewModel::deleteExpensePlan,
                                 onTogglePinExpensePlan = viewModel::togglePinExpensePlan,
+                                onReopenPinnedPlanInStudio = viewModel::reopenPinnedPlanInStudio,
+                                onReopenPinnedCardInStudio = viewModel::reopenPinnedCardInStudio,
                                 onPinStudioCard = viewModel::pinStudioCard,
                                 onUnpinStudioCard = viewModel::unpinStudioCard,
                                 onDismissProactiveMoneyPrompt = viewModel::dismissProactiveMoneyPrompt

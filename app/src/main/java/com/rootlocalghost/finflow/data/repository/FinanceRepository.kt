@@ -160,6 +160,20 @@ class FinanceRepository(
         dbRevision.value += 1
     }
 
+    suspend fun setExpensePlanActive(planId: Long) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            expensePlanDao().deactivateOtherPlans(planId)
+            expensePlanDao().markPlanActive(planId, now)
+        }
+        dbRevision.value += 1
+    }
+
+    suspend fun deactivateExpensePlan(planId: Long) = withContext(Dispatchers.IO) {
+        expensePlanDao().deactivatePlan(planId, System.currentTimeMillis())
+        dbRevision.value += 1
+    }
+
     val allCategories: Flow<List<Category>> = dbRevision.flatMapLatest {
         categoryDao().observeAllCategories().map { list ->
             deduplicateCategoryList(list.map { it.toDomain() })

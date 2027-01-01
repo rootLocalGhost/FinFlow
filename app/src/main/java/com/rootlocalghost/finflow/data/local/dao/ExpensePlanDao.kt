@@ -45,6 +45,12 @@ interface ExpensePlanDao {
     @Query("UPDATE expense_plans SET isActive = 0 WHERE id != :activePlanId")
     suspend fun deactivateOtherPlans(activePlanId: Long)
 
+    @Query("UPDATE expense_plans SET isActive = 1, updatedAt = :updatedAt WHERE id = :planId")
+    suspend fun markPlanActive(planId: Long, updatedAt: Long)
+
+    @Query("UPDATE expense_plans SET isActive = 0, updatedAt = :updatedAt WHERE id = :planId")
+    suspend fun deactivatePlan(planId: Long, updatedAt: Long)
+
     @Query("UPDATE expense_plans SET isApplied = 1, updatedAt = :updatedAt WHERE id = :planId")
     suspend fun markPlanApplied(planId: Long, updatedAt: Long)
 

@@ -11,6 +11,8 @@ import com.rootlocalghost.finflow.FinFlowApplication
 import com.rootlocalghost.finflow.data.ai.AiSessionTokenStats
 import com.rootlocalghost.finflow.data.local.AiStateStore
 import com.rootlocalghost.finflow.data.local.LocalAutoBackupManager
+import com.rootlocalghost.finflow.data.local.PersistedPinnedCard
+import com.rootlocalghost.finflow.data.local.PersistedStudioNote
 import com.rootlocalghost.finflow.domain.model.ExpensePlan
 import com.rootlocalghost.finflow.domain.model.ExpensePlanItemWithActual
 import com.rootlocalghost.finflow.domain.model.ExpensePlanWithActuals
@@ -1788,11 +1790,36 @@ class FinFlowViewModel(
             }
     }
 
+    fun reopenPinnedPlanInStudio(planId: Long) = viewModelScope.launch {
+        repository.setExpensePlanActive(planId)
+        _studioError.value = null
+        _events.emit(UiEvent.ShowMessage("Opened pinned plan in Money Studio"))
+    }
+
+    fun reopenPinnedCardInStudio(card: PersistedPinnedCard) = viewModelScope.launch {
+        aiStateStore.updateMoneyStudio(
+            notes = listOf(
+                PersistedStudioNote(isUser = true, text = "Customize pinned insight: ${card.title}"),
+                PersistedStudioNote(isUser = false, text = card.markdown, badge = "Pinned")
+            ),
+            historyJson = "[]"
+        )
+        _studioError.value = null
+        _events.emit(UiEvent.ShowMessage("Loaded pinned note in Money Studio"))
+    }
+
     fun deleteExpensePlan(planId: Long) = viewModelScope.launch {
-        repository.deleteExpensePlan(planId)
-        aiStateStore.setPlanPinned(planId, false)
-        moneyStudioController.resetHistory()
-        _events.emit(UiEvent.ShowMessage("Removed expense plan"))
+        val isPinned = planId in aiStateStore.current.moneyStudioPinnedPlanIds
+        if (isPinned) {
+            // Keep pinned plans intact on the Home UI; only clear them from the Studio editor.
+            repository.deactivateExpensePlan(planId)
+            moneyStudioController.resetHistory()
+            _events.emit(UiEvent.ShowMessage("Cleared from Studio — pinned copy kept"))
+        } else {
+            repository.deleteExpensePlan(planId)
+            moneyStudioController.resetHistory()
+            _events.emit(UiEvent.ShowMessage("Removed expense plan"))
+        }
     }
 
     fun setPaletteStyle(style: PaletteStyle) = viewModelScope.launch {
