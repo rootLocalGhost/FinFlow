@@ -356,32 +356,39 @@ private fun FloatingNavItemsContent(
                 CircleShape
             }
 
-            Surface(
-                onClick = dest.onClick,
-                interactionSource = interactionSource,
-                shape = itemShape,
-                color = animatedContainerColor,
-                contentColor = animatedContentColor,
+            // Keep selected M3 Expressive tab shape strictly square (equal width and height) so it never squashes.
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .width(itemWidth)
                     .height(48.dp)
-                    .semantics {
-                        selected = dest.selected
-                        role = Role.Tab
-                    }
-                    .testTag(dest.testTag)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (dest.selected) dest.selectedIcon else dest.unselectedIcon,
-                        contentDescription = dest.label,
-                        modifier = Modifier
-                            .size(22.dp)
-                            .graphicsLayer {
-                                scaleX = iconScale
-                                scaleY = iconScale
-                            }
-                    )
+                Surface(
+                    onClick = dest.onClick,
+                    interactionSource = interactionSource,
+                    shape = itemShape,
+                    color = animatedContainerColor,
+                    contentColor = animatedContentColor,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .semantics {
+                            selected = dest.selected
+                            role = Role.Tab
+                        }
+                        .testTag(dest.testTag)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (dest.selected) dest.selectedIcon else dest.unselectedIcon,
+                            contentDescription = dest.label,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
+                        )
+                    }
                 }
             }
         }
@@ -672,7 +679,7 @@ fun ExpressiveBentoCard(
         contentColor = contentColor,
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minHeight = 132.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

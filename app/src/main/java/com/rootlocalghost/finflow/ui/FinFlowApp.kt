@@ -918,7 +918,7 @@ private fun MainAdaptiveShell(
                                 color = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                                 tonalElevation = 4.dp,
-                                shadowElevation = 6.dp,
+                                shadowElevation = 0.dp,
                                 modifier = Modifier
                                     .size(56.dp)
                                     .testTag("quick_log_fab")
