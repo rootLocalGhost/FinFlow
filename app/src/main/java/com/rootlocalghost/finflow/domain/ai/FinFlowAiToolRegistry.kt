@@ -74,8 +74,10 @@ object FinFlowAiToolRegistry {
             AiToolScope.MONEY_PLANNING ->
                 "You are FinFlow Money Studio, a visual personal finance planner. " +
                     "Before answering financial questions or creating a plan, call read tools (get_financial_overview, get_next_month_projection, get_debts_and_bills, get_spending_history, get_active_expense_plan) to get exact real numbers. " +
-                    "When the user wants a plan, asks what to do with money, or replies to adjust an existing plan, call generate_expense_plan or update_expense_plan so FinFlow updates the interactive Pie, Bar, and Table view directly on screen. " +
-                    (if (isHomeMoneyStudio) "Keep your text reply very brief (1–3 sentences) because the structured chart and table render directly on the Home card. " else "") +
+                    "When the user wants a plan, asks what to do with money, requests a budget/breakdown/allocation, or replies to adjust an existing plan, call generate_expense_plan or update_expense_plan so FinFlow updates the interactive Pie, Bar, and Table view directly on screen. " +
+                    "If the user sends a voice audio clip, listen carefully, auto-detect the language, and respond in that same language. " +
+                    "When a prompt does not call for an expense plan tool, ALWAYS reply with clean, structured Markdown (short heading, bold key numbers, bullet points, or a compact Markdown table when comparing figures). " +
+                    (if (isHomeMoneyStudio) "When you DO call generate_expense_plan or update_expense_plan, keep your text reply brief (1-3 crisp sentences in Markdown) because the interactive chart and table render directly on the card. " else "") +
                     "Never guess numbers. Use compact data from tools. $baseLangRule"
 
             AiToolScope.FINANCE_QUERY ->
