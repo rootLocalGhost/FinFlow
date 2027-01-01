@@ -59,8 +59,29 @@ private data class ChangelogRelease(
 
 private val ChangelogReleases = listOf(
     ChangelogRelease(
-        versionTag = "v2.0.0",
+        versionTag = "v2.1.0",
         dateLabel = "Current Release",
+        items = listOf(
+            ChangelogHighlight(
+                icon = Icons.Rounded.Insights,
+                title = "Home Money Studio & Expense Plans",
+                description = "A dedicated Home section renders interactive Pie, Bars (Planned vs Actual), Table, and Notes views. Reply multiple times to refine saved Room plans and apply them to budgets with one tap."
+            ),
+            ChangelogHighlight(
+                icon = Icons.Rounded.AutoAwesome,
+                title = "Proactive Prompts & Inline Replies",
+                description = "FinFlow asks what you want to do after income is logged and checks in on spending. Reply directly from the notification shade or on Home."
+            ),
+            ChangelogHighlight(
+                icon = Icons.Rounded.Security,
+                title = "Scoped AI, 0-Token Fast-Path & Caching",
+                description = "Settings commands never read or send finance data. Deterministic commands run offline with 0 tokens, and Gemini prefix caching + compact tables cut token usage."
+            )
+        )
+    ),
+    ChangelogRelease(
+        versionTag = "v2.0.0",
+        dateLabel = "Previous Release",
         items = listOf(
             ChangelogHighlight(
                 icon = Icons.Rounded.Brush,

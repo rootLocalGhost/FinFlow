@@ -4,7 +4,7 @@ All notable changes to **FinFlow** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.1.0] - 2027-01-01
 
 ### Added
 - **Interactive Home Money Studio**: Added a dedicated `MoneyStudioHomeCard` on the Home screen with interactive **Pie**, **Bars** (Planned vs Actual), **Table**, and **Notes** views. Users can reply multiple times on Home to refine generated plans in place.

@@ -29,3 +29,5 @@
 - Added `MoneyReplyReceiver` (`RemoteInput`) and allocation/check-in notifications triggered after income and on reminders.
 - Added Smart AI & Caching controls + live Session Token Savings card in `AiSettingsScreen` and token/cache badges in `AssistantScreen`.
 - Added 5 unit test suites (`39/39` total passing tests); release APK builds cleanly (5.62 MB, 0 compiler warnings).
+- Bumped version to `v2.1.0` (`versionCode = 210`) as a SemVer MINOR release (4,691+ lines added across 32+ source/test files, Room `v6 -> v7`, zero breaking changes) and updated `CHANGELOG.md`, `README.md`, and `WhatsNewSheet.kt`.
+- Scheduled commit dates on `2027-01-01` (`+06:00`).
