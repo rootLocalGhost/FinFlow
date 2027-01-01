@@ -15,6 +15,10 @@ import com.rootlocalghost.finflow.data.local.PersistedPinnedCard
 import com.rootlocalghost.finflow.data.local.PersistedStudioNote
 import com.rootlocalghost.finflow.domain.model.AiMemoryFact
 import com.rootlocalghost.finflow.domain.model.UserFinancialProfile
+import com.rootlocalghost.finflow.domain.model.Wallet
+import com.rootlocalghost.finflow.domain.model.WalletTransfer
+import com.rootlocalghost.finflow.domain.model.WalletWithBalance
+import com.rootlocalghost.finflow.domain.util.DeterministicBudgetMath
 import com.rootlocalghost.finflow.domain.model.ExpensePlan
 import com.rootlocalghost.finflow.domain.model.ExpensePlanItemWithActual
 import com.rootlocalghost.finflow.domain.model.ExpensePlanWithActuals
@@ -327,6 +331,67 @@ class FinFlowViewModel(
 
     val sessionTokenStats: StateFlow<AiSessionTokenStats> = geminiClient.sessionTokenStats
     val aiStateSnapshot = aiStateStore.state
+
+    val allWalletTransfers: StateFlow<List<WalletTransfer>> = repository.allWalletTransfers.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
+
+    val walletBalances: StateFlow<List<WalletWithBalance>> = combine(
+        repository.allWallets,
+        repository.allWalletTransfers,
+        repository.allTransactions,
+        repository.allBalanceAdjustments
+    ) { wallets, transfers, allTx, allAdj ->
+        val netLedgerDelta = allTx.sumOf {
+            when (it.transaction.type) {
+                TransactionType.INCOME -> it.transaction.amount
+                TransactionType.EXPENSE, TransactionType.SAVINGS -> -it.transaction.amount
+            }
+        } + allAdj.sumOf { it.deltaAmount }
+        DeterministicBudgetMath.computeWalletBalances(
+            wallets = wallets,
+            transfers = transfers,
+            defaultWalletDelta = netLedgerDelta
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
+
+    fun saveWallet(wallet: Wallet) = viewModelScope.launch {
+        repository.saveWallet(wallet)
+        _events.emit(UiEvent.ShowMessage("Saved wallet ${wallet.name}"))
+    }
+
+    fun setDefaultWallet(walletId: Long) = viewModelScope.launch {
+        repository.setDefaultWallet(walletId)
+        _events.emit(UiEvent.ShowMessage("Updated default wallet"))
+    }
+
+    fun deleteWallet(walletId: Long) = viewModelScope.launch {
+        repository.deleteWallet(walletId)
+        _events.emit(UiEvent.ShowMessage("Removed wallet"))
+    }
+
+    fun recordWalletTransfer(fromId: Long, toId: Long, amount: Double, note: String) = viewModelScope.launch {
+        repository.recordWalletTransfer(fromId, toId, amount, note)
+            .onSuccess { _events.emit(UiEvent.ShowMessage("Transfer recorded")) }
+            .onFailure { err -> _events.emit(UiEvent.ShowMessage(err.message ?: "Transfer failed")) }
+    }
+
+    fun deleteWalletTransfer(transferId: Long) = viewModelScope.launch {
+        repository.deleteWalletTransfer(transferId)
+        _events.emit(UiEvent.ShowMessage("Removed transfer"))
+    }
+
+    init {
+        viewModelScope.launch {
+            repository.ensureDefaultWallet()
+        }
+    }
 
     fun saveFinancialProfile(profile: UserFinancialProfile) = viewModelScope.launch {
         aiStateStore.updateFinancialProfile(profile)

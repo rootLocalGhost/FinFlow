@@ -53,3 +53,6 @@ data object CustomNotificationsRoute
 @Serializable
 data object RecurringBillsRoute
 
+@Serializable
+data object WalletsRoute
+

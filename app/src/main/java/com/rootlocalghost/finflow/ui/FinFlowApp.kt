@@ -107,6 +107,7 @@ import com.rootlocalghost.finflow.ui.navigation.IncomeSourcesRoute
 import com.rootlocalghost.finflow.ui.navigation.NavigationSettingsRoute
 import com.rootlocalghost.finflow.ui.navigation.OwedMoneyRoute
 import com.rootlocalghost.finflow.ui.navigation.RecurringBillsRoute
+import com.rootlocalghost.finflow.ui.navigation.WalletsRoute
 import com.rootlocalghost.finflow.ui.navigation.SettingsRoute
 import com.rootlocalghost.finflow.ui.navigation.TransactionsRoute
 import com.rootlocalghost.finflow.ui.screens.analytics.AnalyticsScreen
@@ -128,6 +129,7 @@ import com.rootlocalghost.finflow.ui.screens.settings.DisplaySettingsScreen
 import com.rootlocalghost.finflow.ui.screens.settings.NavigationSettingsScreen
 import com.rootlocalghost.finflow.ui.screens.settings.SettingsScreen
 import com.rootlocalghost.finflow.ui.screens.transactions.TransactionsScreen
+import com.rootlocalghost.finflow.ui.screens.wallets.WalletsScreen
 import com.rootlocalghost.finflow.ui.theme.FinFlowTheme
 import com.rootlocalghost.finflow.ui.viewmodel.FinFlowViewModel
 import com.rootlocalghost.finflow.ui.viewmodel.UiEvent
@@ -871,6 +873,22 @@ private fun MainAdaptiveShell(
                                 onCreateLocalBackupNow = viewModel::createLocalAutoBackupNow,
                                 onRestoreLocalBackup = viewModel::restoreLocalAutoBackup,
                                 onDeleteLocalBackup = viewModel::deleteLocalAutoBackup,
+                                onOpenWallets = { navController.navigate(WalletsRoute) },
+                                onNavigateBack = { navController.popBackStack() }
+                            )
+                        }
+                        composable<WalletsRoute> {
+                            val walletBalances by viewModel.walletBalances.collectAsStateWithLifecycle()
+                            val transfers by viewModel.allWalletTransfers.collectAsStateWithLifecycle()
+                            WalletsScreen(
+                                walletBalances = walletBalances,
+                                transfers = transfers,
+                                currencySymbol = uiState.preferences.currencySymbol,
+                                onSaveWallet = viewModel::saveWallet,
+                                onSetDefaultWallet = viewModel::setDefaultWallet,
+                                onDeleteWallet = viewModel::deleteWallet,
+                                onRecordTransfer = viewModel::recordWalletTransfer,
+                                onDeleteTransfer = viewModel::deleteWalletTransfer,
                                 onNavigateBack = { navController.popBackStack() }
                             )
                         }

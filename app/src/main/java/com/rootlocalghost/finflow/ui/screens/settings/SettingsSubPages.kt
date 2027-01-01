@@ -1140,6 +1140,7 @@ fun DataSecuritySettingsScreen(
     onCreateLocalBackupNow: (() -> Unit) -> Unit = {},
     onRestoreLocalBackup: (File, () -> Unit) -> Unit = { _, _ -> },
     onDeleteLocalBackup: (File, () -> Unit) -> Unit = { _, _ -> },
+    onOpenWallets: () -> Unit = {},
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1169,6 +1170,39 @@ fun DataSecuritySettingsScreen(
     }
 
     SettingsSubPageScaffold(title = "Data & Lock", onNavigateBack = onNavigateBack) {
+        Surface(
+            onClick = onOpenWallets,
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Wallets & Accounts",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Text(
+                        text = "Manage Cash, Bank, Mobile Wallet & internal transfers",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+        }
         SettingsGroupCard(title = "Currency") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(DefaultCurrencyOptions) { opt ->
