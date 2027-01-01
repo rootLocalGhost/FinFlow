@@ -4,6 +4,17 @@ All notable changes to **FinFlow** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Interactive Home Money Studio**: Added a dedicated `MoneyStudioHomeCard` on the Home screen with interactive **Pie**, **Bars** (Planned vs Actual), **Table**, and **Notes** views. Users can reply multiple times on Home to refine generated plans in place.
+- **Proactive Money Prompts & Inline Notification Replies**: FinFlow now asks *"What do you want to do with the money?"* after income is logged and *"What have you done with the money?"* on scheduled check-ins. Users can reply directly from the notification shade via `RemoteInput` (`MoneyReplyReceiver`) or inside the Home Money Studio card.
+- **Persistent Expense Plans (Room v7)**: Added `expense_plans` and `expense_plan_items` tables (`MIGRATION_6_7` + exported `7.json` schema) with one-tap **Apply to Budgets** and live **Planned vs Actual** tracking.
+- **Next-Month Income Projection**: Added `IncomeScheduleCalculator.projectMonthIncome()` for monthly, biweekly, weekly, and custom active income sources.
+- **Expanded AI Tool Suite (`FinFlowAiToolRegistry`)**: Added read tools (`get_financial_overview`, `get_spending_history`, `get_next_month_projection`, `get_debts_and_bills`, `get_savings_goals`, `get_categories_and_budgets`, `get_active_expense_plan`), planning tools (`generate_expense_plan`, `update_expense_plan`, `apply_expense_plan`), and write tools (`manage_savings_goal`, `record_refund`, `batch_log_transactions`, `trigger_local_backup`).
+- **Privacy-Strict Intent Routing & Zero-Token Fast-Path**: Added `AiIntentRouter` so settings-only commands never read or send financial data. Added `LocalCommandFastPath` to execute deterministic theme, dynamic color, smooth motion, balance, and backup commands locally with **0 AI tokens**.
+- **Prompt & Context Caching + Token Telemetry**: Added prefix-stable implicit caching, optional explicit `cachedContents` toggle (`aiExplicitCachingEnabled`), rolling history compaction + pipe-delimited tabular tool outputs (`TokenSavingsFormatter`), live session savings card in **AI Settings**, and `JetBrains Mono` token/cache badges on replies.
+
 ## [2.0.0] - 2026-12-29
 
 ### Added

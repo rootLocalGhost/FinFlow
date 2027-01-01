@@ -18,3 +18,14 @@
 - Enabled Room schema export (`exportSchema = true`, exported `6.json`) and removed duplicate `assets/logo.png`.
 - Fixed unnecessary `!!` compiler warnings in `ExpressiveCalculatorSheet.kt` and `FinFlowChatViewModel.kt`.
 - Added Robolectric unit tests in `LocalAutoBackupTest.kt` (27/27 tests pass).
+
+## 2026-12-31 — Money Studio, Proactive Check-Ins, Expanded Tools & Caching
+- Added Room `v6 -> v7` migration (`expense_plans`, `expense_plan_items`, `ExpensePlanDao`, exported `7.json`).
+- Added `projectMonthIncome()` in `IncomeScheduleCalculator.kt` for next-month income projections.
+- Added `AiIntentRouter`, `LocalCommandFastPath` (0 tokens, <10 ms), and `TokenSavingsFormatter` (tabular outputs + history compaction).
+- Upgraded `ByokGeminiClient` with prefix-stable implicit caching, optional explicit `cachedContents`, and `usageMetadata` telemetry.
+- Added `FinFlowAiToolRegistry` with expanded read, planning, savings goal, refund, batch-log, and local-backup tools.
+- Added interactive `MoneyStudioHomeCard` (Pie, Bars, Table, Notes + multi-turn replies) and `MoneyStudioController` on Home.
+- Added `MoneyReplyReceiver` (`RemoteInput`) and allocation/check-in notifications triggered after income and on reminders.
+- Added Smart AI & Caching controls + live Session Token Savings card in `AiSettingsScreen` and token/cache badges in `AssistantScreen`.
+- Added 5 unit test suites (`39/39` total passing tests); release APK builds cleanly (5.62 MB, 0 compiler warnings).
