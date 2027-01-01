@@ -18,6 +18,8 @@ import com.rootlocalghost.finflow.data.local.entity.IncomeSourceEntity
 import com.rootlocalghost.finflow.data.local.entity.IncomeSourcePaymentEntity
 import com.rootlocalghost.finflow.data.local.entity.RecurringBillEntity
 import com.rootlocalghost.finflow.data.local.entity.TransactionEntity
+import com.rootlocalghost.finflow.data.local.entity.WalletEntity
+import com.rootlocalghost.finflow.data.local.entity.WalletTransferEntity
 import com.rootlocalghost.finflow.data.local.entity.toDomain
 import com.rootlocalghost.finflow.data.local.entity.toEntity
 import com.rootlocalghost.finflow.data.preferences.PreferencesDataStore
@@ -34,6 +36,11 @@ import com.rootlocalghost.finflow.domain.model.BackupPayload
 import com.rootlocalghost.finflow.domain.model.BackupPreferencesDto
 import com.rootlocalghost.finflow.domain.model.BackupRecurringBillDto
 import com.rootlocalghost.finflow.domain.model.BackupTransactionDto
+import com.rootlocalghost.finflow.domain.model.BackupWalletDto
+import com.rootlocalghost.finflow.domain.model.BackupWalletTransferDto
+import com.rootlocalghost.finflow.domain.model.Wallet
+import com.rootlocalghost.finflow.domain.model.WalletTransfer
+import com.rootlocalghost.finflow.domain.model.WalletType
 import com.rootlocalghost.finflow.domain.model.backupJson
 import com.rootlocalghost.finflow.domain.model.toBackupDto
 import com.rootlocalghost.finflow.domain.model.BalanceAdjustment
@@ -87,6 +94,82 @@ class FinanceRepository(
     private fun recurringBillDao() = database.recurringBillDao()
     private fun budgetAlertStateDao() = database.budgetAlertStateDao()
     private fun expensePlanDao() = database.expensePlanDao()
+    private fun walletDao() = database.walletDao()
+    private fun aiHistoryDao() = database.aiHistoryDao()
+
+    val allWallets: Flow<List<Wallet>> = dbRevision.flatMapLatest {
+        walletDao().observeActiveWallets().map { list -> list.map { it.toDomain() } }
+    }
+
+    val allWalletTransfers: Flow<List<WalletTransfer>> = dbRevision.flatMapLatest {
+        walletDao().observeAllTransfers().map { list -> list.map { it.toDomain() } }
+    }
+
+    suspend fun ensureDefaultWallet() = withContext(Dispatchers.IO) {
+        if (walletDao().getWalletCount() == 0) {
+            walletDao().insertWallet(
+                WalletEntity(
+                    name = "Cash & Main",
+                    type = WalletType.CASH.name,
+                    initialBalance = 0.0,
+                    isDefault = true
+                )
+            )
+            dbRevision.value += 1
+        }
+    }
+
+    suspend fun saveWallet(wallet: Wallet): Long = withContext(Dispatchers.IO) {
+        val savedId = if (wallet.id == 0L) {
+            walletDao().insertWallet(wallet.toEntity())
+        } else {
+            walletDao().updateWallet(wallet.toEntity())
+            wallet.id
+        }
+        if (wallet.isDefault) {
+            walletDao().setDefaultWallet(savedId)
+        }
+        dbRevision.value += 1
+        savedId
+    }
+
+    suspend fun setDefaultWallet(walletId: Long) = withContext(Dispatchers.IO) {
+        walletDao().setDefaultWallet(walletId)
+        dbRevision.value += 1
+    }
+
+    suspend fun deleteWallet(walletId: Long) = withContext(Dispatchers.IO) {
+        walletDao().deleteWalletById(walletId)
+        dbRevision.value += 1
+    }
+
+    suspend fun recordWalletTransfer(
+        fromWalletId: Long,
+        toWalletId: Long,
+        amount: Double,
+        note: String = ""
+    ): Result<Long> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(fromWalletId != toWalletId) { "Choose two different wallets." }
+            require(amount > 0.0) { "Transfer amount must be positive." }
+            val id = walletDao().insertTransfer(
+                WalletTransferEntity(
+                    fromWalletId = fromWalletId,
+                    toWalletId = toWalletId,
+                    amount = amount,
+                    note = note.trim(),
+                    timestamp = System.currentTimeMillis()
+                )
+            )
+            dbRevision.value += 1
+            id
+        }
+    }
+
+    suspend fun deleteWalletTransfer(transferId: Long) = withContext(Dispatchers.IO) {
+        walletDao().deleteTransferById(transferId)
+        dbRevision.value += 1
+    }
 
     val currentDbRevision: Int
         get() = dbRevision.value
@@ -732,11 +815,13 @@ class FinanceRepository(
             val incomePayments = incomeSourceDao().getAllPaymentsOnce()
             val recurringBills = recurringBillDao().getAllBillsOnce()
             val expensePlans = expensePlanDao().getAllPlansWithItemsOnce()
+            val wallets = walletDao().getAllWalletsOnce()
+            val walletTransfers = walletDao().getAllTransfersOnce()
             val prefs = preferencesDataStore.getPreferencesOnce()
             val aiState = AiStateStore.getInstance(appContext).exportSnapshot()
 
             val payload = BackupPayload(
-                schemaVersion = 7,
+                schemaVersion = 8,
                 exportedAt = System.currentTimeMillis(),
                 categories = categories.map {
                     BackupCategoryDto(
@@ -866,6 +951,29 @@ class FinanceRepository(
                                 sortOrder = item.sortOrder
                             )
                         }
+                    )
+                },
+                wallets = wallets.map { w ->
+                    BackupWalletDto(
+                        id = w.id,
+                        name = w.name,
+                        type = w.type,
+                        initialBalance = w.initialBalance,
+                        colorHex = w.colorHex,
+                        iconKey = w.iconKey,
+                        isDefault = w.isDefault,
+                        isArchived = w.isArchived,
+                        createdAt = w.createdAt
+                    )
+                },
+                walletTransfers = walletTransfers.map { t ->
+                    BackupWalletTransferDto(
+                        id = t.id,
+                        fromWalletId = t.fromWalletId,
+                        toWalletId = t.toWalletId,
+                        amount = t.amount,
+                        note = t.note,
+                        timestamp = t.timestamp
                     )
                 },
                 aiState = aiState
@@ -1073,6 +1181,46 @@ class FinanceRepository(
                                 }
                             )
                         }
+                    }
+                }
+            }
+
+            if (payload.wallets.isNotEmpty()) {
+                database.withTransaction {
+                    walletDao().deleteAllTransfers()
+                    walletDao().deleteAllWallets()
+                    walletDao().insertWallets(
+                        payload.wallets.map { w ->
+                            WalletEntity(
+                                id = w.id,
+                                name = w.name,
+                                type = w.type,
+                                initialBalance = w.initialBalance,
+                                colorHex = w.colorHex,
+                                iconKey = w.iconKey,
+                                isDefault = w.isDefault,
+                                isArchived = w.isArchived,
+                                createdAt = w.createdAt
+                            )
+                        }
+                    )
+                    val validWalletIds = payload.wallets.map { it.id }.toSet()
+                    val safeTransfers = payload.walletTransfers.filter {
+                        it.fromWalletId in validWalletIds && it.toWalletId in validWalletIds && it.amount > 0.0
+                    }
+                    if (safeTransfers.isNotEmpty()) {
+                        walletDao().insertTransfers(
+                            safeTransfers.map { t ->
+                                WalletTransferEntity(
+                                    id = t.id,
+                                    fromWalletId = t.fromWalletId,
+                                    toWalletId = t.toWalletId,
+                                    amount = t.amount,
+                                    note = t.note,
+                                    timestamp = t.timestamp
+                                )
+                            }
+                        )
                     }
                 }
             }

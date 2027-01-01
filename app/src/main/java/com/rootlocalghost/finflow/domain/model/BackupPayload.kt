@@ -13,7 +13,7 @@ internal val backupJson = Json {
 
 @Serializable
 data class BackupPayload(
-    val schemaVersion: Int = 7,
+    val schemaVersion: Int = 8,
     val exportedAt: Long = System.currentTimeMillis(),
     val categories: List<BackupCategoryDto>,
     val transactions: List<BackupTransactionDto>,
@@ -26,7 +26,32 @@ data class BackupPayload(
     val incomeSourcePayments: List<BackupIncomeSourcePaymentDto> = emptyList(),
     val recurringBills: List<BackupRecurringBillDto> = emptyList(),
     val expensePlans: List<BackupExpensePlanDto> = emptyList(),
+    val wallets: List<BackupWalletDto> = emptyList(),
+    val walletTransfers: List<BackupWalletTransferDto> = emptyList(),
     val aiState: PersistedAiState? = null
+)
+
+@Serializable
+data class BackupWalletDto(
+    val id: Long = 0L,
+    val name: String,
+    val type: String = WalletType.CASH.name,
+    val initialBalance: Double = 0.0,
+    val colorHex: Long = 0xFFB8F229L,
+    val iconKey: String = "account_balance_wallet",
+    val isDefault: Boolean = false,
+    val isArchived: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Serializable
+data class BackupWalletTransferDto(
+    val id: Long = 0L,
+    val fromWalletId: Long,
+    val toWalletId: Long,
+    val amount: Double,
+    val note: String = "",
+    val timestamp: Long = System.currentTimeMillis()
 )
 
 @Serializable
