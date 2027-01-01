@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -161,15 +163,48 @@ fun MoneyStudioHomeCard(
         }
     )
 
+    val studioBrush = Brush.linearGradient(
+        colors = listOf(
+            lerp(colors.surfaceContainerHigh, colors.primaryContainer, 0.42f),
+            colors.surfaceContainerLow,
+            lerp(colors.surfaceContainerHigh, colors.tertiaryContainer, 0.32f)
+        )
+    )
+
     Surface(
         shape = RoundedCornerShape(CornerExtraLargeDp),
-        color = colors.surfaceContainerLowest,
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(
+            width = 1.dp,
+            color = lerp(colors.outlineVariant, colors.primary, 0.28f)
+        ),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier.padding(FinFlowSpacing.cardPaddingLarge),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(studioBrush)
         ) {
+            // Subtle ambient studio glow distinct from the Hero Balance Card
+            Canvas(
+                modifier = Modifier
+                    .matchParentSize()
+            ) {
+                drawCircle(
+                    color = colors.primary.copy(alpha = 0.09f),
+                    radius = size.minDimension * 0.45f,
+                    center = Offset(size.width * 0.92f, size.height * 0.08f)
+                )
+                drawCircle(
+                    color = colors.tertiary.copy(alpha = 0.08f),
+                    radius = size.minDimension * 0.38f,
+                    center = Offset(size.width * 0.06f, size.height * 0.92f)
+                )
+            }
+            Column(
+                modifier = Modifier.padding(FinFlowSpacing.cardPaddingLarge),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
             // Header row
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -346,8 +381,12 @@ fun MoneyStudioHomeCard(
                     IconButton(onClick = { onDeletePlan(planData.plan.id) }) {
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = "Delete plan",
-                            tint = colors.error
+                            contentDescription = if (isPinned) {
+                                "Clear from Studio (keeps pinned card)"
+                            } else {
+                                "Delete plan"
+                            },
+                            tint = if (isPinned) colors.onSurfaceVariant else colors.error
                         )
                     }
                 }
@@ -523,12 +562,13 @@ fun MoneyStudioHomeCard(
                 }
             }
         }
+        }
     }
 }
 
 /**
  * Renders pinned Money Studio artifacts (plans and markdown insights) directly on the Home UI
- * outside the Money Studio composer card, with inline Modify and Unpin actions.
+ * outside the Money Studio composer card, with Open in Studio, Modify, and Unpin actions.
  */
 @Composable
 fun PinnedStudioArtifactsSection(
@@ -538,6 +578,8 @@ fun PinnedStudioArtifactsSection(
     isLoading: Boolean,
     onUnpinPlan: (Long) -> Unit,
     onUnpinCard: (String) -> Unit,
+    onReopenPlanInStudio: (Long) -> Unit = {},
+    onReopenCardInStudio: (PersistedPinnedCard) -> Unit = {},
     onModifyPrompt: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -604,6 +646,26 @@ fun PinnedStudioArtifactsSection(
                     }
 
                     PlanPieChartView(planData, currencySymbol)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = { onReopenPlanInStudio(planData.plan.id) },
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Open in Studio", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                    }
 
                     if (showModify) {
                         Row(
@@ -692,6 +754,25 @@ fun PinnedStudioArtifactsSection(
                         contentColor = colors.onSurface,
                         baseTextStyle = MaterialTheme.typography.bodySmall
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        FilledTonalButton(
+                            onClick = { onReopenCardInStudio(card) },
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Open in Studio", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                    }
 
                     if (showModify) {
                         Row(

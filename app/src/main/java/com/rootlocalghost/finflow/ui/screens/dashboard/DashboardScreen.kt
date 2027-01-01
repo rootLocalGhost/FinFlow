@@ -5,14 +5,19 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -78,6 +83,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rootlocalghost.finflow.R
+import com.rootlocalghost.finflow.data.local.PersistedPinnedCard
 import com.rootlocalghost.finflow.domain.model.Category
 import com.rootlocalghost.finflow.domain.model.DebtDirection
 import com.rootlocalghost.finflow.domain.model.ExpensePlanWithActuals
@@ -164,6 +170,8 @@ fun DashboardScreen(
     onApplyExpensePlan: (Long) -> Unit = {},
     onDeleteExpensePlan: (Long) -> Unit = {},
     onTogglePinExpensePlan: (Long) -> Unit = {},
+    onReopenPinnedPlanInStudio: (Long) -> Unit = {},
+    onReopenPinnedCardInStudio: (PersistedPinnedCard) -> Unit = {},
     onPinStudioCard: (String, String) -> Unit = { _, _ -> },
     onUnpinStudioCard: (String) -> Unit = {},
     onDismissProactiveMoneyPrompt: () -> Unit = {},
@@ -356,6 +364,8 @@ fun DashboardScreen(
                         isLoading = moneyStudioState.isLoading,
                         onUnpinPlan = onTogglePinExpensePlan,
                         onUnpinCard = onUnpinStudioCard,
+                        onReopenPlanInStudio = onReopenPinnedPlanInStudio,
+                        onReopenCardInStudio = onReopenPinnedCardInStudio,
                         onModifyPrompt = onSendMoneyStudioPrompt
                     )
                 }
@@ -634,57 +644,58 @@ fun DashboardScreen(
                                                 MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
                                         }
                                         Column(
-                                            modifier = Modifier.padding(12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
+                                            // Keep status badges on a clean top row so the headline has full width
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text(
-                                                    text = rec.headline,
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    fontWeight = FontWeight.Bold,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Row(
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    if (rec.debt.isOverdue()) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(CornerSmallDp),
-                                                            color = MaterialTheme.colorScheme.errorContainer
-                                                        ) {
-                                                            Text(
-                                                                text = "Overdue",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                                                fontWeight = FontWeight.Bold,
-                                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                                            )
-                                                        }
-                                                    }
+                                                if (rec.debt.isOverdue()) {
                                                     Surface(
-                                                        shape = RoundedCornerShape(CornerSmallDp),
-                                                        color = pillBg
+                                                        shape = CircleShape,
+                                                        color = MaterialTheme.colorScheme.errorContainer
                                                     ) {
                                                         Text(
-                                                            text = rec.timing.badgeLabel,
+                                                            text = "Overdue",
                                                             style = MaterialTheme.typography.labelSmall,
-                                                            color = pillFg,
-                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                                            fontWeight = FontWeight.Bold,
+                                                            maxLines = 1,
                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                         )
                                                     }
                                                 }
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = pillBg
+                                                ) {
+                                                    Text(
+                                                        text = rec.timing.badgeLabel,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = pillFg,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                                    )
+                                                }
                                             }
+                                            Text(
+                                                text = rec.headline,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
                                             Text(
                                                 text = rec.rationale,
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.fillMaxWidth()
                                             )
                                         }
                                         if (recIndex < topRecs.lastIndex) {
@@ -1013,29 +1024,61 @@ fun DashboardScreen(
                         }
 
                         val debtTileRadius = innerCornerRadius(24.dp, 16.dp)
+                        val owedOverdueCount = activeOwedToMe.count { it.isOverdue() }
+                        val iOweOverdueCount = activeIOwe.count { it.isOverdue() }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(debtTileRadius),
                                 color = financeColors.incomeContainer,
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = financeColors.income.copy(alpha = 0.22f)
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .fillMaxHeight()
                                     .testTag("dashboard_owed_to_me_tile")
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        text = "Owed to You",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = financeColors.onIncomeContainer
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "Owed to You",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = financeColors.onIncomeContainer
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(ExpressiveBadgeScallop)
+                                                .background(financeColors.income.copy(alpha = 0.16f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ArrowDownward,
+                                                contentDescription = null,
+                                                tint = financeColors.income,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                    }
                                     Text(
                                         text = Formatters.formatCompactMoney(uiState.totalOwedToMe, currency),
-                                        style = MaterialTheme.typography.titleMedium.copy(
+                                        style = MaterialTheme.typography.titleLarge.copy(
                                             fontFamily = numericFont,
                                             fontWeight = FontWeight.Bold
                                         ),
@@ -1043,33 +1086,73 @@ fun DashboardScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(
-                                        text = "${activeOwedToMe.size} ${if (activeOwedToMe.size == 1) "person" else "people"}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = financeColors.onIncomeContainer.copy(alpha = 0.85f)
-                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f)
+                                    ) {
+                                        val countLabel = buildString {
+                                            append("${activeOwedToMe.size} ${if (activeOwedToMe.size == 1) "person" else "people"}")
+                                            if (owedOverdueCount > 0) append(" · $owedOverdueCount late")
+                                        }
+                                        Text(
+                                            text = countLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (owedOverdueCount > 0) MaterialTheme.colorScheme.error else financeColors.onIncomeContainer,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
                                 }
                             }
 
                             Surface(
                                 shape = RoundedCornerShape(debtTileRadius),
                                 color = financeColors.expenseContainer,
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = financeColors.expense.copy(alpha = 0.22f)
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .fillMaxHeight()
                                     .testTag("dashboard_i_owe_tile")
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        text = "You Owe",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = financeColors.onExpenseContainer
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "You Owe",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = financeColors.onExpenseContainer
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(ExpressiveBadgeClover)
+                                                .background(financeColors.expense.copy(alpha = 0.16f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ArrowUpward,
+                                                contentDescription = null,
+                                                tint = financeColors.expense,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                    }
                                     Text(
                                         text = Formatters.formatCompactMoney(uiState.totalIOweOthers, currency),
-                                        style = MaterialTheme.typography.titleMedium.copy(
+                                        style = MaterialTheme.typography.titleLarge.copy(
                                             fontFamily = numericFont,
                                             fontWeight = FontWeight.Bold
                                         ),
@@ -1077,11 +1160,23 @@ fun DashboardScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(
-                                        text = "${activeIOwe.size} ${if (activeIOwe.size == 1) "person" else "people"}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = financeColors.onExpenseContainer.copy(alpha = 0.85f)
-                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f)
+                                    ) {
+                                        val countLabel = buildString {
+                                            append("${activeIOwe.size} ${if (activeIOwe.size == 1) "person" else "people"}")
+                                            if (iOweOverdueCount > 0) append(" · $iOweOverdueCount late")
+                                        }
+                                        Text(
+                                            text = countLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (iOweOverdueCount > 0) MaterialTheme.colorScheme.error else financeColors.onExpenseContainer,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
