@@ -201,4 +201,126 @@ object IncomeScheduleCalculator {
         val diffMillis = toCal.timeInMillis - fromCal.timeInMillis
         return Math.round(diffMillis / (24.0 * 60.0 * 60.0 * 1000.0)).toInt().coerceAtLeast(0)
     }
+
+    /**
+     * Projects expected income payouts for a target month (for example, next month).
+     * Active sources only; paused sources are excluded.
+     */
+    fun projectMonthIncome(
+        sources: List<IncomeSource>,
+        allPayments: List<IncomeSourcePayment>,
+        targetYear: Int,
+        targetMonth: Int
+    ): ProjectedIncomeSummary {
+        val monthCal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, targetYear)
+            set(Calendar.MONTH, targetMonth)
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val maxDayInMonth = monthCal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val (monthStart, monthEnd) = Formatters.monthRangeMillis(targetYear, targetMonth)
+
+        val payouts = sources
+            .filter { it.isActive && it.expectedAmount > 0.0 }
+            .map { source ->
+                val startDay = source.expectedStartDay.coerceIn(1, maxDayInMonth)
+                val endDay = source.expectedEndDay.coerceIn(startDay, maxDayInMonth)
+                val occurrences = when (source.frequency) {
+                    IncomeFrequency.MONTHLY, IncomeFrequency.CUSTOM -> 1
+                    IncomeFrequency.WEEKLY -> countPeriodicOccurrencesInMonth(
+                        periodDays = 7,
+                        latestPaymentMillis = allPayments
+                            .filter { it.sourceId == source.id }
+                            .maxByOrNull { it.receivedAt }?.receivedAt,
+                        monthStart = monthStart,
+                        monthEnd = monthEnd,
+                        fallbackStartDay = startDay,
+                        maxDayInMonth = maxDayInMonth
+                    )
+                    IncomeFrequency.BIWEEKLY -> countPeriodicOccurrencesInMonth(
+                        periodDays = 14,
+                        latestPaymentMillis = allPayments
+                            .filter { it.sourceId == source.id }
+                            .maxByOrNull { it.receivedAt }?.receivedAt,
+                        monthStart = monthStart,
+                        monthEnd = monthEnd,
+                        fallbackStartDay = startDay,
+                        maxDayInMonth = maxDayInMonth
+                    )
+                }
+                val totalForSource = source.expectedAmount * occurrences
+                val dayLabel = if (source.frequency == IncomeFrequency.WEEKLY || source.frequency == IncomeFrequency.BIWEEKLY) {
+                    "${occurrences}x ${source.frequency.label.lowercase()}"
+                } else if (startDay == endDay) {
+                    ordinalDay(startDay)
+                } else {
+                    "${ordinalDay(startDay)}–${ordinalDay(endDay)}"
+                }
+                ProjectedPayoutItem(
+                    sourceId = source.id,
+                    sourceName = source.name,
+                    frequency = source.frequency,
+                    expectedPerPayout = source.expectedAmount,
+                    occurrenceCount = occurrences,
+                    projectedTotal = totalForSource,
+                    expectedDayLabel = dayLabel
+                )
+            }
+            .sortedByDescending { it.projectedTotal }
+
+        return ProjectedIncomeSummary(
+            year = targetYear,
+            month = targetMonth,
+            totalProjectedIncome = payouts.sumOf { it.projectedTotal },
+            items = payouts
+        )
+    }
+
+    private fun countPeriodicOccurrencesInMonth(
+        periodDays: Int,
+        latestPaymentMillis: Long?,
+        monthStart: Long,
+        monthEnd: Long,
+        fallbackStartDay: Int,
+        maxDayInMonth: Int
+    ): Int {
+        val stepMs = periodDays * 24L * 60L * 60L * 1000L
+        if (latestPaymentMillis == null) {
+            val remainingDays = (maxDayInMonth - fallbackStartDay).coerceAtLeast(0)
+            return (remainingDays / periodDays) + 1
+        }
+        var cursor = latestPaymentMillis
+        if (cursor >= monthEnd) {
+            while (cursor >= monthEnd) cursor -= stepMs
+        } else {
+            while (cursor < monthStart) cursor += stepMs
+        }
+        var count = 0
+        while (cursor in monthStart until monthEnd) {
+            count++
+            cursor += stepMs
+        }
+        return count.coerceAtLeast(1)
+    }
 }
+
+data class ProjectedPayoutItem(
+    val sourceId: Long,
+    val sourceName: String,
+    val frequency: IncomeFrequency,
+    val expectedPerPayout: Double,
+    val occurrenceCount: Int,
+    val projectedTotal: Double,
+    val expectedDayLabel: String
+)
+
+data class ProjectedIncomeSummary(
+    val year: Int,
+    val month: Int,
+    val totalProjectedIncome: Double,
+    val items: List<ProjectedPayoutItem>
+)
